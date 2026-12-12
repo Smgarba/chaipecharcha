@@ -23,7 +23,6 @@ import { DirectUpiModal } from "../components/DirectUpiModal.jsx";
 import { FoodVisual } from "../components/FoodVisual.jsx";
 import { SeoHead } from "../components/SeoHead.jsx";
 import { StoreFooter } from "../components/StoreFooter.jsx";
-import { StoriesCircleStrip } from "../components/StoriesCircleStrip.jsx";
 import { TapriStoriesSection } from "../components/TapriStoriesSection.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useStoreBootstrap } from "../context/ThemeContext.jsx";
@@ -73,7 +72,6 @@ function CustomerStorefront({
   setSearchQuery,
   onOpenAuth,
   onOpenReferral,
-  onOpenStoryCreator,
   onOpenWallet,
   onOpenOrderSidebar
 }) {
@@ -719,15 +717,6 @@ function CustomerStorefront({
               </article>;
   })}
         </div>
-      </section>
-
-      <section className="mx-auto max-w-7xl px-3.5 pt-2 sm:px-6">
-        <StoriesCircleStrip
-          onOpenAuth={onOpenAuth}
-          onOpenStoryCreator={onOpenStoryCreator}
-          title="24h Tapri Stories"
-          subtitle="Stories expire automatically after 24 hours · Authors can edit or remove their own story."
-        />
       </section>
 
       <TapriStoriesSection onOpenReferralModal={onOpenReferral} />

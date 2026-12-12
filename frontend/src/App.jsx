@@ -89,7 +89,6 @@ function AppShell() {
       setSearchQuery={setSearchQuery}
       onOpenAuth={() => setAuthModalOpen(true)}
       onOpenReferral={() => setReferralModalOpen(true)}
-      onOpenStoryCreator={handleOpenStoryCreator}
       onOpenWallet={() => setWalletOpen(true)}
       onOpenOrderSidebar={() => setOrderSidebarOpen(true)}
     />
