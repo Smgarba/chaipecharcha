@@ -379,45 +379,55 @@ function CustomerStorefront({
           {toastMsg}
         </div>}
 
-      {
-    /* Admin-Managed Visual Hero Slider + 3D Festival Theme */
-  }
-      <section className="mx-auto max-w-7xl px-3 pt-4 sm:px-6 sm:pt-5">
+      {festivalTheme.presetKey !== "default" && (
+        <div className={`px-4 py-2 text-center text-xs font-medium ${festivalStyles.bannerBar}`}>
+          {festivalTheme.motifLabel ? `${festivalTheme.motifLabel} · ` : ""}
+          {festivalTheme.taglineBanner}
+        </div>
+      )}
+
+      {/* Admin-Managed Visual Hero Slider + 3D Festival Theme */}
+      <section className="mx-auto max-w-7xl px-3.5 pt-3.5 sm:px-6 sm:pt-5">
         <div className={`relative overflow-hidden rounded-2xl shadow-xl sm:rounded-3xl ${festivalStyles.heroBackdrop}`}>
-          <div className="grid items-center gap-5 p-4 sm:p-8 lg:grid-cols-12 lg:gap-8 lg:p-10">
-            {
-    /* Slide Visual — Top on mobile, Right on desktop */
-  }
+          <div className="grid items-center gap-4 p-4 sm:gap-6 sm:p-8 lg:grid-cols-12 lg:gap-8 lg:p-10">
+            {/* Slide Visual — Top on mobile, Right on desktop */}
             <div className="order-first lg:order-last lg:col-span-5">
-              <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-white/20 bg-stone-950/40 shadow-2xl sm:aspect-[16/9]">
+              <div className="relative aspect-[16/9] w-full overflow-hidden rounded-2xl border border-white/20 bg-stone-950/40 shadow-2xl">
                 <img
-    src={currentSlidePhoto}
-    alt={currentSlide.title}
-    className="h-full w-full object-cover object-center transition-transform duration-500"
-  />
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-transparent" />
+                  src={currentSlidePhoto}
+                  alt={currentSlide.title}
+                  referrerPolicy="no-referrer"
+                  className="h-full w-full object-cover object-center transition-transform duration-500"
+                />
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
                 <div className="absolute right-3 bottom-3 left-3 flex items-center justify-between gap-2 text-[11px] font-semibold text-white">
-                  <span className="truncate rounded-md bg-black/55 px-2.5 py-1 backdrop-blur-xs">
+                  <span className="truncate font-medium text-amber-200">
                     {currentSlide.badgeText}
                   </span>
-                  <span className="shrink-0 rounded-md bg-amber-500/90 px-2 py-1 font-mono text-[10px] font-bold text-stone-950">
+                  <span className="shrink-0 font-mono text-[11px] font-bold tabular-nums text-white/90">
                     {slideIdx + 1} / {activeSlides.length}
                   </span>
                 </div>
               </div>
             </div>
 
-            <div className="min-w-0 space-y-3.5 lg:col-span-7 lg:space-y-4">
-              <div className="flex flex-wrap items-center gap-2 text-[11px] sm:text-xs">
-                <span className="rounded-lg bg-white/15 px-2.5 py-1 font-mono font-semibold text-amber-200 backdrop-blur-xs">
-                  {currentSlide.badgeText}
+            <div className="min-w-0 space-y-3 lg:col-span-7 lg:space-y-4">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-amber-200/95">
+                <span className="font-mono font-semibold tracking-wide">POWERED BY ITN</span>
+                <span aria-hidden="true">·</span>
+                <span className="font-medium text-emerald-200">
+                  {storeSettings.isKitchenOpen && !storeSettings.isPaused
+                    ? `Live ${storeSettings.openTime}–${storeSettings.closeTime}`
+                    : storeSettings.isPaused
+                    ? "Slot Booking Open"
+                    : "Advance Booking"}
                 </span>
-                <span className="rounded-lg bg-emerald-500/20 px-2.5 py-1 font-semibold text-emerald-200">
-                  {storeSettings.isKitchenOpen && !storeSettings.isPaused ? `Live \xB7 ${storeSettings.openTime}\u2013${storeSettings.closeTime}` : storeSettings.isPaused ? "Slot Booking Open" : "Advance Booking"}
-                </span>
-                {festivalTheme.presetKey !== "default" && <span className="rounded-lg bg-white/15 px-2.5 py-1 font-mono font-semibold text-white">
-                    {festivalTheme.motifLabel}
-                  </span>}
+                {festivalTheme.presetKey !== "default" && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-white/85">{festivalTheme.motifLabel}</span>
+                  </>
+                )}
               </div>
 
               <h1 className="font-display text-2xl leading-tight font-bold sm:text-4xl lg:text-5xl">
@@ -587,66 +597,74 @@ function CustomerStorefront({
       {
     /* Menu Catalog with 3D Festival Cards */
   }
-      <section id="menu-catalog" className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-        <div className="flex flex-col justify-between gap-4 border-b border-stone-200 pb-6 md:flex-row md:items-end dark:border-stone-800">
+      <section id="menu-catalog" className="mx-auto max-w-7xl px-3.5 py-8 sm:px-6 sm:py-10">
+        <div className="flex flex-col justify-between gap-4 border-b border-stone-200 pb-5 md:flex-row md:items-end dark:border-stone-800">
           <div>
-            <span className={`inline-block rounded-lg px-2.5 py-0.5 font-mono text-[11px] font-bold uppercase tracking-wider ${festivalStyles.badgeChip}`}>
+            <p className="text-xs font-medium text-stone-500 dark:text-stone-400">
               {festivalTheme.name} · Pure Veg Kitchen
-            </span>
-            <h2 className="mt-1.5 font-display text-3xl font-bold text-stone-900 dark:text-stone-100">
+            </p>
+            <h2 className="mt-1 font-display text-2xl font-bold text-stone-900 sm:text-3xl dark:text-stone-100">
               Midnight Tapri Menu
             </h2>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
-              <Search className="absolute top-2.5 left-3 h-4 w-4 text-stone-400" />
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+            <div className="relative w-full sm:w-56">
+              <Search className="pointer-events-none absolute top-3 left-3 h-4 w-4 text-stone-400" />
               <input
-    type="search"
-    value={searchQuery}
-    onChange={(e) => setSearchQuery(e.target.value)}
-    placeholder="Search chai, poha, maggi..."
-    className="w-56 rounded-xl border border-stone-300 bg-white py-2 pr-3 pl-9 text-xs dark:border-stone-700 dark:bg-stone-900"
-  />
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search chai, poha, maggi..."
+                className="min-h-[40px] w-full rounded-xl border border-stone-300 bg-white py-2 pr-3 pl-9 text-xs dark:border-stone-700 dark:bg-stone-900"
+              />
             </div>
 
-            <select
-    value={selectedSlotFilter}
-    onChange={(e) => setSelectedSlotFilter(e.target.value)}
-    className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-medium dark:border-stone-700 dark:bg-stone-900"
-  >
-              <option value="All Slots">All Night Slots</option>
-              {storeSettings.slots.map((slot) => <option key={slot} value={slot}>{slot}</option>)}
-            </select>
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+              <select
+                value={selectedSlotFilter}
+                onChange={(e) => setSelectedSlotFilter(e.target.value)}
+                className="min-h-[40px] rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-medium dark:border-stone-700 dark:bg-stone-900"
+              >
+                <option value="All Slots">All Night Slots</option>
+                {storeSettings.slots.map((slot) => (
+                  <option key={slot} value={slot}>
+                    {slot}
+                  </option>
+                ))}
+              </select>
 
-            <button
-    type="button"
-    onClick={() => setOnlyBestSellers((v) => !v)}
-    className={`rounded-xl px-3 py-2 text-xs font-semibold transition ${onlyBestSellers ? festivalStyles.primaryBtn : festivalStyles.secondaryBtn}`}
-  >
-              Best Sellers
-            </button>
+              <button
+                type="button"
+                onClick={() => setOnlyBestSellers((v) => !v)}
+                className={`min-h-[40px] rounded-xl px-3 py-2 text-xs font-semibold whitespace-nowrap transition ${
+                  onlyBestSellers ? festivalStyles.primaryBtn : festivalStyles.secondaryBtn
+                }`}
+              >
+                Best Sellers
+              </button>
+            </div>
           </div>
         </div>
 
-        {
-    /* Category Filter Row */
-  }
-        <div className="mt-4 flex flex-wrap gap-2">
-          {categories.map((cat) => <button
-    key={cat}
-    type="button"
-    onClick={() => setSelectedCategory(cat)}
-    className={`px-3.5 py-1.5 text-xs font-semibold transition ${selectedCategory === cat ? festivalStyles.primaryBtn : festivalStyles.secondaryBtn}`}
-  >
+        {/* Category Filter Row — Horizontal Swipe on Mobile */}
+        <div className="no-scrollbar mt-4 flex gap-2 overflow-x-auto pb-1 sm:flex-wrap">
+          {categories.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setSelectedCategory(cat)}
+              className={`min-h-[40px] shrink-0 px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition ${
+                selectedCategory === cat ? festivalStyles.primaryBtn : festivalStyles.secondaryBtn
+              }`}
+            >
               {cat}
-            </button>)}
+            </button>
+          ))}
         </div>
 
-        {
-    /* Upgraded 3D Dish Grid */
-  }
-        <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {/* Upgraded 3D Dish Grid */}
+        <div className="mt-5 grid gap-4 sm:mt-6 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
           {filteredMenu.map((item) => {
     const inCartQty = cart.filter((c) => c.menuItem.id === item.id).reduce((acc, c) => acc + c.qty, 0);
     return <article
@@ -654,7 +672,7 @@ function CustomerStorefront({
       className={`flex flex-col overflow-hidden transition duration-200 ${festivalStyles.dishSurface}`}
     >
                 <div className="relative h-44 w-full overflow-hidden">
-                  {item.imageUrl ? <img src={item.imageUrl} alt={item.name} className="h-full w-full object-cover" /> : <FoodVisual visualKey={item.visualKey} className="h-full w-full" />}
+                  {item.imageUrl ? <img src={item.imageUrl} alt={item.name} referrerPolicy="no-referrer" className="h-full w-full object-cover" /> : <FoodVisual visualKey={item.visualKey} className="h-full w-full" />}
                   <div className="absolute top-3 left-3 flex items-center gap-1.5">
                     {
       /* Indian Veg / Non-Veg square-dot badge */
@@ -700,7 +718,7 @@ function CustomerStorefront({
       type="button"
       disabled={!item.isAvailable || item.stockQty <= 0}
       onClick={() => openCustomize(item)}
-      className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-40 ${festivalStyles.primaryBtn}`}
+      className={`inline-flex min-h-[40px] items-center gap-1.5 px-4 py-2 text-xs font-bold whitespace-nowrap transition disabled:cursor-not-allowed disabled:opacity-40 ${festivalStyles.primaryBtn}`}
     >
                       <Plus className="h-3.5 w-3.5" />
                       {inCartQty > 0 ? `Add (${inCartQty})` : item.variants.length > 0 ? "Customize" : "Add"}
@@ -712,29 +730,9 @@ function CustomerStorefront({
         </div>
       </section>
 
-      {
-    /* Promo Banners (Tapri Stories live exclusively in Charcha Hub) */
-  }
       <TapriStoriesSection onOpenReferralModal={onOpenReferral} />
 
       <StoreFooter onOpenReferralModal={onOpenReferral} />
-
-      {
-    /* Mobile Sticky Cart Bar */
-  }
-      {cart.length > 0 && !cartOpen && <div className="fixed right-4 bottom-4 left-4 z-30 md:hidden">
-          <button
-    type="button"
-    onClick={() => setCartOpen(true)}
-    className={`flex w-full items-center justify-between px-5 py-3.5 text-sm font-semibold shadow-xl ${festivalStyles.primaryBtn}`}
-  >
-            <span className="inline-flex items-center gap-2">
-              <ShoppingBag className="h-4 w-4" />
-              {cart.reduce((a, b) => a + b.qty, 0)} items · ₹<span className="tabular-nums">{totalAmount}</span>
-            </span>
-            <span>View Bag →</span>
-          </button>
-        </div>}
 
       {
     /* Customization Modal */
@@ -1013,20 +1011,20 @@ function CustomerStorefront({
   }
                   <div className="space-y-2.5 rounded-xl border border-stone-200 bg-white p-3.5 dark:border-stone-800 dark:bg-stone-950">
                     <p className="text-xs font-semibold">Delivery Details (Indore)</p>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <input
     type="text"
     value={customerName}
     onChange={(e) => setCustomerName(e.target.value)}
     placeholder="Full Name"
-    className="rounded-lg border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
+    className="min-h-[42px] rounded-lg border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
   />
                       <input
     type="tel"
     value={customerPhone}
     onChange={(e) => setCustomerPhone(e.target.value)}
     placeholder="10-Digit Phone"
-    className="rounded-lg border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
+    className="min-h-[42px] rounded-lg border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
   />
                     </div>
                     <select

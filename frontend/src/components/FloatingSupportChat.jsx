@@ -134,16 +134,16 @@ function FloatingSupportChat() {
   const filteredFaqs = FAQS.filter(
     (f) => f.q.toLowerCase().includes(faqQuery.toLowerCase()) || f.a.toLowerCase().includes(faqQuery.toLowerCase())
   );
-  return <div className="fixed right-4 bottom-20 z-40 sm:right-6 sm:bottom-6">
+  return <div className="fixed right-3 bottom-20 z-30 lg:right-6 lg:bottom-6">
       {!open ? <button
     type="button"
     onClick={() => setOpen(true)}
     aria-label="Open Support & FAQ"
-    className="inline-flex items-center gap-2 rounded-full border-b-4 border-stone-950 bg-stone-900 px-4 py-3 text-xs font-semibold text-white shadow-xl transition hover:-translate-y-0.5 hover:bg-amber-800 dark:border-amber-700 dark:bg-amber-500 dark:text-stone-950"
+    className="inline-flex min-h-[44px] items-center gap-2 rounded-full border-b-4 border-stone-950 bg-stone-900 px-3.5 py-2.5 text-xs font-semibold text-white shadow-xl transition hover:-translate-y-0.5 hover:bg-amber-800 sm:px-4 sm:py-3 dark:border-amber-700 dark:bg-amber-500 dark:text-stone-950"
   >
           <MessageCircleQuestion className="h-4 w-4" />
-          <span>Support &amp; FAQ</span>
-        </button> : <div className="flex h-[480px] w-[345px] flex-col overflow-hidden rounded-2xl border border-stone-200 bg-[#FAF7F2] shadow-2xl sm:w-[385px] dark:border-stone-800 dark:bg-stone-900">
+          <span className="hidden sm:inline">Support &amp; FAQ</span>
+        </button> : <div className="flex h-[min(480px,72vh)] w-[calc(100vw-24px)] max-w-[385px] flex-col overflow-hidden rounded-2xl border border-stone-200 bg-[#FAF7F2] shadow-2xl dark:border-stone-800 dark:bg-stone-900">
           <div className="flex items-center justify-between border-b border-stone-200 bg-stone-900 px-4 py-3 text-white dark:border-stone-800">
             <div>
               <p className="text-sm font-bold">Tapri Live Help Desk</p>

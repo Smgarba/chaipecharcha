@@ -53,7 +53,7 @@ function AppShell() {
     }
     setStoryCreatorOpen(true);
   };
-  return <div className="min-h-screen bg-[#FAF7F2] dark:bg-stone-950">
+  return <div className="min-h-screen bg-[#FAF7F2] pb-20 lg:pb-0 dark:bg-stone-950">
       <Navbar
     cartCount={cartCount}
     searchQuery={searchQuery}
