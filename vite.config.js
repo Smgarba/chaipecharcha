@@ -35,6 +35,20 @@ export default defineConfig(() => {
           }
         },
       },
+      {
+        name: 'inject-google-site-verification',
+        transformIndexHtml(html) {
+          const raw = String(process.env.VITE_GOOGLE_SITE_VERIFICATION || '').trim();
+          if (!raw || html.includes('name="google-site-verification"')) return html;
+          const match = raw.match(/content=["']([^"']+)["']/i);
+          const safeToken = (match ? match[1] : raw).replace(/[^a-zA-Z0-9._-]/g, '');
+          if (!safeToken) return html;
+          return html.replace(
+            '</head>',
+            `    <meta name="google-site-verification" content="${safeToken}" />\n  </head>`
+          );
+        },
+      },
     ],
     resolve: {
       alias: {
