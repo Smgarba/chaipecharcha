@@ -135,6 +135,10 @@ function AdminDashboardPanel() {
   const [newChgReward, setNewChgReward] = useState("\u20B92,500 Tapri Grant + Featured Badge");
   const [newChgDeadline, setNewChgDeadline] = useState("2027-06-30");
   const [newChgDesc, setNewChgDesc] = useState("");
+  const [acknowledgedOrderIds, setAcknowledgedOrderIds] = useState([]);
+  const [orderReplyDraft, setOrderReplyDraft] = useState({});
+  const [couponLogFilter, setCouponLogFilter] = useState("ALL");
+  const [editingStoryAdmin, setEditingStoryAdmin] = useState(null);
   const notify = (msg) => {
     setToast(msg);
     setTimeout(() => setToast(""), 3200);
@@ -175,7 +179,6 @@ function AdminDashboardPanel() {
     socket.emit("join:admin");
     const onNewOrder = () => {
       loadOverview();
-      if (alarmOn) playOrderChime(true);
     };
     const onRefresh = () => loadOverview();
     socket.on("order:created", onNewOrder);
@@ -204,7 +207,7 @@ function AdminDashboardPanel() {
       socket.off("project:updated", onRefresh);
       socket.off("challenge:updated", onRefresh);
     };
-  }, [isAdmin, alarmOn]);
+  }, [isAdmin]);
   useEffect(() => {
     if (!codSettlePartner) {
       setCodSettleQr("");
@@ -262,14 +265,28 @@ function AdminDashboardPanel() {
       onlineRiders
     };
   }, [data]);
+  const unacknowledgedNewOrders = useMemo(() => {
+    if (!data) return [];
+    return data.orders.filter(
+      (o) => o.status === "New" && !acknowledgedOrderIds.includes(o.id)
+    );
+  }, [data, acknowledgedOrderIds]);
+  const unacknowledgedSignature = unacknowledgedNewOrders.map((o) => o.id).join(",");
   useEffect(() => {
-    if (!isAdmin || !alarmOn || stats.newCount === 0) return;
+    if (!isAdmin || !alarmOn || unacknowledgedNewOrders.length === 0) return;
+    let rings = 0;
     playOrderChime(true);
+    rings += 1;
     const interval = setInterval(() => {
+      if (rings >= 3) {
+        clearInterval(interval);
+        return;
+      }
       playOrderChime(true);
-    }, 3500);
+      rings += 1;
+    }, 3800);
     return () => clearInterval(interval);
-  }, [isAdmin, alarmOn, stats.newCount]);
+  }, [isAdmin, alarmOn, unacknowledgedSignature]);
   const filteredOrders = useMemo(() => {
     if (!data) return [];
     if (!topSearch.trim()) return data.orders;
@@ -287,7 +304,16 @@ function AdminDashboardPanel() {
   if (loading || !data) {
     return <div className="p-10 text-center text-sm text-stone-500">Loading Operations Console...</div>;
   }
+  const acknowledgeOrder = (orderId) => {
+    setAcknowledgedOrderIds((prev) => (prev.includes(orderId) ? prev : [...prev, orderId]));
+  };
+  const silenceAllRings = () => {
+    const ids = (data?.orders || []).filter((o) => o.status === "New").map((o) => o.id);
+    setAcknowledgedOrderIds((prev) => Array.from(new Set([...prev, ...ids])));
+    notify("Order alert silenced");
+  };
   const verifyUpi = async (orderId, status) => {
+    acknowledgeOrder(orderId);
     await apiRequest(`/api/admin/orders/${orderId}/verify-payment`, {
       method: "POST",
       body: JSON.stringify({ status })
@@ -295,19 +321,21 @@ function AdminDashboardPanel() {
     notify(`UPI Payment ${status}`);
     await loadOverview();
   };
-  const updateOrderStatus = async (orderId, status, prepExtraMins) => {
+  const updateOrderStatus = async (orderId, status, prepExtraMins, note) => {
+    acknowledgeOrder(orderId);
     try {
       await apiRequest(`/api/admin/orders/${orderId}/status`, {
         method: "POST",
-        body: JSON.stringify({ status, prepExtraMins })
+        body: JSON.stringify({ status, prepExtraMins, note })
       });
-      notify(status ? `Order moved to ${status}` : "Prep timer adjusted");
+      notify(status ? `Order moved to ${status}` : note ? "Reply sent to customer" : "Prep timer adjusted");
       await loadOverview();
     } catch (err) {
       notify(err instanceof Error ? err.message : "Unable to update status");
     }
   };
   const dispatchOrder = async (orderId) => {
+    acknowledgeOrder(orderId);
     try {
       await apiRequest(`/api/admin/orders/${orderId}/dispatch`, {
         method: "POST"
@@ -445,13 +473,23 @@ function AdminDashboardPanel() {
               Riders Online ({String(stats.onlineRiders).padStart(2, "0")})
             </span>
 
+            {unacknowledgedNewOrders.length > 0 && alarmOn && (
+              <button
+                type="button"
+                onClick={silenceAllRings}
+                className="inline-flex items-center gap-1 rounded-xl bg-red-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-700"
+              >
+                Stop Ring ({unacknowledgedNewOrders.length})
+              </button>
+            )}
+
             <button
     type="button"
     onClick={() => setAlarmOn((v) => !v)}
-    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold ${alarmOn && stats.newCount > 0 ? "border-red-400 bg-red-50 text-red-800" : alarmOn ? "border-orange-300 bg-orange-50 text-orange-800" : "border-stone-200 bg-white text-stone-500"}`}
+    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold ${alarmOn && unacknowledgedNewOrders.length > 0 ? "border-red-400 bg-red-50 text-red-800" : alarmOn ? "border-orange-300 bg-orange-50 text-orange-800" : "border-stone-200 bg-white text-stone-500"}`}
   >
               <Volume2 className="h-3.5 w-3.5" />
-              {alarmOn ? stats.newCount > 0 ? `Ringing (${stats.newCount} New)` : "Bell On" : "Muted"}
+              {alarmOn ? unacknowledgedNewOrders.length > 0 ? `Ringing (${unacknowledgedNewOrders.length} New)` : "Bell On" : "Muted"}
             </button>
           </div>
         </div>
@@ -705,15 +743,21 @@ function AdminDashboardPanel() {
                 </button>
               </div>
 
-              {filteredOrders.map((ord) => <div
+              {filteredOrders.map((ord) => {
+    const isFinalized = ["Cancelled", "Rejected", "Delivered"].includes(ord.status);
+    const hasRider = Boolean(ord.deliveryPartnerId);
+    const replyDraft = orderReplyDraft[ord.id] ?? "";
+    return <div
     key={ord.id}
-    className="rounded-2xl border border-stone-200 bg-white p-5 shadow-2xs dark:border-stone-800 dark:bg-stone-900"
+    className={`rounded-2xl border p-5 shadow-2xs ${isFinalized ? "border-stone-200 bg-stone-50/70 dark:border-stone-800 dark:bg-stone-900/60" : "border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900"}`}
   >
                   <div className="flex flex-wrap items-start justify-between gap-3 border-b border-stone-100 pb-3 dark:border-stone-800">
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono text-base font-bold">{ord.orderNumber}</span>
-                        <span className="rounded-lg bg-orange-100 px-2 py-0.5 text-xs font-bold text-orange-800">
+                        <span
+    className={`rounded-lg px-2 py-0.5 text-xs font-bold ${ord.status === "Cancelled" || ord.status === "Rejected" ? "bg-red-100 text-red-800" : ord.status === "Delivered" ? "bg-emerald-100 text-emerald-800" : "bg-orange-100 text-orange-800"}`}
+  >
                           {ord.status}
                         </span>
                         <span className="font-mono text-xs text-stone-500">
@@ -726,6 +770,32 @@ function AdminDashboardPanel() {
                       {ord.utrNumber && <p className="mt-1 font-mono text-xs font-semibold text-amber-800 dark:text-amber-300">
                           UTR Ref: {ord.utrNumber}
                         </p>}
+                      {(ord.couponCode || (ord.walletCoinsUsed || 0) > 0 || (ord.cashbackEarned || 0) > 0) && (
+                        <div className="mt-1.5 flex flex-wrap items-center gap-2 font-mono text-[11px]">
+                          {ord.couponCode && (
+                            <span className="rounded bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                              Coupon: {ord.couponCode}
+                              {(ord.couponDiscount || 0) > 0 ? ` (-₹${ord.couponDiscount})` : ""}
+                              {(ord.cashbackEarned || 0) > 0 ? ` (+${ord.cashbackEarned} Cashback Coins)` : ""}
+                            </span>
+                          )}
+                          {(ord.walletCoinsUsed || 0) > 0 && (
+                            <span className="rounded bg-amber-50 px-2 py-0.5 font-semibold text-amber-900 dark:bg-amber-950/60 dark:text-amber-300">
+                              Wallet Coins Used: {ord.walletCoinsUsed} Coins (-₹{ord.walletCoinsUsed})
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      {ord.cancelReason && (
+                        <p className="mt-1 text-xs font-medium text-red-700 dark:text-red-400">
+                          Reason: {ord.cancelReason}
+                        </p>
+                      )}
+                      {ord.adminReply && (
+                        <p className="mt-1 text-xs font-medium text-stone-700 dark:text-stone-300">
+                          Admin Reply: {ord.adminReply}
+                        </p>
+                      )}
                     </div>
 
                     <div className="text-right">
@@ -753,59 +823,122 @@ function AdminDashboardPanel() {
                       </div>)}
                   </div>
 
-                  <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-stone-100 pt-3 dark:border-stone-800">
-                    {ord.paymentMethod === "UPI" && ord.paymentStatus === "Pending" && <>
+                  {isFinalized ? (
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-3 text-xs dark:border-stone-800">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-stone-500">
+                        <Lock className="h-3.5 w-3.5" />
+                        Order {ord.status} — Status &amp; Dispatch controls are locked
+                      </span>
+                      {ord.deliveryPartnerName && (
+                        <span className="font-mono text-stone-500">
+                          Rider: {ord.deliveryPartnerName}
+                        </span>
+                      )}
+                    </div>
+                  ) : (
+                    <>
+                      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-stone-100 pt-3 dark:border-stone-800">
+                        {ord.paymentMethod === "UPI" && ord.paymentStatus === "Pending" && <>
+                            <button
+        type="button"
+        onClick={() => verifyUpi(ord.id, "Verified")}
+        className="rounded-xl bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white"
+      >
+                              Verify UTR
+                            </button>
+                            <button
+        type="button"
+        onClick={() => verifyUpi(ord.id, "Rejected")}
+        className="rounded-xl bg-red-600 px-3 py-1.5 text-xs font-semibold text-white"
+      >
+                              Reject UTR
+                            </button>
+                          </>}
+
+                        {["New", "Accepted", "Preparing", "Ready", "Out for Delivery"].map((st) => {
+                          const needsRider = st === "Out for Delivery" && !hasRider;
+                          return <button
+        key={st}
+        type="button"
+        disabled={needsRider}
+        title={needsRider ? "Assign a delivery partner first" : undefined}
+        onClick={() => updateOrderStatus(ord.id, st)}
+        className={`rounded-xl px-2.5 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45 ${ord.status === st ? "bg-stone-900 text-white dark:bg-amber-500 dark:text-stone-950" : "border border-stone-300 text-stone-700 dark:border-stone-700 dark:text-stone-300"}`}
+      >
+                            {st}
+                          </button>;
+                        })}
+
                         <button
-    type="button"
-    onClick={() => verifyUpi(ord.id, "Verified")}
-    className="rounded-xl bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white"
-  >
-                          Verify UTR
+                          type="button"
+                          onClick={() =>
+                            updateOrderStatus(
+                              ord.id,
+                              "Rejected",
+                              void 0,
+                              replyDraft.trim() || "Order rejected by kitchen / admin"
+                            )
+                          }
+                          className="inline-flex items-center gap-1 rounded-xl border border-red-300 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+                        >
+                          <Ban className="h-3.5 w-3.5" />
+                          Reject Order
                         </button>
+
+                        {ord.kitchenDispatched ? <span className="inline-flex items-center gap-1 rounded-xl border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              Dispatched
+                            </span> : <button
+        type="button"
+        disabled={!hasRider}
+        title={!hasRider ? "Assign a delivery partner before dispatching" : "Dispatch order to assigned partner"}
+        onClick={() => dispatchOrder(ord.id)}
+        className="inline-flex items-center gap-1 rounded-xl bg-indigo-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-45"
+      >
+                              <Send className="h-3.5 w-3.5" />
+                              {hasRider ? "Dispatch Order" : "Assign Partner to Dispatch"}
+                            </button>}
+
+                        <select
+        value={ord.deliveryPartnerId || ""}
+        onChange={(e) => assignRider(ord.id, e.target.value)}
+        className="ml-auto rounded-xl border border-stone-300 bg-white px-2.5 py-1.5 text-xs dark:border-stone-700 dark:bg-stone-950"
+      >
+                          <option value="">
+                            {stats.onlineRiders === 0 ? "No Online Riders Available" : "Assign Online Rider..."}
+                          </option>
+                          {data.deliveryPartners.map((p) => <option key={p.id} value={p.id} disabled={!p.isOnline}>
+                              {p.name} ({p.isOnline ? "Online" : "Offline \u2014 Unavailable"})
+                            </option>)}
+                        </select>
+                      </div>
+
+                      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                        <input
+                          type="text"
+                          value={replyDraft}
+                          onChange={(e) =>
+                            setOrderReplyDraft((prev) => ({ ...prev, [ord.id]: e.target.value }))
+                          }
+                          placeholder="Type live kitchen reply / note for customer sidebar..."
+                          className="min-w-[220px] flex-1 rounded-xl border border-stone-300 bg-stone-50 px-3 py-1.5 text-xs dark:border-stone-700 dark:bg-stone-950"
+                        />
                         <button
-    type="button"
-    onClick={() => verifyUpi(ord.id, "Rejected")}
-    className="rounded-xl bg-red-600 px-3 py-1.5 text-xs font-semibold text-white"
-  >
-                          Reject UTR
+                          type="button"
+                          onClick={async () => {
+                            if (!replyDraft.trim()) return;
+                            await updateOrderStatus(ord.id, void 0, void 0, replyDraft.trim());
+                            setOrderReplyDraft((prev) => ({ ...prev, [ord.id]: "" }));
+                          }}
+                          className="rounded-xl bg-stone-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-stone-800 dark:bg-amber-500 dark:text-stone-950"
+                        >
+                          Send Customer Reply
                         </button>
-                      </>}
-
-                    {["New", "Accepted", "Preparing", "Ready", "Out for Delivery"].map((st) => <button
-    key={st}
-    type="button"
-    onClick={() => updateOrderStatus(ord.id, st)}
-    className={`rounded-xl px-2.5 py-1.5 text-xs font-semibold ${ord.status === st ? "bg-stone-900 text-white dark:bg-amber-500 dark:text-stone-950" : "border border-stone-300 text-stone-700 dark:border-stone-700 dark:text-stone-300"}`}
-  >
-                        {st}
-                      </button>)}
-
-                    {ord.status !== "Cancelled" && ord.status !== "Delivered" && (ord.kitchenDispatched ? <span className="inline-flex items-center gap-1 rounded-xl border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          Dispatched
-                        </span> : <button
-    type="button"
-    onClick={() => dispatchOrder(ord.id)}
-    className="inline-flex items-center gap-1 rounded-xl bg-indigo-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-800"
-  >
-                          <Send className="h-3.5 w-3.5" />
-                          Dispatch Order
-                        </button>)}
-
-                    <select
-    value={ord.deliveryPartnerId || ""}
-    onChange={(e) => assignRider(ord.id, e.target.value)}
-    className="ml-auto rounded-xl border border-stone-300 bg-white px-2.5 py-1.5 text-xs dark:border-stone-700 dark:bg-stone-950"
-  >
-                      <option value="">
-                        {stats.onlineRiders === 0 ? "No Online Riders Available" : "Assign Online Rider..."}
-                      </option>
-                      {data.deliveryPartners.map((p) => <option key={p.id} value={p.id} disabled={!p.isOnline}>
-                          {p.name} ({p.isOnline ? "Online" : "Offline \u2014 Unavailable"})
-                        </option>)}
-                    </select>
-                  </div>
-                </div>)}
+                      </div>
+                    </>
+                  )}
+                </div>;
+  })}
             </div>}
 
           {
@@ -872,11 +1005,13 @@ function AdminDashboardPanel() {
                               Dispatched
                             </span> : <button
       type="button"
+      disabled={!ord.deliveryPartnerId}
+      title={!ord.deliveryPartnerId ? "Assign partner in Live Orders tab first" : undefined}
       onClick={() => dispatchOrder(ord.id)}
-      className="inline-flex items-center justify-center gap-1 rounded-xl bg-emerald-700 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
+      className="inline-flex items-center justify-center gap-1 rounded-xl bg-emerald-700 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-45"
     >
                               <Send className="h-3.5 w-3.5" />
-                              Dispatch Order
+                              {ord.deliveryPartnerId ? "Dispatch Order" : "Assign Partner First"}
                             </button>}
                         </div>
                       </div>;
@@ -994,14 +1129,29 @@ function AdminDashboardPanel() {
                 </div>
               </div>
 
+              <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-xs dark:border-amber-900 dark:bg-amber-950/25">
+                <p className="font-bold text-amber-950 dark:text-amber-300">
+                  Menu Table Column Declaration (Field Usage Guide)
+                </p>
+                <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3 text-[11px] text-stone-700 dark:text-stone-300">
+                  <p><strong>SKU &amp; Item:</strong> Unique SKU code (used for Item-Wise Coupons) &amp; customer dish name.</p>
+                  <p><strong>Category:</strong> Storefront filter tab grouping (e.g. Signature Chai, Night Combos).</p>
+                  <p><strong>Price / Cost (₹):</strong> Customer selling price vs. kitchen ingredient cost for P&amp;L margin.</p>
+                  <p><strong>Stock Qty:</strong> Live available servings nightly; decrements automatically per order.</p>
+                  <p><strong>Night Slots:</strong> Active shift tags (e.g. Late Night, Exam Sprint) used in storefront slot filter.</p>
+                  <p><strong>Status Toggle:</strong> Instantly marks dish Available or Sold Out on customer menu.</p>
+                </div>
+              </div>
+
               <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900">
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-stone-200 bg-stone-50 text-stone-500 dark:border-stone-800 dark:bg-stone-950">
                     <tr>
                       <th className="px-4 py-3">SKU &amp; Item</th>
                       <th className="px-4 py-3">Category</th>
-                      <th className="px-4 py-3">Price / Cost</th>
-                      <th className="px-4 py-3">Stock</th>
+                      <th className="px-4 py-3">Price / Cost (₹)</th>
+                      <th className="px-4 py-3">Stock Qty</th>
+                      <th className="px-4 py-3">Night Slots</th>
                       <th className="px-4 py-3">Status</th>
                     </tr>
                   </thead>
@@ -1014,6 +1164,9 @@ function AdminDashboardPanel() {
                         <td className="px-4 py-3">{m.category}</td>
                         <td className="px-4 py-3 font-mono tabular-nums">₹{m.price} / ₹{m.foodCost}</td>
                         <td className="px-4 py-3 font-mono tabular-nums">{m.stockQty}</td>
+                        <td className="px-4 py-3 text-[11px] text-stone-500">
+                          {Array.isArray(m.slotTags) && m.slotTags.length > 0 ? m.slotTags.join(", ") : "All Night"}
+                        </td>
                         <td className="px-4 py-3">
                           <button
     type="button"
@@ -1286,7 +1439,12 @@ function AdminDashboardPanel() {
 
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {data.coupons.map((c) => {
-    const usedCount = Math.max(c.usedByPhones?.length || 0, c.usedByUserIds?.length || 0);
+    const usedCount = Math.max(
+      c.totalRedemptions || 0,
+      c.redemptions?.length || 0,
+      c.usedByPhones?.length || 0,
+      c.usedByUserIds?.length || 0
+    );
     return <div
       key={c.id}
       className={`flex flex-col justify-between rounded-2xl border p-4 text-xs ${c.active ? "border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900" : "border-stone-200 bg-stone-100/80 opacity-75 dark:border-stone-800 dark:bg-stone-900/50"}`}
@@ -1308,7 +1466,7 @@ function AdminDashboardPanel() {
                           <span>·</span>
                           <span>{c.oneTimePerUser ? "1-Time/User & Phone" : "Multi-Use"}</span>
                           <span>·</span>
-                          <span className="tabular-nums">{usedCount} used</span>
+                          <span className="font-bold tabular-nums text-stone-800 dark:text-stone-200">{usedCount} redemptions</span>
                           <span>·</span>
                           <span className={c.active ? "font-bold text-emerald-700" : "font-bold text-red-600"}>
                             {c.active ? "Active" : "Paused"}
@@ -1366,6 +1524,82 @@ function AdminDashboardPanel() {
                       </div>
                     </div>;
   })}
+              </div>
+
+              {/* Coupon Redemptions Audit Log */}
+              <div className="space-y-3 rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-display text-lg font-bold">Coupon Redemptions History (User, Time &amp; Date)</h2>
+                    <p className="text-xs text-stone-500">
+                      Tracks exact customer, order number, benefit, and timestamp for every coupon redemption.
+                    </p>
+                  </div>
+                  <select
+                    value={couponLogFilter}
+                    onChange={(e) => setCouponLogFilter(e.target.value)}
+                    className="rounded-xl border border-stone-300 px-3 py-1.5 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+                  >
+                    <option value="ALL">All Coupons</option>
+                    {data.coupons.map((c) => (
+                      <option key={c.id} value={c.code}>
+                        {c.code} ({c.redemptions?.length || 0} logged)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {(() => {
+                  const allRedemptions = data.coupons
+                    .flatMap((c) => c.redemptions || [])
+                    .filter((r) => couponLogFilter === "ALL" || r.couponCode === couponLogFilter)
+                    .sort((a, b) => new Date(b.redeemedAt).getTime() - new Date(a.redeemedAt).getTime());
+                  if (allRedemptions.length === 0) {
+                    return (
+                      <p className="py-4 text-xs text-stone-500">
+                        No coupon redemptions recorded yet for this filter.
+                      </p>
+                    );
+                  }
+                  return (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead className="border-b border-stone-200 bg-stone-50 text-stone-500 dark:border-stone-800 dark:bg-stone-950">
+                          <tr>
+                            <th className="px-3 py-2.5">Date &amp; Time</th>
+                            <th className="px-3 py-2.5">Coupon</th>
+                            <th className="px-3 py-2.5">Customer</th>
+                            <th className="px-3 py-2.5">Order #</th>
+                            <th className="px-3 py-2.5 text-right">Discount / Cashback</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
+                          {allRedemptions.map((r) => (
+                            <tr key={r.id}>
+                              <td className="px-3 py-2.5 font-mono text-[11px] text-stone-600 dark:text-stone-400">
+                                {new Date(r.redeemedAt).toLocaleString()}
+                              </td>
+                              <td className="px-3 py-2.5 font-mono font-bold text-amber-800 dark:text-amber-400">
+                                {r.couponCode}
+                              </td>
+                              <td className="px-3 py-2.5">
+                                <p className="font-semibold">{r.userName}</p>
+                                <p className="font-mono text-[10px] text-stone-500">
+                                  {r.userEmail} · {r.userPhone}
+                                </p>
+                              </td>
+                              <td className="px-3 py-2.5 font-mono font-semibold">{r.orderNumber}</td>
+                              <td className="px-3 py-2.5 text-right font-mono font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
+                                {r.discountAmount > 0 ? `-₹${r.discountAmount}` : ""}
+                                {r.cashbackCoins > 0 ? ` +${r.cashbackCoins} Coins` : ""}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  );
+                })()}
               </div>
             </div>}
 
@@ -1775,6 +2009,162 @@ function AdminDashboardPanel() {
                   Publish Story
                 </button>
               </form>
+
+              {/* Admin Stories Manager (Creators, 24h Expiry Archive, Edit & Delete) */}
+              <div className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900">
+                <div>
+                  <h2 className="font-display text-lg font-bold">
+                    All Tapri Stories &amp; Creators ({(data.stories || []).length} in Database)
+                  </h2>
+                  <p className="text-xs text-stone-500">
+                    Stories older than 24 hours hide automatically from the public page while remaining preserved here in the database.
+                  </p>
+                </div>
+
+                {editingStoryAdmin && (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      await apiRequest(`/api/stories/${editingStoryAdmin.id}`, {
+                        method: "PATCH",
+                        body: JSON.stringify({
+                          title: editingStoryAdmin.title,
+                          caption: editingStoryAdmin.caption,
+                          overlayText: editingStoryAdmin.overlayText,
+                          visualTheme: editingStoryAdmin.visualTheme
+                        })
+                      });
+                      setEditingStoryAdmin(null);
+                      await Promise.all([loadOverview(), reloadBootstrap()]);
+                      notify("Story updated");
+                    }}
+                    className="space-y-2.5 rounded-xl border border-amber-300 bg-amber-50/70 p-4 dark:border-amber-800 dark:bg-amber-950/30"
+                  >
+                    <p className="text-xs font-bold text-amber-900 dark:text-amber-300">
+                      Editing Story by {editingStoryAdmin.authorName} ({editingStoryAdmin.authorHandle})
+                    </p>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <input
+                        type="text"
+                        required
+                        value={editingStoryAdmin.title}
+                        onChange={(e) => setEditingStoryAdmin({ ...editingStoryAdmin, title: e.target.value })}
+                        placeholder="Story Title"
+                        className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
+                      />
+                      <input
+                        type="text"
+                        value={editingStoryAdmin.overlayText || ""}
+                        onChange={(e) => setEditingStoryAdmin({ ...editingStoryAdmin, overlayText: e.target.value })}
+                        placeholder="Overlay Text"
+                        className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
+                      />
+                    </div>
+                    <input
+                      type="text"
+                      value={editingStoryAdmin.caption || ""}
+                      onChange={(e) => setEditingStoryAdmin({ ...editingStoryAdmin, caption: e.target.value })}
+                      placeholder="Caption"
+                      className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
+                    />
+                    <div className="flex gap-2">
+                      <button type="submit" className="rounded-xl bg-amber-700 px-4 py-1.5 text-xs font-semibold text-white">
+                        Save Changes
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingStoryAdmin(null)}
+                        className="rounded-xl border border-stone-300 bg-white px-4 py-1.5 text-xs font-semibold dark:border-stone-700 dark:bg-stone-900"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {(data.stories || []).map((st) => {
+                    const ageMs = Date.now() - new Date(st.createdAt).getTime();
+                    const isExpired24h = ageMs > 24 * 60 * 60 * 1000;
+                    const isHidden = Boolean(st.deletedFromFeed);
+                    return (
+                      <div
+                        key={st.id}
+                        className="flex flex-col justify-between rounded-xl border border-stone-200 p-4 text-xs dark:border-stone-800"
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono text-[10px] font-bold text-amber-800 dark:text-amber-400">
+                              {st.authorName} · {st.authorHandle}
+                            </span>
+                            <span
+                              className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                                isHidden
+                                  ? "bg-red-100 text-red-700"
+                                  : isExpired24h
+                                  ? "bg-stone-200 text-stone-700 dark:bg-stone-800 dark:text-stone-300"
+                                  : "bg-emerald-100 text-emerald-800"
+                              }`}
+                            >
+                              {isHidden ? "Hidden" : isExpired24h ? ">24h Expired (DB)" : "Live (<24h)"}
+                            </span>
+                          </div>
+                          {st.imageUrl && (
+                            <img
+                              src={st.imageUrl}
+                              alt={st.title}
+                              className="mt-2 h-24 w-full rounded-lg object-cover"
+                            />
+                          )}
+                          <h3 className="mt-2 font-bold">{st.title}</h3>
+                          <p className="mt-0.5 text-stone-600 dark:text-stone-400">{st.caption}</p>
+                          <p className="mt-1 font-mono text-[10px] text-stone-400">
+                            {new Date(st.createdAt).toLocaleString()} · {st.likes?.length || 0} Likes
+                          </p>
+                        </div>
+
+                        <div className="mt-3 flex flex-wrap gap-1.5 border-t border-stone-100 pt-2.5 dark:border-stone-800">
+                          <button
+                            type="button"
+                            onClick={() => setEditingStoryAdmin(st)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-stone-300 px-2.5 py-1 text-[11px] font-semibold hover:bg-stone-100 dark:border-stone-700"
+                          >
+                            <Edit3 className="h-3 w-3" />
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await apiRequest(`/api/stories/${st.id}`, {
+                                method: "PATCH",
+                                body: JSON.stringify({ deletedFromFeed: !st.deletedFromFeed })
+                              });
+                              await Promise.all([loadOverview(), reloadBootstrap()]);
+                              notify(st.deletedFromFeed ? "Restored to feed" : "Hidden from public feed");
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-900"
+                          >
+                            <EyeOff className="h-3 w-3" />
+                            {st.deletedFromFeed ? "Restore" : "Hide"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await apiRequest(`/api/stories/${st.id}?permanent=true`, { method: "DELETE" });
+                              await Promise.all([loadOverview(), reloadBootstrap()]);
+                              notify("Story permanently deleted");
+                            }}
+                            className="ml-auto inline-flex items-center gap-1 rounded-lg bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-red-700"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             </div>}
 
           {

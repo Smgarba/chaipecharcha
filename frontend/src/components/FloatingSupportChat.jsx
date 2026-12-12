@@ -51,11 +51,13 @@ function FloatingSupportChat() {
     } catch {
     }
   };
-  const loadOrders = async (phoneOverride) => {
+  const loadOrders = async () => {
+    if (!user) {
+      setMyOrders([]);
+      return;
+    }
     try {
-      const q = !user && phoneOverride ? `?phone=${encodeURIComponent(phoneOverride)}` : "";
-      if (!user && !phoneOverride) return;
-      const res = await apiRequest(`/api/orders/mine${q}`);
+      const res = await apiRequest("/api/orders/mine");
       setMyOrders(res.orders || []);
     } catch {
     }

@@ -23,7 +23,7 @@ const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toSt
 function signToken(userId) {
   const payload = {
     uid: userId,
-    exp: Date.now() + 7 * 24 * 60 * 60 * 1e3
+    exp: Date.now() + 30 * 24 * 60 * 60 * 1e3
   };
   const encoded = Buffer.from(JSON.stringify(payload), "utf-8").toString("base64url");
   const sig = crypto.createHmac("sha256", SESSION_SECRET).update(encoded).digest("base64url");
@@ -331,7 +331,28 @@ async function startServer() {
       credentials: true
     }
   });
+  const STORY_TTL_MS = 24 * 60 * 60 * 1e3;
+  const isStoryVisibleOnFeed = (story) => {
+    if (!story || story.deletedFromFeed) return false;
+    const createdMs = new Date(story.createdAt).getTime();
+    if (!Number.isFinite(createdMs)) return true;
+    return Date.now() - createdMs < STORY_TTL_MS;
+  };
+  const activeSocketIds = /* @__PURE__ */ new Set();
+  const getLiveUserStats = () => ({
+    totalUsers: store.db.users.length,
+    activeUsersNow: Math.max(1, activeSocketIds.size)
+  });
+  const broadcastUserStats = () => {
+    io.emit("stats:users", getLiveUserStats());
+  };
   io.on("connection", (socket) => {
+    activeSocketIds.add(socket.id);
+    broadcastUserStats();
+    socket.on("disconnect", () => {
+      activeSocketIds.delete(socket.id);
+      broadcastUserStats();
+    });
     socket.on("join:admin", () => socket.join("admin"));
     socket.on("join:partner", (partnerId) => {
       if (partnerId) socket.join(`partner:${partnerId}`);
@@ -494,6 +515,7 @@ async function startServer() {
       `Registered ${newUser.email} (${suspicious ? "flagged fake mobile -1 penalty" : "awaiting WhatsApp verification"})`
     );
     store.save();
+    broadcastUserStats();
     const token = signToken(newUser.id);
     setSessionCookie(res, token);
     const waLink = `https://wa.me/91${cleanPhone}?text=${encodeURIComponent(
@@ -729,7 +751,7 @@ async function startServer() {
       heroSlides: store.db.heroSlides.filter((s) => s.active).sort((a, b) => a.sortOrder - b.sortOrder),
       musicLibrary: store.db.musicLibrary,
       menuItems: store.db.menuItems,
-      stories: store.db.stories,
+      stories: store.db.stories.filter(isStoryVisibleOnFeed),
       banners: store.db.banners.filter((b) => b.active),
       publicCoupons: store.db.coupons.filter((c) => c.active).map(({ id, code, title, type, value, minSubtotal, maxDiscount, applicableSkus, termsAndConditions, oneTimePerUser }) => ({
         id,
@@ -743,7 +765,8 @@ async function startServer() {
         termsAndConditions,
         oneTimePerUser
       })),
-      professionalFields: PROFESSIONAL_FIELDS
+      professionalFields: PROFESSIONAL_FIELDS,
+      userStats: getLiveUserStats()
     });
   });
   app.post("/api/coupons/validate", (req, res) => {
@@ -794,29 +817,19 @@ async function startServer() {
       referrals: myReferrals
     });
   });
-  app.get("/api/orders/mine", (req, res) => {
-    if (req.authUser) {
-      const userOrders = store.db.orders.filter((o) => o.userId === req.authUser.id || o.customerPhone === req.authUser.phone).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-      res.json({ orders: userOrders });
-      return;
+  app.get("/api/orders/mine", requireAuth, (req, res) => {
+    const me = req.authUser;
+    const myPhone = String(me.phone || "").replace(/\D/g, "");
+    const orderNumberQuery = String(req.query.orderNumber || "").trim().toUpperCase();
+    let userOrders = store.db.orders
+      .filter((o) => o.userId === me.id || (!o.userId && myPhone.length >= 10 && String(o.customerPhone || "").replace(/\D/g, "") === myPhone))
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    if (orderNumberQuery) {
+      userOrders = userOrders.filter((o) => o.orderNumber.toUpperCase().includes(orderNumberQuery));
     }
-    const phone = String(req.query.phone || "").replace(/\D/g, "");
-    const orderNumber = String(req.query.orderNumber || "").trim().toUpperCase();
-    if (phone.length >= 10 && orderNumber) {
-      const matched = store.db.orders.filter(
-        (o) => o.customerPhone.replace(/\D/g, "") === phone && o.orderNumber.toUpperCase() === orderNumber
-      );
-      res.json({ orders: matched });
-      return;
-    }
-    if (phone.length >= 10) {
-      const matched = store.db.orders.filter((o) => o.customerPhone.replace(/\D/g, "") === phone).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-      res.json({ orders: matched });
-      return;
-    }
-    res.json({ orders: [] });
+    res.json({ orders: userOrders });
   });
-  app.post("/api/orders", (req, res) => {
+  app.post("/api/orders", requireAuth, (req, res) => {
     const {
       customerName,
       customerPhone,
@@ -905,30 +918,38 @@ async function startServer() {
     let walletPenaltyApplied = 0;
     let cashbackEarned = 0;
     let appliedCode;
+    let appliedCouponObj = null;
     const wantsWalletCoins = Boolean(applyWalletCoins || applyWalletCredit);
+    if (Array.isArray(couponCode) || (typeof couponCode === "string" && couponCode.includes(","))) {
+      res.status(400).json({ error: "Only 1 coupon code can be applied per order." });
+      return;
+    }
     if (couponCode && String(couponCode).trim().length > 0 && wantsWalletCoins && req.authUser && req.authUser.walletCoins > 0) {
       res.status(400).json({ error: "Wallet coins and coupon codes cannot be combined on the same order." });
       return;
     }
-    if (couponCode) {
+    if (couponCode && String(couponCode).trim()) {
       const coupon = store.db.coupons.find((c) => c.code.toUpperCase() === String(couponCode).trim().toUpperCase());
-      if (coupon) {
-        const check = computeCouponDiscount(coupon, builtItems, subtotal, linkedUser?.id, cleanPhone);
-        if (!check.valid) {
-          res.status(400).json({ error: check.reason || "Coupon cannot be applied." });
-          return;
+      if (!coupon) {
+        res.status(404).json({ error: "Invalid coupon code." });
+        return;
+      }
+      const check = computeCouponDiscount(coupon, builtItems, subtotal, linkedUser?.id, cleanPhone);
+      if (!check.valid) {
+        res.status(400).json({ error: check.reason || "Coupon cannot be applied." });
+        return;
+      }
+      couponDiscount = check.discount;
+      cashbackEarned = check.cashbackCoins;
+      appliedCode = coupon.code;
+      appliedCouponObj = coupon;
+      if (coupon.oneTimePerUser) {
+        if (linkedUser && !coupon.usedByUserIds.includes(linkedUser.id)) {
+          coupon.usedByUserIds.push(linkedUser.id);
         }
-        couponDiscount = check.discount;
-        cashbackEarned = check.cashbackCoins;
-        appliedCode = coupon.code;
-        if (coupon.oneTimePerUser) {
-          if (linkedUser && !coupon.usedByUserIds.includes(linkedUser.id)) {
-            coupon.usedByUserIds.push(linkedUser.id);
-          }
-          if (!Array.isArray(coupon.usedByPhones)) coupon.usedByPhones = [];
-          if (!coupon.usedByPhones.includes(cleanPhone)) {
-            coupon.usedByPhones.push(cleanPhone);
-          }
+        if (!Array.isArray(coupon.usedByPhones)) coupon.usedByPhones = [];
+        if (!coupon.usedByPhones.includes(cleanPhone)) {
+          coupon.usedByPhones.push(cleanPhone);
         }
       }
     }
@@ -1022,6 +1043,24 @@ async function startServer() {
       }
       io.emit("user:updated", { user: sanitizeUser(linkedUser) });
     }
+    if (appliedCouponObj) {
+      if (!Array.isArray(appliedCouponObj.redemptions)) appliedCouponObj.redemptions = [];
+      appliedCouponObj.totalRedemptions = (appliedCouponObj.totalRedemptions || 0) + 1;
+      appliedCouponObj.redemptions.unshift({
+        id: `crd_${crypto.randomUUID().slice(0, 8)}`,
+        couponId: appliedCouponObj.id,
+        couponCode: appliedCouponObj.code,
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        userId: req.authUser.id,
+        userName: req.authUser.fullName,
+        userEmail: req.authUser.email,
+        userPhone: cleanPhone,
+        discountAmount: couponDiscount,
+        cashbackCoins: cashbackEarned,
+        redeemedAt: nowIso
+      });
+    }
     store.db.orders.unshift(order);
     recordActivity(
       io,
@@ -1035,16 +1074,16 @@ async function startServer() {
     emitOrdersUpdated();
     res.status(201).json({ order, user: linkedUser ? sanitizeUser(linkedUser) : void 0 });
   });
-  app.post("/api/orders/:id/cancel", (req, res) => {
+  app.post("/api/orders/:id/cancel", requireAuth, (req, res) => {
     const order = store.db.orders.find((o) => o.id === req.params.id);
     if (!order) return void res.status(404).json({ error: "Order not found." });
-    const phoneMatch = String(req.body?.customerPhone || "").replace(/\D/g, "") === order.customerPhone;
-    const isOwner = req.authUser && (req.authUser.id === order.userId || isAdminRole(req.authUser.role));
-    if (!isOwner && !phoneMatch) {
+    const myPhone = String(req.authUser.phone || "").replace(/\D/g, "");
+    const isOwner = order.userId === req.authUser.id || (!order.userId && myPhone.length >= 10 && order.customerPhone === myPhone) || isAdminRole(req.authUser.role);
+    if (!isOwner) {
       return void res.status(403).json({ error: "Only the placing customer can cancel this order." });
     }
-    if (!["New", "Accepted"].includes(order.status)) {
-      return void res.status(400).json({ error: "Order is already being prepared and cannot be self-cancelled." });
+    if (!["New", "Accepted", "Preparing"].includes(order.status) || order.kitchenDispatched) {
+      return void res.status(400).json({ error: "Order has already been dispatched and cannot be self-cancelled." });
     }
     const reason = String(req.body?.reason || "Cancelled by customer").trim();
     order.status = "Cancelled";
@@ -1117,6 +1156,7 @@ async function startServer() {
       return;
     }
     const track = musicTrackId ? store.db.musicLibrary.find((t) => t.id === musicTrackId) : void 0;
+    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
     const story = {
       id: `st_${crypto.randomUUID().slice(0, 8)}`,
       title: String(title || overlayText || "Tapri Moment").trim(),
@@ -1134,15 +1174,18 @@ async function startServer() {
       zoomLevel: Number(zoomLevel) || 1,
       panX: Number(panX) || 0,
       panY: Number(panY) || 0,
+      authorId: req.authUser.id,
       authorName: req.authUser.fullName,
       authorHandle: req.authUser.email,
       likes: [],
-      createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      deletedFromFeed: false,
+      expiresAt: new Date(Date.now() + STORY_TTL_MS).toISOString(),
+      createdAt: nowIso
     };
     store.db.stories.unshift(story);
     recordActivity(io, req.authUser, "charcha", "STORY_PUBLISHED", `Published story "${story.title}"`);
     store.save();
-    io.emit("stories:updated", { stories: store.db.stories });
+    io.emit("stories:updated", { stories: store.db.stories.filter(isStoryVisibleOnFeed) });
     res.status(201).json({ story });
   });
   app.post("/api/stories/:id/seen", (req, res) => {
@@ -1171,13 +1214,62 @@ async function startServer() {
       story.likes.splice(idx, 1);
     }
     store.save();
-    io.emit("stories:updated", { stories: store.db.stories });
+    io.emit("stories:updated", { stories: store.db.stories.filter(isStoryVisibleOnFeed) });
     res.json({ story });
   });
-  app.delete("/api/stories/:id", requireAuth, requireAdmin, (req, res) => {
-    store.db.stories = store.db.stories.filter((s) => s.id !== req.params.id);
+  app.patch("/api/stories/:id", requireAuth, (req, res) => {
+    const story = store.db.stories.find((s) => s.id === req.params.id);
+    if (!story) return void res.status(404).json({ error: "Story not found." });
+    const isAuthor = story.authorId === req.authUser.id || story.authorHandle === req.authUser.email;
+    if (!isAuthor && !isAdminRole(req.authUser.role)) {
+      return void res.status(403).json({ error: "Only the story creator or an admin can edit this story." });
+    }
+    if (typeof req.body?.title === "string" && req.body.title.trim()) story.title = req.body.title.trim();
+    if (typeof req.body?.caption === "string") story.caption = req.body.caption.trim();
+    if (typeof req.body?.overlayText === "string") story.overlayText = req.body.overlayText.trim() || void 0;
+    if (typeof req.body?.visualTheme === "string") story.visualTheme = req.body.visualTheme;
+    if (typeof req.body?.imageUrl === "string") {
+      story.imageUrl = req.body.imageUrl || void 0;
+      story.mediaType = req.body.imageUrl ? "photo" : "illustration";
+    }
+    if (req.body?.musicTrackId) {
+      const track = store.db.musicLibrary.find((t) => t.id === req.body.musicTrackId);
+      if (track) {
+        story.musicTrackId = track.id;
+        story.musicTitle = track.title;
+        story.musicArtist = track.artist;
+        story.audioDataUrl = track.audioDataUrl;
+      }
+    }
+    if (typeof req.body?.audioClipStartSec === "number") story.audioClipStartSec = req.body.audioClipStartSec;
+    if (typeof req.body?.audioClipEndSec === "number") story.audioClipEndSec = req.body.audioClipEndSec;
+    if (typeof req.body?.deletedFromFeed === "boolean" && isAdminRole(req.authUser.role)) {
+      story.deletedFromFeed = req.body.deletedFromFeed;
+    }
+    story.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+    recordActivity(io, req.authUser, "charcha", "STORY_UPDATED", `Updated story "${story.title}"`);
     store.save();
-    io.emit("stories:updated", { stories: store.db.stories });
+    io.emit("stories:updated", { stories: store.db.stories.filter(isStoryVisibleOnFeed) });
+    res.json({ story });
+  });
+  app.delete("/api/stories/:id", requireAuth, (req, res) => {
+    const story = store.db.stories.find((s) => s.id === req.params.id);
+    if (!story) return void res.status(404).json({ error: "Story not found." });
+    const isAuthor = story.authorId === req.authUser.id || story.authorHandle === req.authUser.email;
+    const adminUser = isAdminRole(req.authUser.role);
+    if (!isAuthor && !adminUser) {
+      return void res.status(403).json({ error: "Only the story creator or an admin can delete this story." });
+    }
+    if (adminUser && req.query.permanent === "true") {
+      store.db.stories = store.db.stories.filter((s) => s.id !== req.params.id);
+    } else {
+      story.deletedFromFeed = true;
+      story.deletedAt = (/* @__PURE__ */ new Date()).toISOString();
+      story.deletedBy = req.authUser.email;
+    }
+    recordActivity(io, req.authUser, "charcha", "STORY_DELETED", `Removed story "${story.title}" from feed`);
+    store.save();
+    io.emit("stories:updated", { stories: store.db.stories.filter(isStoryVisibleOnFeed) });
     res.json({ ok: true });
   });
   app.get("/api/support/tickets", (req, res) => {
@@ -1689,7 +1781,20 @@ async function startServer() {
     const status = req.body?.status === "Rejected" ? "Rejected" : "Verified";
     order.paymentStatus = status;
     order.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
-    order.statusHistory.push({ status: `Payment ${status}`, at: order.updatedAt, note: `Checked by ${req.authUser.fullName}` });
+    if (status === "Rejected") {
+      order.paymentDeclinedMessage = "Aapka payment decline ho gaya hai (UTR verify nahi ho paya).";
+      order.adminReply = order.paymentDeclinedMessage;
+      if (order.userId) {
+        createNotification(order.userId, "Payment Declined", `Order ${order.orderNumber}: Aapka payment decline ho gaya hai.`, "/orders");
+      }
+    } else {
+      order.paymentDeclinedMessage = void 0;
+    }
+    order.statusHistory.push({
+      status: `Payment ${status}`,
+      at: order.updatedAt,
+      note: status === "Rejected" ? "Aapka payment decline ho gaya hai (UTR Rejected)" : `Checked by ${req.authUser.fullName}`
+    });
     recordAudit(req.authUser, "UPI_PAYMENT_CHECK", order.orderNumber, `Marked UTR ${order.utrNumber || ""} as ${status}`);
     store.save();
     io.emit("order:updated", { order });
@@ -1700,20 +1805,55 @@ async function startServer() {
     const order = store.db.orders.find((o) => o.id === req.params.id);
     if (!order) return void res.status(404).json({ error: "Order not found." });
     const nextStatus = req.body?.status;
+    const adminNote = typeof req.body?.note === "string" ? req.body.note.trim() : "";
+    const isFinalized = ["Cancelled", "Rejected", "Delivered"].includes(order.status);
+    if (isFinalized && (nextStatus || req.body?.kitchenDispatched || typeof req.body?.prepExtraMins === "number")) {
+      res.status(400).json({ error: `Cannot modify status of a ${order.status} order.` });
+      return;
+    }
     if (nextStatus === "Accepted" && order.paymentMethod === "UPI" && order.paymentStatus === "Pending") {
       res.status(400).json({ error: "Verify UPI UTR payment before accepting this order." });
+      return;
+    }
+    if (nextStatus === "Out for Delivery" && !order.deliveryPartnerId) {
+      res.status(400).json({ error: "Assign a delivery partner first before dispatching / marking Out for Delivery." });
       return;
     }
     const nowIso = (/* @__PURE__ */ new Date()).toISOString();
     if (nextStatus) {
       order.status = nextStatus;
-      order.statusHistory.push({ status: nextStatus, at: nowIso, note: req.body?.note });
+      if (nextStatus === "Rejected") {
+        order.cancelReason = adminNote || "Order rejected by kitchen / admin";
+        order.adminReply = order.cancelReason;
+        if (order.paymentMethod === "UPI" && order.paymentStatus === "Verified") {
+          order.refundStatus = "Requested";
+          order.refundAmount = order.totalAmount;
+        }
+      } else if (adminNote) {
+        order.adminReply = adminNote;
+      }
+      order.statusHistory.push({ status: nextStatus, at: nowIso, note: adminNote || void 0 });
       if (nextStatus === "Ready" || nextStatus === "Out for Delivery") {
         order.kitchenDispatched = true;
         if (!order.kitchenDispatchedAt) order.kitchenDispatchedAt = nowIso;
       }
+      if (order.userId) {
+        createNotification(
+          order.userId,
+          `Order ${order.orderNumber}: ${nextStatus}`,
+          adminNote || `Your order is now ${nextStatus}.`,
+          "/orders"
+        );
+      }
+    } else if (adminNote) {
+      order.adminReply = adminNote;
+      order.statusHistory.push({ status: order.status, at: nowIso, note: adminNote });
     }
     if (req.body?.kitchenDispatched === true) {
+      if (!order.deliveryPartnerId) {
+        res.status(400).json({ error: "Assign a delivery partner first before dispatching." });
+        return;
+      }
       order.kitchenDispatched = true;
       if (!order.kitchenDispatchedAt) order.kitchenDispatchedAt = nowIso;
     }
@@ -1736,8 +1876,12 @@ async function startServer() {
   app.post("/api/admin/orders/:id/dispatch", requireAuth, requireAdmin, (req, res) => {
     const order = store.db.orders.find((o) => o.id === req.params.id);
     if (!order) return void res.status(404).json({ error: "Order not found." });
-    if (order.status === "Cancelled" || order.status === "Delivered") {
+    if (["Cancelled", "Rejected", "Delivered"].includes(order.status)) {
       res.status(400).json({ error: `Cannot dispatch a ${order.status} order.` });
+      return;
+    }
+    if (!order.deliveryPartnerId) {
+      res.status(400).json({ error: "Assign a delivery partner first before dispatching this order." });
       return;
     }
     if (order.paymentMethod === "UPI" && order.paymentStatus === "Pending") {
@@ -1754,7 +1898,7 @@ async function startServer() {
     order.statusHistory.push({
       status: "Dispatched from Kitchen",
       at: nowIso,
-      note: `Dispatched by ${req.authUser.fullName} \u2014 Rider acceptance unlocked`
+      note: `Dispatched to ${order.deliveryPartnerName || "rider"} by ${req.authUser.fullName}`
     });
     recordAudit(req.authUser, "ORDER_DISPATCHED", order.orderNumber, "Kitchen dispatched order for rider pickup");
     store.save();
@@ -1767,6 +1911,10 @@ async function startServer() {
     const order = store.db.orders.find((o) => o.id === req.params.id);
     const partner = store.db.deliveryPartners.find((p) => p.id === req.body?.partnerId);
     if (!order || !partner) return void res.status(404).json({ error: "Order or partner not found." });
+    if (["Cancelled", "Rejected", "Delivered"].includes(order.status)) {
+      res.status(400).json({ error: `Cannot assign partner to a ${order.status} order.` });
+      return;
+    }
     if (!partner.isOnline) {
       res.status(400).json({
         error: `${partner.name} is currently Offline. Only online delivery partners can receive orders.`
@@ -2747,6 +2895,7 @@ async function startServer() {
     const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
     const urls = [
       { loc: `${baseUrl}/`, changefreq: "daily", priority: "1.0" },
+      { loc: `${baseUrl}/menu`, changefreq: "daily", priority: "0.95" },
       { loc: `${baseUrl}/community`, changefreq: "daily", priority: "0.95" },
       { loc: `${baseUrl}/indore/vijay-nagar`, changefreq: "weekly", priority: "0.85" },
       { loc: `${baseUrl}/indore/bhawarkuan`, changefreq: "weekly", priority: "0.85" },

@@ -8,9 +8,13 @@
     <meta name="keywords" content="late night chai indore, chai delivery vijay nagar, bhawarkuan midnight chai, sarafa poha delivery, chai pe charcha itn, indore idea collaboration, startup community indore" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     <meta name="theme-color" content="#92400E" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="shortcut icon" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/favicon.svg" />
     <meta property="og:title" content="Chai Pe Charcha — Powered by ITN | Late-Night Chai &amp; Idea Hub" />
     <meta property="og:description" content="Indore's late-night kulhad chai &amp; snacks delivery (10 PM – 4 AM) paired with an open idea-to-execution collaboration hub. Sirf Charcha Nahi, Ab Kuch Karna Hai!" />
     <meta property="og:type" content="website" />
+    <meta property="og:image" content="/favicon.svg" />
     <meta property="og:locale" content="en_IN" />
     <meta property="og:site_name" content="Chai Pe Charcha — Powered by ITN" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -24,11 +28,22 @@
         "@context": "https://schema.org",
         "@graph": [
           {
+            "@type": "Organization",
+            "name": "Chai Pe Charcha — Powered by ITN",
+            "alternateName": "ITN Indori Tea Night",
+            "logo": "/favicon.svg"
+          },
+          {
             "@type": "WebSite",
             "name": "Chai Pe Charcha — Powered by ITN",
             "alternateName": "ITN Indori Tea Night",
             "description": "Late-night kulhad chai delivery in Indore paired with an open idea-to-execution collaboration hub.",
-            "inLanguage": "en-IN"
+            "inLanguage": "en-IN",
+            "potentialAction": {
+              "@type": "SearchAction",
+              "target": "/?q={search_term_string}",
+              "query-input": "required name=search_term_string"
+            }
           },
           {
             "@type": "FoodEstablishment",

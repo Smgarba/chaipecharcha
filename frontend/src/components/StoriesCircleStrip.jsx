@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Heart, Music2, Play, Plus, Square, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Edit3, Heart, Music2, Play, Plus, Square, Trash2, X } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useStoreBootstrap } from "../context/ThemeContext.jsx";
 import { apiRequest } from "../services/api.js";
 import { playMusicPreview, playStoryChord, stopMusicPreview } from "../utils/soundAlert.js";
 import { FoodVisual } from "./FoodVisual.jsx";
+import { StoryCreatorModal } from "./StoryCreatorModal.jsx";
 const LOCAL_SEEN_KEY = "itn_seen_stories_v1";
 function readLocalSeen() {
   try {
@@ -35,6 +36,15 @@ function StoriesCircleStrip({
   const [scrubberSec, setScrubberSec] = useState(15);
   const [heartFlash, setHeartFlash] = useState(false);
   const [playingAudio, setPlayingAudio] = useState(false);
+  const [editingStory, setEditingStory] = useState(null);
+  const visibleStories = useMemo(() => {
+    const now = Date.now();
+    return stories.filter((s) => {
+      if (s.deletedFromFeed) return false;
+      const createdMs = new Date(s.createdAt).getTime();
+      return Number.isNaN(createdMs) ? true : now - createdMs <= 24 * 60 * 60 * 1000;
+    });
+  }, [stories]);
   const seenSet = useMemo(() => {
     const set = new Set(localSeenIds);
     if (user?.seenStoryIds) {
@@ -43,15 +53,18 @@ function StoriesCircleStrip({
     return set;
   }, [localSeenIds, user?.seenStoryIds]);
   const orderedStories = useMemo(() => {
-    const unseen = stories.filter((s) => !seenSet.has(s.id));
-    const seen = stories.filter((s) => seenSet.has(s.id));
+    const unseen = visibleStories.filter((s) => !seenSet.has(s.id));
+    const seen = visibleStories.filter((s) => seenSet.has(s.id));
     return [...unseen, ...seen];
-  }, [stories, seenSet]);
+  }, [visibleStories, seenSet]);
   const activeIndex = useMemo(
     () => activeStoryId ? orderedStories.findIndex((s) => s.id === activeStoryId) : -1,
     [orderedStories, activeStoryId]
   );
   const activeStory = activeIndex >= 0 ? orderedStories[activeIndex] : null;
+  const canManageActiveStory = Boolean(
+    user && activeStory && (isAdmin || user.id === activeStory.authorId || user.email === activeStory.authorHandle)
+  );
   useEffect(() => {
     return () => {
       stopMusicPreview();
@@ -140,14 +153,22 @@ function StoriesCircleStrip({
       durationSec: Math.max(8, story.audioClipEndSec - story.audioClipStartSec)
     });
   };
-  const unseenCount = stories.filter((s) => !seenSet.has(s.id)).length;
+  const unseenCount = visibleStories.filter((s) => !seenSet.has(s.id)).length;
+  const handleDeleteOwnStory = async (story) => {
+    try {
+      await apiRequest(`/api/stories/${story.id}`, { method: "DELETE" });
+      closeViewer();
+      await reloadBootstrap();
+    } catch {
+    }
+  };
   return <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-xs dark:border-stone-800 dark:bg-stone-900">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="flex items-center gap-2">
             <h2 className="font-display text-lg font-bold text-stone-900 dark:text-stone-100">{title}</h2>
             <span className="font-mono text-[11px] font-semibold text-amber-700 dark:text-amber-400">
-              {unseenCount} Unseen · {stories.length} Total
+              {unseenCount} Unseen · {visibleStories.length} Live (24h)
             </span>
           </div>
           <p className="text-[11px] text-stone-500 dark:text-stone-400">{subtitle}</p>
@@ -333,15 +354,41 @@ function StoriesCircleStrip({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between border-t border-stone-800 pt-3">
-                <button
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-800 pt-3">
+                <div className="flex items-center gap-2">
+                  <button
     type="button"
     onClick={() => handleToggleLike(activeStory)}
     className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${user && activeStory.likes.some((l) => l.userId === user.id) ? "bg-red-600 text-white" : "border border-stone-700 bg-stone-800 text-stone-200 hover:bg-stone-700"}`}
   >
-                  <Heart className="h-4 w-4 fill-current" />
-                  Like ({activeStory.likes.length})
-                </button>
+                    <Heart className="h-4 w-4 fill-current" />
+                    Like ({activeStory.likes.length})
+                  </button>
+                  {canManageActiveStory && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          stopMusicPreview();
+                          setPlayingAudio(false);
+                          setEditingStory(activeStory);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-stone-700 bg-stone-800 px-3 py-2 text-xs font-semibold text-amber-300 hover:bg-stone-700"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteOwnStory(activeStory)}
+                        className="inline-flex items-center gap-1 rounded-lg bg-red-700/80 px-3 py-2 text-xs font-semibold text-white hover:bg-red-600"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Delete
+                      </button>
+                    </>
+                  )}
+                </div>
                 <span className="text-xs text-stone-400">
                   {activeStory.mediaType === "photo" ? "Photo Story" : "Tapri Reel"}
                 </span>
@@ -361,6 +408,13 @@ function StoriesCircleStrip({
             </div>
           </div>
         </div>}
+
+      <StoryCreatorModal
+        open={Boolean(editingStory)}
+        editingStory={editingStory}
+        onClose={() => setEditingStory(null)}
+        onCreated={() => reloadBootstrap()}
+      />
     </div>;
 }
 export {

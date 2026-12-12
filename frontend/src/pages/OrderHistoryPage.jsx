@@ -1,46 +1,78 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Printer, RotateCcw, Search, X } from "lucide-react";
+import {
+  AlertTriangle,
+  Lock,
+  MessageSquareText,
+  Printer,
+  RotateCcw,
+  Search,
+  X
+} from "lucide-react";
 import { StoreFooter } from "../components/StoreFooter.jsx";
 import { SeoHead } from "../components/SeoHead.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useStoreBootstrap } from "../context/ThemeContext.jsx";
-import { apiRequest } from "../services/api.js";
-function OrderHistoryPage({ onRepeatOrder }) {
-  const { user } = useAuth();
+import { apiRequest, getSocket } from "../services/api.js";
+
+function OrderHistoryPage({ onRepeatOrder, onOpenAuth }) {
+  const { user, refreshMe } = useAuth();
   const { menuItems } = useStoreBootstrap();
   const navigate = useNavigate();
   const [orders, setOrders] = useState([]);
-  const [phoneQuery, setPhoneQuery] = useState("");
+  const [orderSearch, setOrderSearch] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [invoiceOrder, setInvoiceOrder] = useState(null);
+  const [cancelTarget, setCancelTarget] = useState(null);
+  const [cancelReason, setCancelReason] = useState("Ordered by mistake / plan changed");
+  const [toastMsg, setToastMsg] = useState("");
   const [loading, setLoading] = useState(false);
-  const fetchOrders = async (phone) => {
+
+  const fetchOrders = async (orderNumberOverride) => {
+    if (!user) {
+      setOrders([]);
+      return;
+    }
     setLoading(true);
     try {
-      const q = !user && phone ? `?phone=${encodeURIComponent(phone)}` : "";
-      const res = await apiRequest(`/api/orders/mine${q}`);
-      setOrders(res.orders);
+      const qVal = typeof orderNumberOverride === "string" ? orderNumberOverride : appliedSearch;
+      const qs = qVal.trim() ? `?orderNumber=${encodeURIComponent(qVal.trim())}` : "";
+      const res = await apiRequest(`/api/orders/mine${qs}`);
+      setOrders(Array.isArray(res.orders) ? res.orders : []);
     } catch {
       setOrders([]);
     } finally {
       setLoading(false);
     }
   };
+
   useEffect(() => {
-    if (user) fetchOrders();
-  }, [user]);
+    fetchOrders(appliedSearch);
+    if (!user) return;
+    const socket = getSocket();
+    const sync = () => fetchOrders(appliedSearch);
+    socket.on("order:created", sync);
+    socket.on("order:updated", sync);
+    socket.on("orders:updated", sync);
+    return () => {
+      socket.off("order:created", sync);
+      socket.off("order:updated", sync);
+      socket.off("orders:updated", sync);
+    };
+  }, [user, appliedSearch]);
+
   const handleRepeat = (order) => {
     const newLines = [];
     for (const item of order.items) {
       const menuItem = menuItems.find((m) => m.id === item.menuItemId);
       if (!menuItem || !menuItem.isAvailable) continue;
-      const cartKey = `${menuItem.id}::${item.variantName || ""}::${item.addonNames.sort().join(",")}`;
+      const cartKey = `${menuItem.id}::${item.variantName || ""}::${(item.addonNames || []).slice().sort().join(",")}`;
       newLines.push({
         cartKey,
         menuItem,
         variantName: item.variantName,
-        addonNames: item.addonNames,
+        addonNames: item.addonNames || [],
         unitPrice: item.unitPrice,
         qty: item.qty,
         notes: item.notes
@@ -51,6 +83,32 @@ function OrderHistoryPage({ onRepeatOrder }) {
       navigate("/");
     }
   };
+
+  const handleCancelConfirm = async () => {
+    if (!cancelTarget) return;
+    try {
+      const res = await apiRequest(`/api/orders/${cancelTarget.id}/cancel`, {
+        method: "POST",
+        body: JSON.stringify({
+          reason: cancelReason,
+          customerPhone: cancelTarget.customerPhone
+        })
+      });
+      setCancelTarget(null);
+      setToastMsg(
+        res.codBlockedNow
+          ? `Order ${res.order.orderNumber} cancelled. 2 COD cancellations reached — COD is now disabled.`
+          : `Order ${res.order.orderNumber} cancelled.`
+      );
+      setTimeout(() => setToastMsg(""), 4500);
+      await fetchOrders(appliedSearch);
+      refreshMe();
+    } catch (err) {
+      setToastMsg(err instanceof Error ? err.message : "Unable to cancel order.");
+      setTimeout(() => setToastMsg(""), 4000);
+    }
+  };
+
   const filtered = orders.filter((o) => {
     if (statusFilter === "Active") {
       return ["New", "Accepted", "Preparing", "Ready", "Out for Delivery"].includes(o.status);
@@ -59,12 +117,21 @@ function OrderHistoryPage({ onRepeatOrder }) {
     if (statusFilter === "Cancelled") return o.status === "Cancelled" || o.status === "Rejected";
     return true;
   });
-  return <div className="min-h-screen bg-[#FAF7F2] dark:bg-stone-950">
+
+  return (
+    <div className="min-h-screen bg-[#FAF7F2] dark:bg-stone-950">
       <SeoHead
-    title="Track Order & Past Invoices | Chai Pe Charcha — Powered by ITN"
-    description="Track your live late-night chai delivery stage in Indore, view itemized GST invoices, or repeat past orders in one tap."
-    canonicalPath="/orders"
-  />
+        title="Track Order & Past Invoices | Chai Pe Charcha — Powered by ITN"
+        description="Track your live late-night chai delivery stage in Indore, view itemized GST invoices, or repeat past orders in one tap."
+        canonicalPath="/orders"
+      />
+
+      {toastMsg && (
+        <div className="fixed top-20 right-4 z-50 rounded-xl bg-stone-900 px-4 py-2.5 text-xs font-semibold text-white shadow-lg dark:bg-amber-500 dark:text-stone-950">
+          {toastMsg}
+        </div>
+      )}
+
       <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
         <div className="flex flex-col justify-between gap-4 border-b border-stone-200 pb-6 sm:flex-row sm:items-end dark:border-stone-800">
           <div>
@@ -72,113 +139,280 @@ function OrderHistoryPage({ onRepeatOrder }) {
               My Orders &amp; Invoices
             </h1>
             <p className="mt-1 text-sm text-stone-600 dark:text-stone-400">
-              {user ? `Showing orders for ${user.email}` : "Lookup your order history by 10-digit mobile number."}
+              {user
+                ? `Showing full order history for ${user.email} (search stays strictly scoped to your account).`
+                : "Sign in or sign up to view your orders, track status, and search by order number."}
             </p>
           </div>
-          {!user && <div className="flex gap-2">
+
+          {user && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                setAppliedSearch(orderSearch.trim());
+              }}
+              className="flex gap-2"
+            >
               <div className="relative">
-                <Search className="absolute top-2.5 left-3 h-4 w-4 text-stone-400" />
+                <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-stone-400" />
                 <input
-    type="tel"
-    value={phoneQuery}
-    onChange={(e) => setPhoneQuery(e.target.value)}
-    placeholder="Enter 10-digit phone"
-    className="rounded-xl border border-stone-300 bg-white py-2 pr-3 pl-9 text-xs dark:border-stone-700 dark:bg-stone-900"
-  />
+                  type="search"
+                  value={orderSearch}
+                  onChange={(e) => setOrderSearch(e.target.value)}
+                  placeholder="Your Order # (e.g. ITN-2041)"
+                  className="rounded-xl border border-stone-300 bg-white py-2 pr-3 pl-9 font-mono text-xs uppercase dark:border-stone-700 dark:bg-stone-900"
+                />
               </div>
               <button
-    type="button"
-    onClick={() => fetchOrders(phoneQuery)}
-    className="rounded-xl bg-stone-900 px-4 py-2 text-xs font-semibold text-white dark:bg-amber-500 dark:text-stone-950"
-  >
-                Lookup
+                type="submit"
+                className="rounded-xl bg-stone-900 px-4 py-2 text-xs font-semibold text-white dark:bg-amber-500 dark:text-stone-950"
+              >
+                Find My Order
               </button>
-            </div>}
+              {appliedSearch && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOrderSearch("");
+                    setAppliedSearch("");
+                  }}
+                  className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-semibold dark:border-stone-700 dark:bg-stone-900"
+                >
+                  Show All
+                </button>
+              )}
+            </form>
+          )}
         </div>
 
-        <div className="mt-4 flex gap-2">
-          {["All", "Active", "Delivered", "Cancelled"].map((s) => <button
-    key={s}
-    type="button"
-    onClick={() => setStatusFilter(s)}
-    className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold ${statusFilter === s ? "bg-stone-900 text-white dark:bg-amber-500 dark:text-stone-950" : "border border-stone-200 bg-white text-stone-700 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-300"}`}
-  >
-              {s}
-            </button>)}
-        </div>
+        {!user ? (
+          <div className="mt-8 rounded-2xl border border-stone-200 bg-white p-8 text-center shadow-xs dark:border-stone-800 dark:bg-stone-900">
+            <Lock className="mx-auto h-10 w-10 text-amber-700 dark:text-amber-400" />
+            <h2 className="mt-3 font-display text-xl font-bold text-stone-900 dark:text-stone-100">
+              Sign In Required to Check Orders
+            </h2>
+            <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-stone-600 dark:text-stone-400">
+              Security aur privacy ke liye, bina sign up / sign in kiye koi order check nahi kiya ja sakta. Apne account se sign in karke aap apne orders aur invoices dekh sakte hain.
+            </p>
+            <button
+              type="button"
+              onClick={onOpenAuth}
+              className="mt-5 rounded-xl bg-amber-700 px-5 py-2.5 text-xs font-bold text-white hover:bg-amber-800"
+            >
+              Sign In / Create Account
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {["All", "Active", "Delivered", "Cancelled"].map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setStatusFilter(s)}
+                  className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold ${
+                    statusFilter === s
+                      ? "bg-stone-900 text-white dark:bg-amber-500 dark:text-stone-950"
+                      : "border border-stone-200 bg-white text-stone-700 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-300"
+                  }`}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
 
-        <div className="mt-6 space-y-4">
-          {loading ? <p className="text-sm text-stone-500">Loading order history...</p> : filtered.length === 0 ? <div className="rounded-2xl border border-stone-200 bg-white p-10 text-center text-sm text-stone-500 dark:border-stone-800 dark:bg-stone-900">
-              No orders found for this filter.
-            </div> : filtered.map((ord) => <div
-    key={ord.id}
-    className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs dark:border-stone-800 dark:bg-stone-900"
-  >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 pb-3 dark:border-stone-800">
-                  <div className="text-xs">
-                    <span className="font-mono text-sm font-bold text-stone-900 dark:text-stone-100">
-                      {ord.orderNumber}
-                    </span>
-                    <span className="mx-2 text-stone-400">·</span>
-                    <span className="font-semibold text-amber-800 dark:text-amber-400">{ord.status}</span>
-                    <span className="mx-2 text-stone-400">·</span>
-                    <span className="text-stone-500">{new Date(ord.createdAt).toLocaleString()}</span>
-                  </div>
-                  <span className="font-mono text-base font-bold tabular-nums">₹{ord.totalAmount}</span>
+            <div className="mt-6 space-y-4">
+              {loading ? (
+                <p className="text-sm text-stone-500">Loading order history...</p>
+              ) : filtered.length === 0 ? (
+                <div className="rounded-2xl border border-stone-200 bg-white p-10 text-center text-sm text-stone-500 dark:border-stone-800 dark:bg-stone-900">
+                  {appliedSearch
+                    ? `No order matching "${appliedSearch}" was found in your account.`
+                    : "No orders found for this filter."}
                 </div>
+              ) : (
+                filtered.map((ord) => {
+                  const canCancel =
+                    ["New", "Accepted", "Preparing"].includes(ord.status) && !ord.kitchenDispatched;
+                  return (
+                    <div
+                      key={ord.id}
+                      className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs dark:border-stone-800 dark:bg-stone-900"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 pb-3 dark:border-stone-800">
+                        <div className="text-xs">
+                          <span className="font-mono text-sm font-bold text-stone-900 dark:text-stone-100">
+                            {ord.orderNumber}
+                          </span>
+                          <span className="mx-2 text-stone-400">·</span>
+                          <span
+                            className={`font-semibold ${
+                              ord.status === "Rejected" || ord.status === "Cancelled"
+                                ? "text-red-600 dark:text-red-400"
+                                : ord.status === "Delivered"
+                                ? "text-emerald-700 dark:text-emerald-400"
+                                : "text-amber-800 dark:text-amber-400"
+                            }`}
+                          >
+                            {ord.status}
+                          </span>
+                          <span className="mx-2 text-stone-400">·</span>
+                          <span className="text-stone-500">
+                            {new Date(ord.createdAt).toLocaleString()}
+                          </span>
+                        </div>
+                        <span className="font-mono text-base font-bold tabular-nums">
+                          ₹{ord.totalAmount}
+                        </span>
+                      </div>
 
-                <div className="mt-3 space-y-1 text-xs text-stone-600 dark:text-stone-300">
-                  {ord.items.map((i, idx) => <div key={idx} className="flex justify-between">
-                      <span>
-                        {i.qty}× {i.name} {i.variantName ? `(${i.variantName})` : ""}
-                      </span>
-                      <span className="font-mono tabular-nums">₹{i.lineTotal}</span>
-                    </div>)}
-                </div>
+                      {(ord.paymentStatus === "Rejected" || ord.paymentDeclinedMessage) && (
+                        <div className="mt-3 flex items-start gap-2 rounded-xl border border-red-300 bg-red-50 p-3 text-xs text-red-900 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200">
+                          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                          <div>
+                            <p className="font-bold">Aapka payment decline ho gaya hai</p>
+                            <p className="text-[11px] opacity-90">
+                              {ord.paymentDeclinedMessage || "UTR verify nahi ho paya."}
+                            </p>
+                          </div>
+                        </div>
+                      )}
 
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-3 text-xs dark:border-stone-800">
-                  <span className="text-stone-500">
-                    {ord.area} · {ord.paymentMethod} ({ord.paymentStatus})
-                  </span>
-                  <div className="flex gap-2">
-                    <button
-    type="button"
-    onClick={() => setInvoiceOrder(ord)}
-    className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 px-3 py-1.5 font-semibold hover:bg-stone-50 dark:border-stone-700"
-  >
-                      <Printer className="h-3.5 w-3.5" />
-                      Invoice
-                    </button>
-                    <button
-    type="button"
-    onClick={() => handleRepeat(ord)}
-    className="inline-flex items-center gap-1.5 rounded-lg bg-amber-700 px-3 py-1.5 font-semibold text-white hover:bg-amber-800"
-  >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      Repeat Order
-                    </button>
-                  </div>
-                </div>
-              </div>)}
-        </div>
+                      {(ord.adminReply || ord.cancelReason) && (
+                        <div className="mt-3 flex items-start gap-2 rounded-xl border border-stone-200 bg-stone-50 p-2.5 text-xs dark:border-stone-800 dark:bg-stone-950">
+                          <MessageSquareText className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" />
+                          <div>
+                            <span className="font-semibold">Kitchen / Admin Reply: </span>
+                            <span className="text-stone-700 dark:text-stone-300">
+                              {ord.adminReply || ord.cancelReason}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="mt-3 space-y-1 text-xs text-stone-600 dark:text-stone-300">
+                        {ord.items.map((i, idx) => (
+                          <div key={idx} className="flex justify-between">
+                            <span>
+                              {i.qty}× {i.name} {i.variantName ? `(${i.variantName})` : ""}
+                            </span>
+                            <span className="font-mono tabular-nums">₹{i.lineTotal}</span>
+                          </div>
+                        ))}
+                      </div>
+
+                      {(ord.couponCode || (ord.walletCoinsUsed || 0) > 0) && (
+                        <div className="mt-2 flex flex-wrap gap-2 font-mono text-[11px] text-emerald-700 dark:text-emerald-400">
+                          {ord.couponCode && (
+                            <span>
+                              Coupon Applied: {ord.couponCode}
+                              {(ord.couponDiscount || 0) > 0 ? ` (-₹${ord.couponDiscount})` : ""}
+                              {(ord.cashbackEarned || 0) > 0 ? ` (+${ord.cashbackEarned} Coins)` : ""}
+                            </span>
+                          )}
+                          {(ord.walletCoinsUsed || 0) > 0 && (
+                            <span>Wallet Coins Redeemed: {ord.walletCoinsUsed} Coins</span>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-3 text-xs dark:border-stone-800">
+                        <span className="text-stone-500">
+                          {ord.area} · {ord.paymentMethod} ({ord.paymentStatus})
+                        </span>
+                        <div className="flex flex-wrap gap-2">
+                          {canCancel && (
+                            <button
+                              type="button"
+                              onClick={() => setCancelTarget(ord)}
+                              className="rounded-lg border border-red-300 bg-red-50 px-3 py-1.5 font-semibold text-red-700 hover:bg-red-100 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+                            >
+                              Cancel Order
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setInvoiceOrder(ord)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 px-3 py-1.5 font-semibold hover:bg-stone-50 dark:border-stone-700"
+                          >
+                            <Printer className="h-3.5 w-3.5" />
+                            Invoice
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRepeat(ord)}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-700 px-3 py-1.5 font-semibold text-white hover:bg-amber-800"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" />
+                            Repeat Order
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </>
+        )}
       </div>
 
-      {
-    /* Printable Invoice Preview Modal (safe iframe alternative to window.open) */
-  }
-      {invoiceOrder && <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/60 p-4">
+      {/* Cancel Order Modal */}
+      {cancelTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/60 p-4">
+          <div className="w-full max-w-sm rounded-2xl border border-stone-200 bg-white p-5 shadow-xl dark:border-stone-800 dark:bg-stone-900">
+            <h3 className="font-display text-lg font-bold">Cancel Order {cancelTarget.orderNumber}?</h3>
+            <p className="mt-1 text-xs text-stone-500">
+              {cancelTarget.paymentMethod === "COD"
+                ? `Cancelling a COD order deducts a 10% fee (₹${Math.max(
+                    1,
+                    Math.round(cancelTarget.totalAmount * 0.1)
+                  )}) into your Tapri Wallet. 2 COD cancellations disable COD until 2 prepaid UPI orders.`
+                : "Verified UPI orders will be flagged for instant refund processing."}
+            </p>
+            <textarea
+              rows={2}
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+              className="mt-3 w-full rounded-lg border border-stone-300 p-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+            />
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setCancelTarget(null)}
+                className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-semibold"
+              >
+                Keep Order
+              </button>
+              <button
+                type="button"
+                onClick={handleCancelConfirm}
+                className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white"
+              >
+                Confirm Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Printable Invoice Preview Modal */}
+      {invoiceOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/60 p-4">
           <div className="relative w-full max-w-md rounded-2xl border border-stone-200 bg-white p-6 text-stone-900 shadow-2xl">
             <button
-    type="button"
-    onClick={() => setInvoiceOrder(null)}
-    className="absolute top-4 right-4 rounded-lg p-1 text-stone-500 hover:bg-stone-100 print:hidden"
-  >
+              type="button"
+              onClick={() => setInvoiceOrder(null)}
+              className="absolute top-4 right-4 rounded-lg p-1 text-stone-500 hover:bg-stone-100 print:hidden"
+            >
               <X className="h-5 w-5" />
             </button>
             <p className="font-mono text-[11px] uppercase tracking-widest text-amber-800">
               CHAI PE CHARCHA — POWERED BY ITN
             </p>
-            <h2 className="mt-1 font-display text-xl font-bold">Tax Invoice #{invoiceOrder.orderNumber}</h2>
+            <h2 className="mt-1 font-display text-xl font-bold">
+              Tax Invoice #{invoiceOrder.orderNumber}
+            </h2>
             <p className="text-xs text-stone-500">
               {invoiceOrder.customerName} · {invoiceOrder.customerPhone}
             </p>
@@ -187,10 +421,14 @@ function OrderHistoryPage({ onRepeatOrder }) {
             </p>
 
             <div className="mt-4 border-y border-stone-200 py-3 text-xs">
-              {invoiceOrder.items.map((item, idx) => <div key={idx} className="flex justify-between py-1">
-                  <span>{item.qty}× {item.name}</span>
+              {invoiceOrder.items.map((item, idx) => (
+                <div key={idx} className="flex justify-between py-1">
+                  <span>
+                    {item.qty}× {item.name}
+                  </span>
                   <span className="font-mono tabular-nums">₹{item.lineTotal}</span>
-                </div>)}
+                </div>
+              ))}
             </div>
 
             <div className="mt-3 space-y-1 text-xs">
@@ -198,25 +436,36 @@ function OrderHistoryPage({ onRepeatOrder }) {
                 <span>Subtotal</span>
                 <span className="font-mono tabular-nums">₹{invoiceOrder.subtotal}</span>
               </div>
-              {(invoiceOrder.couponDiscount ?? 0) > 0 ? <div className="flex justify-between text-emerald-700">
+              {(invoiceOrder.couponDiscount ?? 0) > 0 ? (
+                <div className="flex justify-between text-emerald-700">
                   <span>Coupon Discount ({invoiceOrder.couponCode || "PROMO"})</span>
                   <span className="font-mono tabular-nums">-₹{invoiceOrder.couponDiscount}</span>
-                </div> : invoiceOrder.discountAmount > 0 && (invoiceOrder.walletCoinsUsed ?? 0) === 0 && <div className="flex justify-between text-emerald-700">
+                </div>
+              ) : (
+                invoiceOrder.discountAmount > 0 &&
+                (invoiceOrder.walletCoinsUsed ?? 0) === 0 && (
+                  <div className="flex justify-between text-emerald-700">
                     <span>Discount {invoiceOrder.couponCode ? `(${invoiceOrder.couponCode})` : ""}</span>
                     <span className="font-mono tabular-nums">-₹{invoiceOrder.discountAmount}</span>
-                  </div>}
-              {(invoiceOrder.walletCoinsUsed ?? 0) > 0 && <div className="flex justify-between text-emerald-700">
+                  </div>
+                )
+              )}
+              {(invoiceOrder.walletCoinsUsed ?? 0) > 0 && (
+                <div className="flex justify-between text-emerald-700">
                   <span>Wallet Coins Redeemed ({invoiceOrder.walletCoinsUsed} Coins)</span>
                   <span className="font-mono tabular-nums">-₹{invoiceOrder.walletCoinsUsed}</span>
-                </div>}
-              {(invoiceOrder.walletPenaltyApplied ?? 0) > 0 && <div className="flex justify-between text-amber-800">
+                </div>
+              )}
+              {(invoiceOrder.walletPenaltyApplied ?? 0) > 0 && (
+                <div className="flex justify-between text-amber-800">
                   <span>Pending Wallet Penalty Settled</span>
                   <span className="font-mono tabular-nums">+₹{invoiceOrder.walletPenaltyApplied}</span>
-                </div>}
+                </div>
+              )}
               <div className="flex justify-between">
                 <span>Delivery</span>
                 <span className="font-mono tabular-nums">
-                  {invoiceOrder.deliveryFee === 0 ? "FREE" : `\u20B9${invoiceOrder.deliveryFee}`}
+                  {invoiceOrder.deliveryFee === 0 ? "FREE" : `₹${invoiceOrder.deliveryFee}`}
                 </span>
               </div>
               <div className="flex justify-between">
@@ -228,28 +477,33 @@ function OrderHistoryPage({ onRepeatOrder }) {
                 <span className="font-mono tabular-nums">₹{invoiceOrder.totalAmount}</span>
               </div>
               <div className="flex justify-between pt-2 text-[11px] text-stone-500">
-                <span>Payment: {invoiceOrder.paymentMethod} ({invoiceOrder.paymentStatus})</span>
+                <span>
+                  Payment: {invoiceOrder.paymentMethod} ({invoiceOrder.paymentStatus})
+                </span>
                 {invoiceOrder.utrNumber && <span className="font-mono">UTR: {invoiceOrder.utrNumber}</span>}
               </div>
-              {invoiceOrder.refundStatus && invoiceOrder.refundStatus !== "None" && <div className="flex justify-between text-[11px] font-semibold text-amber-700">
+              {invoiceOrder.refundStatus && invoiceOrder.refundStatus !== "None" && (
+                <div className="flex justify-between text-[11px] font-semibold text-amber-700">
                   <span>Refund Status</span>
                   <span>{invoiceOrder.refundStatus}</span>
-                </div>}
+                </div>
+              )}
             </div>
 
             <button
-    type="button"
-    onClick={() => window.print()}
-    className="mt-5 w-full rounded-xl bg-stone-900 py-2.5 text-xs font-semibold text-white print:hidden"
-  >
+              type="button"
+              onClick={() => window.print()}
+              className="mt-5 w-full rounded-xl bg-stone-900 py-2.5 text-xs font-semibold text-white print:hidden"
+            >
               Print / Save PDF Invoice
             </button>
           </div>
-        </div>}
+        </div>
+      )}
 
       <StoreFooter />
-    </div>;
+    </div>
+  );
 }
-export {
-  OrderHistoryPage
-};
+
+export { OrderHistoryPage };

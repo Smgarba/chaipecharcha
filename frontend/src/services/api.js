@@ -1,11 +1,41 @@
 import { io } from "socket.io-client";
 
-let inMemoryToken = null;
+const AUTH_TOKEN_STORAGE_KEY = "cpc_auth_token_v1";
+
+function readStoredToken() {
+  try {
+    return typeof localStorage !== "undefined" ? localStorage.getItem(AUTH_TOKEN_STORAGE_KEY) : null;
+  } catch {
+    return null;
+  }
+}
+
+let inMemoryToken = readStoredToken();
 let sharedSocket = null;
 const API_BASE = (import.meta.env?.VITE_API_URL || "").replace(/\/+$/, "");
 
 function setAuthToken(token) {
-  inMemoryToken = token;
+  inMemoryToken = token || null;
+  try {
+    if (typeof localStorage !== "undefined") {
+      if (token) {
+        localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, token);
+      } else {
+        localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
+      }
+    }
+  } catch {
+  }
+  if (sharedSocket) {
+    sharedSocket.auth = token ? { token } : {};
+  }
+}
+
+function getAuthToken() {
+  if (!inMemoryToken) {
+    inMemoryToken = readStoredToken();
+  }
+  return inMemoryToken;
 }
 
 function getSocket() {
@@ -17,6 +47,7 @@ function getSocket() {
 
     sharedSocket = io(API_BASE || undefined, {
       withCredentials: true,
+      auth: getAuthToken() ? { token: getAuthToken() } : {},
       transports: ["websocket", "polling"],
       autoConnect: !isVercelWithoutApiUrl,
     });
@@ -29,8 +60,9 @@ async function apiRequest(url, options = {}) {
   if (!headers.has("Content-Type") && options.body && typeof options.body === "string") {
     headers.set("Content-Type", "application/json");
   }
-  if (inMemoryToken && !headers.has("Authorization")) {
-    headers.set("Authorization", `Bearer ${inMemoryToken}`);
+  const activeToken = getAuthToken();
+  if (activeToken && !headers.has("Authorization")) {
+    headers.set("Authorization", `Bearer ${activeToken}`);
   }
 
   const targetUrl = API_BASE && url.startsWith("/") ? `${API_BASE}${url}` : url;
@@ -63,4 +95,4 @@ async function apiRequest(url, options = {}) {
   return data;
 }
 
-export { apiRequest, getSocket, setAuthToken };
+export { apiRequest, getAuthToken, getSocket, setAuthToken };

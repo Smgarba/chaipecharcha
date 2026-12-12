@@ -1,11 +1,11 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ImagePlus, Music2, Play, Sparkles, Square, Type, Upload, X } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useStoreBootstrap } from "../context/ThemeContext.jsx";
 import { apiRequest } from "../services/api.js";
 import { playMusicPreview, stopMusicPreview } from "../utils/soundAlert.js";
 import { FoodVisual } from "./FoodVisual.jsx";
-function StoryCreatorModal({ open, onClose, onCreated }) {
+function StoryCreatorModal({ open, onClose, onCreated, editingStory = null }) {
   const { user } = useAuth();
   const { musicLibrary, reloadBootstrap } = useStoreBootstrap();
   const fileRef = useRef(null);
@@ -22,6 +22,30 @@ function StoryCreatorModal({ open, onClose, onCreated }) {
   const [playingTrackId, setPlayingTrackId] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  useEffect(() => {
+    if (!open) return;
+    if (editingStory) {
+      setTitle(editingStory.title || "Midnight Chai Vibe");
+      setCaption(editingStory.caption || "");
+      setOverlayText(editingStory.overlayText || "");
+      setImageUrl(editingStory.imageUrl || "");
+      setVisualTheme(editingStory.visualTheme || "kulhad");
+      setSelectedTrackId(editingStory.musicTrackId || musicLibrary[0]?.id || "");
+      setClipStart(Number(editingStory.audioClipStartSec) || 0);
+      setClipEnd(Number(editingStory.audioClipEndSec) || 30);
+      setError("");
+    } else {
+      setTitle("Midnight Chai Vibe");
+      setCaption("");
+      setOverlayText("");
+      setImageUrl("");
+      setVisualTheme("kulhad");
+      setSelectedTrackId(musicLibrary[0]?.id || "");
+      setClipStart(5);
+      setClipEnd(35);
+      setError("");
+    }
+  }, [open, editingStory]);
   if (!open) return null;
   const selectedTrack = musicLibrary.find((m) => m.id === selectedTrackId) || musicLibrary[0];
   const handlePhotoUpload = (e) => {
@@ -61,23 +85,31 @@ function StoryCreatorModal({ open, onClose, onCreated }) {
     setError("");
     try {
       stopMusicPreview();
-      await apiRequest("/api/stories", {
-        method: "POST",
-        body: JSON.stringify({
-          title: title.trim() || `${user.username}'s Chai Story`,
-          caption: caption.trim() || overlayText.trim() || "Sipping hot kulhad chai!",
-          overlayText: overlayText.trim() || void 0,
-          mediaType: imageUrl ? "photo" : overlayText ? "text" : "illustration",
-          imageUrl: imageUrl || void 0,
-          visualTheme,
-          musicTrackId: selectedTrack?.id,
-          musicTitle: selectedTrack?.title || "Tapri Beats",
-          musicArtist: selectedTrack?.artist || "ITN Lo-Fi",
-          audioDataUrl: selectedTrack?.audioDataUrl,
-          audioClipStartSec: clipStart,
-          audioClipEndSec: Math.min(clipStart + 30, clipEnd)
-        })
-      });
+      const payload = {
+        title: title.trim() || `${user.username}'s Chai Story`,
+        caption: caption.trim() || overlayText.trim() || "Sipping hot kulhad chai!",
+        overlayText: overlayText.trim() || void 0,
+        mediaType: imageUrl ? "photo" : overlayText ? "text" : "illustration",
+        imageUrl: imageUrl || "",
+        visualTheme,
+        musicTrackId: selectedTrack?.id,
+        musicTitle: selectedTrack?.title || "Tapri Beats",
+        musicArtist: selectedTrack?.artist || "ITN Lo-Fi",
+        audioDataUrl: selectedTrack?.audioDataUrl,
+        audioClipStartSec: clipStart,
+        audioClipEndSec: Math.min(clipStart + 30, clipEnd)
+      };
+      if (editingStory) {
+        await apiRequest(`/api/stories/${editingStory.id}`, {
+          method: "PATCH",
+          body: JSON.stringify(payload)
+        });
+      } else {
+        await apiRequest("/api/stories", {
+          method: "POST",
+          body: JSON.stringify(payload)
+        });
+      }
       await reloadBootstrap();
       onCreated?.();
       setImageUrl("");
@@ -101,7 +133,7 @@ function StoryCreatorModal({ open, onClose, onCreated }) {
         <div className="flex items-center justify-between border-b border-stone-800 px-4 py-3">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-amber-400" />
-            <span className="text-sm font-bold">Create Chai Story</span>
+            <span className="text-sm font-bold">{editingStory ? "Edit Chai Story" : "Create Chai Story"}</span>
           </div>
 
           {
@@ -320,7 +352,7 @@ function StoryCreatorModal({ open, onClose, onCreated }) {
     disabled={busy}
     className="w-full rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 py-3 text-sm font-bold text-stone-950 shadow-lg hover:from-amber-400 hover:to-orange-400 disabled:opacity-60"
   >
-            {busy ? "Sharing Story..." : "Share to Chai Pe Charcha Stories"}
+            {busy ? (editingStory ? "Saving Story..." : "Sharing Story...") : editingStory ? "Save Story Changes" : "Share to Chai Pe Charcha Stories"}
           </button>
         </form>
       </div>

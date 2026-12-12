@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  AlertTriangle,
   ArrowRight,
   Check,
   ChevronLeft,
@@ -8,19 +9,24 @@ import {
   Clock,
   Coins,
   Gift,
+  History,
   MapPin,
+  MessageSquareText,
   Minus,
   Plus,
   Search,
   ShoppingBag,
   Sparkles,
   Tag,
+  TrendingUp,
+  Users,
   X
 } from "lucide-react";
 import { DirectUpiModal } from "../components/DirectUpiModal.jsx";
 import { FoodVisual } from "../components/FoodVisual.jsx";
 import { SeoHead } from "../components/SeoHead.jsx";
 import { StoreFooter } from "../components/StoreFooter.jsx";
+import { StoriesCircleStrip } from "../components/StoriesCircleStrip.jsx";
 import { TapriStoriesSection } from "../components/TapriStoriesSection.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useStoreBootstrap } from "../context/ThemeContext.jsx";
@@ -37,6 +43,30 @@ const HERO_SLIDE_FALLBACK_IMAGES = {
   "kulhad-chai": heroKulhadChaiImg,
   "flask-chai": heroCharchaHubImg
 };
+function useAnimatedCount(targetValue, initialDisplay = 0, durationMs = 750) {
+  const [displayValue, setDisplayValue] = useState(initialDisplay);
+  const currentRef = useRef(initialDisplay);
+  useEffect(() => {
+    const end = Math.max(0, Number(targetValue) || 0);
+    const start = currentRef.current;
+    if (start === end) return;
+    let rafId = 0;
+    const startTime = performance.now();
+    const step = (now) => {
+      const progress = Math.min(1, (now - startTime) / durationMs);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const next = Math.round(start + (end - start) * eased);
+      currentRef.current = next;
+      setDisplayValue(next);
+      if (progress < 1) {
+        rafId = requestAnimationFrame(step);
+      }
+    };
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [targetValue, durationMs]);
+  return displayValue;
+}
 function CustomerStorefront({
   cart,
   setCart,
@@ -47,7 +77,8 @@ function CustomerStorefront({
   onOpenAuth,
   onOpenReferral,
   onOpenStoryCreator,
-  onOpenWallet
+  onOpenWallet,
+  onOpenOrderSidebar
 }) {
   const { user, refreshMe } = useAuth();
   const {
@@ -56,7 +87,8 @@ function CustomerStorefront({
     festivalStyles,
     menuItems,
     heroSlides,
-    publicCoupons
+    publicCoupons,
+    userStats
   } = useStoreBootstrap();
   const [slideIdx, setSlideIdx] = useState(0);
   const [selectedCategory, setSelectedCategory] = useState("All");
@@ -115,10 +147,24 @@ function CustomerStorefront({
   const [upiModalOpen, setUpiModalOpen] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
   const [myOrders, setMyOrders] = useState([]);
-  const [guestPhoneLookup, setGuestPhoneLookup] = useState("");
   const [cancelTarget, setCancelTarget] = useState(null);
   const [cancelReason, setCancelReason] = useState("Ordered by mistake / plan changed");
   const [toastMsg, setToastMsg] = useState("");
+  const [liveSeedBase] = useState(() => 205 + Math.floor(Math.random() * 45));
+  const [liveTickBoost, setLiveTickBoost] = useState(0);
+  const [countFlash, setCountFlash] = useState(false);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const step = Math.random() > 0.45 ? 1 : 2;
+      setLiveTickBoost((prev) => prev + step);
+      setCountFlash(true);
+      setTimeout(() => setCountFlash(false), 450);
+    }, 3200);
+    return () => clearInterval(timer);
+  }, []);
+  const targetActiveUsers = liveSeedBase + liveTickBoost + (userStats?.activeUsersNow || 1);
+  const animatedActiveUsers = useAnimatedCount(targetActiveUsers, 180, 900);
+  const animatedTotalUsers = useAnimatedCount(userStats?.totalUsers ?? 0, 0, 700);
   const activeSlides = useMemo(() => {
     const filtered = heroSlides.filter((s) => s.active).sort((a, b) => a.sortOrder - b.sortOrder);
     return filtered.length > 0 ? filtered : [
@@ -160,12 +206,14 @@ function CustomerStorefront({
     } catch {
     }
   }, [customerName, customerPhone, area, address, landmark]);
-  const loadOrders = async (phoneOverride) => {
+  const loadOrders = async () => {
+    if (!user) {
+      setMyOrders([]);
+      return;
+    }
     try {
-      const q = !user && phoneOverride ? `?phone=${encodeURIComponent(phoneOverride)}` : "";
-      if (!user && !phoneOverride) return;
-      const res = await apiRequest(`/api/orders/mine${q}`);
-      setMyOrders(res.orders);
+      const res = await apiRequest("/api/orders/mine");
+      setMyOrders(res.orders || []);
     } catch {
     }
   };
@@ -173,7 +221,7 @@ function CustomerStorefront({
     loadOrders();
     const socket = getSocket();
     const onOrdersUpdated = () => {
-      loadOrders(guestPhoneLookup || void 0);
+      loadOrders();
     };
     socket.on("orders:updated", onOrdersUpdated);
     socket.on("order:updated", onOrdersUpdated);
@@ -280,6 +328,12 @@ function CustomerStorefront({
   const kitchenNeedsSchedule = !storeSettings.isKitchenOpen || storeSettings.isPaused;
   const validateCheckout = () => {
     setCheckoutError("");
+    if (!user) {
+      setCheckoutError("Sign in or create an account first to place your order.");
+      showToast("Please Sign In or Sign Up before placing an order.");
+      onOpenAuth();
+      return false;
+    }
     if (subtotal < storeSettings.minOrderSubtotal) {
       setCheckoutError(
         `Minimum order subtotal is \u20B9${storeSettings.minOrderSubtotal}. Add \u20B9${storeSettings.minOrderSubtotal - subtotal} more.`
@@ -330,15 +384,16 @@ function CustomerStorefront({
     setUpiModalOpen(false);
     setCartOpen(false);
     setMyOrders((prev) => [res.order, ...prev]);
-    setGuestPhoneLookup(res.order.customerPhone);
     if (user) refreshMe();
+    onOpenOrderSidebar?.();
     showToast(
       res.order.cashbackEarned ? `Order ${res.order.orderNumber} placed! +${res.order.cashbackEarned} Cashback Coins added` : `Order ${res.order.orderNumber} placed!`
     );
   };
   const activeOrders = myOrders.filter(
-    (o) => ["New", "Accepted", "Preparing", "Ready", "Out for Delivery"].includes(o.status)
+    (o) => ["New", "Accepted", "Preparing", "Ready", "Out for Delivery"].includes(o.status) || o.paymentStatus === "Rejected"
   );
+  const cartCount = useMemo(() => cart.reduce((acc, item) => acc + item.qty, 0), [cart]);
   const handleCancelOrder = async () => {
     if (!cancelTarget) return;
     try {
@@ -485,6 +540,67 @@ function CustomerStorefront({
             </div>
           </div>
 
+          {/* Large Live Active Users Showcase Inside Hero Slider */}
+          <div className="mx-4 mb-4 rounded-2xl border border-white/20 bg-black/35 px-4 py-3.5 text-white backdrop-blur-md sm:mx-8 sm:mb-5 sm:px-6 sm:py-4 lg:mx-10">
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+              <div className="flex flex-wrap items-center gap-5 sm:gap-8">
+                <div className="flex items-center gap-3.5">
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/40 sm:h-14 sm:w-14">
+                    <Users className="h-6 w-6 sm:h-7 sm:w-7" />
+                  </span>
+                  <div>
+                    <div className="flex items-baseline gap-2">
+                      <span
+                        className={`font-mono text-3xl font-extrabold tabular-nums tracking-tight text-emerald-300 transition-transform duration-300 sm:text-4xl ${countFlash ? "scale-105 text-amber-300" : "scale-100"}`}
+                      >
+                        {animatedActiveUsers}+
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-200">
+                        <TrendingUp className="h-3.5 w-3.5" />
+                        Live Now
+                      </span>
+                    </div>
+                    <p className="text-xs font-semibold text-white/90 sm:text-sm">
+                      Active Tapri Users Online
+                    </p>
+                  </div>
+                </div>
+
+                <div className="hidden h-10 w-px bg-white/20 sm:block" />
+
+                <div>
+                  <p className="font-mono text-2xl font-extrabold tabular-nums text-amber-300 sm:text-3xl">
+                    {animatedTotalUsers}
+                  </p>
+                  <p className="text-xs font-medium text-white/80">
+                    Registered Members (DB)
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {user ? (
+                  <button
+                    type="button"
+                    onClick={onOpenOrderSidebar}
+                    className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-white/25 bg-white/15 px-4 py-2 text-xs font-bold text-white transition hover:bg-white/25"
+                  >
+                    <History className="h-4 w-4 text-amber-300" />
+                    Order Status &amp; History ({myOrders.length})
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={onOpenAuth}
+                    className={`min-h-[42px] px-4 py-2 text-xs font-bold ${festivalStyles.primaryBtn}`}
+                  >
+                    Sign In to Order &amp; Track
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
           {
     /* Slider Arrows & Dots */
   }
@@ -524,16 +640,14 @@ function CustomerStorefront({
         </div>
       </section>
 
-      {
-    /* Active Order Tracker Box */
-  }
-      <section className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
-        {activeOrders.length > 0 ? <div className="space-y-3">
-            {activeOrders.map((ord) => <div
+      {/* Active Order Tracker & Payment Alerts */}
+      <section className="mx-auto max-w-7xl px-3.5 pt-4 sm:px-6">
+        {user && activeOrders.length > 0 ? <div className="space-y-3">
+            {activeOrders.slice(0, 3).map((ord) => <div
     key={ord.id}
-    className="flex flex-col justify-between gap-4 rounded-2xl border border-amber-300 bg-amber-50/70 p-4 sm:flex-row sm:items-center dark:border-amber-800 dark:bg-amber-950/30"
+    className={`flex flex-col justify-between gap-4 rounded-2xl border p-4 sm:flex-row sm:items-center ${ord.paymentStatus === "Rejected" ? "border-red-300 bg-red-50/80 dark:border-red-900 dark:bg-red-950/30" : "border-amber-300 bg-amber-50/70 dark:border-amber-800 dark:bg-amber-950/30"}`}
   >
-                <div>
+                <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     <span className="font-mono font-bold text-stone-900 dark:text-stone-100">
                       {ord.orderNumber}
@@ -551,18 +665,37 @@ function CustomerStorefront({
                         </span>
                       </>}
                   </div>
-                  <p className="mt-1 text-xs text-stone-600 dark:text-stone-400">
+                  <p className="text-xs text-stone-600 dark:text-stone-400">
                     {ord.items.map((i) => `${i.qty}\xD7 ${i.name}`).join(", ")} — ₹{ord.totalAmount} ({ord.paymentMethod})
                   </p>
+                  {(ord.paymentStatus === "Rejected" || ord.paymentDeclinedMessage) && (
+                    <p className="flex items-center gap-1.5 text-xs font-bold text-red-700 dark:text-red-300">
+                      <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                      Aapka payment decline ho gaya hai ({ord.paymentDeclinedMessage || "UTR Rejected"})
+                    </p>
+                  )}
+                  {ord.adminReply && (
+                    <p className="flex items-center gap-1.5 text-xs font-medium text-stone-800 dark:text-stone-200">
+                      <MessageSquareText className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" />
+                      Kitchen Reply: {ord.adminReply}
+                    </p>
+                  )}
                 </div>
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <button
+    type="button"
+    onClick={onOpenOrderSidebar}
+    className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-800 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"
+  >
+                    Live Status Sidebar
+                  </button>
                   <Link
     to="/orders"
     className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-800 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"
   >
                     View Invoice
                   </Link>
-                  {["New", "Accepted"].includes(ord.status) && <button
+                  {["New", "Accepted", "Preparing"].includes(ord.status) && !ord.kitchenDispatched && <button
     type="button"
     onClick={() => setCancelTarget(ord)}
     className="rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
@@ -573,24 +706,15 @@ function CustomerStorefront({
               </div>)}
           </div> : !user && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 text-xs dark:border-stone-800 dark:bg-stone-900">
               <span className="text-stone-600 dark:text-stone-400">
-                Placed an order without signing in? Enter your phone to track live kitchen &amp; rider updates.
+                Order place karne ya apne orders aur live replies track karne ke liye sign in / sign up karein.
               </span>
-              <div className="flex gap-2">
-                <input
-    type="tel"
-    value={guestPhoneLookup}
-    onChange={(e) => setGuestPhoneLookup(e.target.value)}
-    placeholder="10-digit phone"
-    className="rounded-lg border border-stone-300 bg-stone-50 px-3 py-1.5 text-xs dark:border-stone-700 dark:bg-stone-950"
-  />
-                <button
+              <button
     type="button"
-    onClick={() => loadOrders(guestPhoneLookup)}
-    className={`px-3 py-1.5 font-semibold ${festivalStyles.primaryBtn}`}
+    onClick={onOpenAuth}
+    className={`px-3.5 py-1.5 font-semibold ${festivalStyles.primaryBtn}`}
   >
-                  Track
-                </button>
-              </div>
+                Sign In / Sign Up
+              </button>
             </div>}
       </section>
 
@@ -728,6 +852,15 @@ function CustomerStorefront({
               </article>;
   })}
         </div>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-3.5 pt-2 sm:px-6">
+        <StoriesCircleStrip
+          onOpenAuth={onOpenAuth}
+          onOpenStoryCreator={onOpenStoryCreator}
+          title="24h Tapri Stories"
+          subtitle="Stories expire automatically after 24 hours · Authors can edit or remove their own story."
+        />
       </section>
 
       <TapriStoriesSection onOpenReferralModal={onOpenReferral} />
@@ -1112,11 +1245,33 @@ function CustomerStorefront({
     }}
     className={`mt-3 w-full py-3 text-sm font-bold ${festivalStyles.primaryBtn}`}
   >
-                  Proceed to Direct UPI / COD
+                  {user ? "Proceed to Direct UPI / COD" : "Sign In to Place Order"}
                 </button>
               </div>}
           </div>
         </div>}
+
+      {/* Floating View Cart Trigger (Mobile & Desktop whenever cart has items) */}
+      {cartCount > 0 && !cartOpen && (
+        <div className="fixed bottom-18 left-3.5 right-20 z-40 sm:bottom-6 sm:left-6 sm:right-auto">
+          <button
+            type="button"
+            onClick={() => setCartOpen(true)}
+            className={`flex w-full items-center justify-between gap-4 px-4 py-3 text-xs font-bold shadow-2xl sm:w-auto sm:min-w-[260px] ${festivalStyles.primaryBtn}`}
+          >
+            <span className="flex items-center gap-2">
+              <ShoppingBag className="h-4 w-4 shrink-0" />
+              <span className="tabular-nums">
+                {cartCount} {cartCount === 1 ? "Item" : "Items"} · ₹{totalAmount}
+              </span>
+            </span>
+            <span className="inline-flex items-center gap-1 whitespace-nowrap">
+              View Cart
+              <ArrowRight className="h-4 w-4" />
+            </span>
+          </button>
+        </div>
+      )}
 
       {
     /* Direct UPI QR Modal */

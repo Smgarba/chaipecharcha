@@ -11,19 +11,55 @@ const ADMIN_ROLES = [
   "support_agent"
 ];
 const AuthContext = createContext(null);
+const AUTH_USER_STORAGE_KEY = "cpc_auth_user_v1";
+
+function readCachedUser() {
+  try {
+    const raw = typeof localStorage !== "undefined" ? localStorage.getItem(AUTH_USER_STORAGE_KEY) : null;
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedUser(user) {
+  try {
+    if (typeof localStorage !== "undefined") {
+      if (user) {
+        localStorage.setItem(AUTH_USER_STORAGE_KEY, JSON.stringify(user));
+      } else {
+        localStorage.removeItem(AUTH_USER_STORAGE_KEY);
+      }
+    }
+  } catch {
+  }
+}
+
 function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
+  const [user, setUserState] = useState(() => readCachedUser());
   const [loading, setLoading] = useState(true);
+  const setUser = useCallback((updater) => {
+    setUserState((prev) => {
+      const next = typeof updater === "function" ? updater(prev) : updater;
+      writeCachedUser(next || null);
+      return next;
+    });
+  }, []);
   const refreshMe = useCallback(async () => {
     try {
       const res = await apiRequest("/api/auth/me");
-      setUser(res.user);
+      if (res.user) {
+        setUser(res.user);
+      } else {
+        setAuthToken(null);
+        setUser(null);
+      }
     } catch {
-      setUser(null);
+      setUser((prev) => prev || null);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [setUser]);
   useEffect(() => {
     refreshMe();
   }, [refreshMe]);
@@ -51,7 +87,7 @@ function AuthProvider({ children }) {
       socket.off("wallet:updated", onWallet);
       socket.off("user:updated", onUserUpdated);
     };
-  }, [user?.id]);
+  }, [user?.id, setUser]);
   const login = useCallback(async (identifier, password) => {
     const res = await apiRequest("/api/auth/login", {
       method: "POST",
@@ -60,7 +96,7 @@ function AuthProvider({ children }) {
     setAuthToken(res.token);
     setUser(res.user);
     return res.user;
-  }, []);
+  }, [setUser]);
   const register = useCallback(
     async (payload) => {
       const res = await apiRequest("/api/auth/register", {
@@ -71,13 +107,13 @@ function AuthProvider({ children }) {
       setUser(res.user);
       return { user: res.user, whatsappVerify: res.whatsappVerify };
     },
-    []
+    [setUser]
   );
   const logout = useCallback(async () => {
     await apiRequest("/api/auth/logout", { method: "POST" }).catch(() => void 0);
     setAuthToken(null);
     setUser(null);
-  }, []);
+  }, [setUser]);
   const isAdmin = Boolean(user && ADMIN_ROLES.includes(user.role));
   return <AuthContext.Provider value={{ user, loading, isAdmin, login, register, logout, refreshMe, setUser }}>
       {children}

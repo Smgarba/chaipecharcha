@@ -1,0 +1,522 @@
+import { useEffect, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import {
+  AlertTriangle,
+  Bike,
+  ChevronLeft,
+  Clock,
+  MessageSquareText,
+  PackageCheck,
+  ReceiptText,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  ShoppingBag,
+  X
+} from "lucide-react";
+import { apiRequest, getSocket } from "../services/api.js";
+
+const ORDER_STEPS = ["New", "Accepted", "Preparing", "Ready", "Out for Delivery", "Delivered"];
+
+function getStepIndex(status) {
+  const idx = ORDER_STEPS.indexOf(status);
+  return idx >= 0 ? idx : 0;
+}
+
+function OrderStatusSidebar({
+  open,
+  onOpenChange,
+  user,
+  onOpenAuth,
+  onRepeatOrder,
+  onOrderUpdated
+}) {
+  const location = useLocation();
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [searchNumber, setSearchNumber] = useState("");
+  const [activeQuery, setActiveQuery] = useState("");
+  const [cancelOrderTarget, setCancelOrderTarget] = useState(null);
+  const [cancelReason, setCancelReason] = useState("Ordered by mistake / plan changed");
+  const [actionMsg, setActionMsg] = useState("");
+
+  const isStaffRoute =
+    location.pathname.startsWith("/admin") ||
+    location.pathname.startsWith("/delivery-partner");
+
+  const fetchMyOrders = async (orderNumberOverride) => {
+    if (!user) {
+      setOrders([]);
+      return;
+    }
+    setLoading(true);
+    try {
+      const qVal = typeof orderNumberOverride === "string" ? orderNumberOverride : activeQuery;
+      const qs = qVal.trim() ? `?orderNumber=${encodeURIComponent(qVal.trim())}` : "";
+      const res = await apiRequest(`/api/orders/mine${qs}`);
+      setOrders(Array.isArray(res.orders) ? res.orders : []);
+    } catch {
+      setOrders([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!user) {
+      setOrders([]);
+      return;
+    }
+    fetchMyOrders(activeQuery);
+    const socket = getSocket();
+    const handleSync = () => fetchMyOrders(activeQuery);
+    socket.on("order:created", handleSync);
+    socket.on("order:updated", handleSync);
+    socket.on("orders:updated", handleSync);
+    socket.on("delivery:stage_updated", handleSync);
+    return () => {
+      socket.off("order:created", handleSync);
+      socket.off("order:updated", handleSync);
+      socket.off("orders:updated", handleSync);
+      socket.off("delivery:stage_updated", handleSync);
+    };
+  }, [user, activeQuery]);
+
+  const activeOrders = orders.filter((o) =>
+    ["New", "Accepted", "Preparing", "Ready", "Out for Delivery"].includes(o.status)
+  );
+  const historyOrders = orders.filter(
+    (o) => !["New", "Accepted", "Preparing", "Ready", "Out for Delivery"].includes(o.status)
+  );
+  const declinedOrders = orders.filter((o) => o.paymentStatus === "Rejected");
+
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    setActiveQuery(searchNumber.trim());
+  };
+
+  const handleConfirmCancel = async () => {
+    if (!cancelOrderTarget) return;
+    try {
+      const res = await apiRequest(`/api/orders/${cancelOrderTarget.id}/cancel`, {
+        method: "POST",
+        body: JSON.stringify({
+          reason: cancelReason,
+          customerPhone: cancelOrderTarget.customerPhone
+        })
+      });
+      setCancelOrderTarget(null);
+      setActionMsg(
+        res.codBlockedNow
+          ? `Order ${res.order.orderNumber} cancelled. 2 COD cancellations reached — COD is now disabled.`
+          : `Order ${res.order.orderNumber} cancelled.`
+      );
+      setTimeout(() => setActionMsg(""), 4500);
+      await fetchMyOrders(activeQuery);
+      onOrderUpdated?.();
+    } catch (err) {
+      setActionMsg(err instanceof Error ? err.message : "Unable to cancel order.");
+      setTimeout(() => setActionMsg(""), 4000);
+    }
+  };
+
+  if (isStaffRoute) {
+    return null;
+  }
+
+  return (
+    <>
+      {!open && (
+        <button
+          type="button"
+          onClick={() => onOpenChange(true)}
+          aria-label="Open Order Status and History Sidebar"
+          className="fixed top-1/2 right-0 z-40 flex -translate-y-1/2 items-center gap-2 rounded-l-2xl border border-r-0 border-stone-300 bg-stone-900 px-3 py-3 text-left text-white shadow-xl transition hover:bg-amber-800 dark:border-stone-700 dark:bg-stone-800"
+        >
+          <ChevronLeft className="h-4 w-4 text-amber-400" />
+          <div className="hidden sm:block">
+            <p className="text-[11px] font-bold leading-none">Order Status</p>
+            <p className="mt-1 font-mono text-[10px] tabular-nums text-amber-300">
+              {user
+                ? activeOrders.length > 0
+                  ? `${activeOrders.length} Active`
+                  : declinedOrders.length > 0
+                  ? "Payment Alert"
+                  : `${orders.length} History`
+                : "Sign In"}
+            </p>
+          </div>
+          <div className="relative sm:hidden">
+            <ReceiptText className="h-4 w-4 text-amber-400" />
+            {(activeOrders.length > 0 || declinedOrders.length > 0) && (
+              <span className="absolute -top-2 -right-2 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-amber-500 px-1 font-mono text-[9px] font-bold text-stone-950">
+                {activeOrders.length || declinedOrders.length}
+              </span>
+            )}
+          </div>
+        </button>
+      )}
+
+      {open && (
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-stone-950/60 backdrop-blur-xs"
+          onClick={() => onOpenChange(false)}
+        >
+          <aside
+            onClick={(e) => e.stopPropagation()}
+            aria-label="Order Status and History Drawer"
+            className="flex h-full w-full max-w-md flex-col bg-[#FAF7F2] text-stone-900 shadow-2xl dark:bg-stone-900 dark:text-stone-100"
+          >
+            <div className="flex items-center justify-between border-b border-stone-200 px-5 py-4 dark:border-stone-800">
+              <div>
+                <h2 className="font-display text-xl font-bold">Order Status &amp; History</h2>
+                <p className="text-xs text-stone-500 dark:text-stone-400">
+                  {user ? `Signed in as ${user.email}` : "Sign in to view & track your orders"}
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5">
+                {user && (
+                  <button
+                    type="button"
+                    onClick={() => fetchMyOrders(activeQuery)}
+                    title="Refresh order status"
+                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-200"
+                  >
+                    <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onOpenChange(false)}
+                  aria-label="Close sidebar"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl text-stone-500 hover:bg-stone-200 dark:hover:bg-stone-800"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 space-y-5 overflow-y-auto p-5">
+              {actionMsg && (
+                <div className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+                  {actionMsg}
+                </div>
+              )}
+
+              {!user ? (
+                <div className="rounded-2xl border border-stone-200 bg-white p-6 text-center shadow-xs dark:border-stone-800 dark:bg-stone-950">
+                  <ShoppingBag className="mx-auto h-10 w-10 text-amber-700 dark:text-amber-400" />
+                  <h3 className="mt-3 font-display text-lg font-bold">Sign In Required for Orders</h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-stone-600 dark:text-stone-400">
+                    Order place karne, live kitchen reply dekhne, ya apna order number search karne ke liye ek baar sign in ya sign up karein.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onOpenChange(false);
+                      onOpenAuth();
+                    }}
+                    className="mt-4 min-h-[42px] w-full rounded-xl bg-amber-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-amber-800"
+                  >
+                    Sign In / Create Account
+                  </button>
+                </div>
+              ) : (
+                <>
+                  {/* Scoped Order Number Search (strictly user's own orders) */}
+                  <form onSubmit={handleSearchSubmit} className="space-y-1.5">
+                    <div className="flex gap-2">
+                      <div className="relative flex-1">
+                        <Search className="pointer-events-none absolute top-3 left-3 h-4 w-4 text-stone-400" />
+                        <input
+                          type="search"
+                          value={searchNumber}
+                          onChange={(e) => setSearchNumber(e.target.value)}
+                          placeholder="Search your Order # (e.g. ITN-2041)"
+                          className="min-h-[40px] w-full rounded-xl border border-stone-300 bg-white py-2 pr-3 pl-9 font-mono text-xs uppercase dark:border-stone-700 dark:bg-stone-950"
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        className="min-h-[40px] rounded-xl bg-stone-900 px-3.5 text-xs font-semibold text-white dark:bg-amber-500 dark:text-stone-950"
+                      >
+                        Find
+                      </button>
+                      {activeQuery && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSearchNumber("");
+                            setActiveQuery("");
+                          }}
+                          className="min-h-[40px] rounded-xl border border-stone-300 bg-white px-2.5 text-xs font-semibold dark:border-stone-700 dark:bg-stone-950"
+                        >
+                          All
+                        </button>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                      Privacy lock: Search only shows orders placed from your account.
+                    </p>
+                  </form>
+
+                  {orders.length === 0 ? (
+                    <div className="rounded-2xl border border-stone-200 bg-white p-6 text-center text-xs text-stone-500 dark:border-stone-800 dark:bg-stone-950">
+                      {activeQuery
+                        ? `No order matching "${activeQuery}" found in your account.`
+                        : "You haven't placed any orders yet. Add kulhad chai to get started!"}
+                    </div>
+                  ) : (
+                    <>
+                      {/* Live / Active Orders */}
+                      {activeOrders.length > 0 && (
+                        <div className="space-y-3">
+                          <h3 className="text-xs font-bold tracking-wider text-stone-500 uppercase dark:text-stone-400">
+                            Live Order Tracker ({activeOrders.length})
+                          </h3>
+                          {activeOrders.map((ord) => {
+                            const currentStep = getStepIndex(ord.status);
+                            const canCancel =
+                              ["New", "Accepted", "Preparing"].includes(ord.status) &&
+                              !ord.kitchenDispatched;
+                            return (
+                              <div
+                                key={ord.id}
+                                className="space-y-3 rounded-2xl border border-amber-300 bg-white p-4 shadow-xs dark:border-amber-800 dark:bg-stone-950"
+                              >
+                                <div className="flex items-start justify-between gap-2">
+                                  <div>
+                                    <div className="flex items-center gap-2">
+                                      <span className="font-mono text-sm font-bold">{ord.orderNumber}</span>
+                                      <span className="rounded-lg bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900 dark:bg-amber-950 dark:text-amber-300">
+                                        {ord.status}
+                                      </span>
+                                    </div>
+                                    <p className="mt-0.5 text-[11px] text-stone-500">
+                                      {new Date(ord.createdAt).toLocaleString()} · ETA ~{ord.etaMins} mins
+                                    </p>
+                                  </div>
+                                  <span className="font-mono text-sm font-bold tabular-nums">
+                                    ₹{ord.totalAmount}
+                                  </span>
+                                </div>
+
+                                {/* Step Progress Bar */}
+                                <div className="space-y-1.5">
+                                  <div className="grid grid-cols-6 gap-1">
+                                    {ORDER_STEPS.map((step, i) => (
+                                      <div
+                                        key={step}
+                                        className={`h-1.5 rounded-full ${
+                                          i <= currentStep
+                                            ? "bg-amber-600 dark:bg-amber-400"
+                                            : "bg-stone-200 dark:bg-stone-800"
+                                        }`}
+                                      />
+                                    ))}
+                                  </div>
+                                  <div className="flex justify-between text-[10px] font-medium text-stone-500">
+                                    <span>New</span>
+                                    <span>Kitchen</span>
+                                    <span>Ready</span>
+                                    <span>Delivered</span>
+                                  </div>
+                                </div>
+
+                                {/* Payment Decline Warning */}
+                                {(ord.paymentStatus === "Rejected" || ord.paymentDeclinedMessage) && (
+                                  <div className="flex items-start gap-2 rounded-xl border border-red-300 bg-red-50 p-3 text-xs text-red-900 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200">
+                                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
+                                    <div>
+                                      <p className="font-bold">Aapka payment decline ho gaya hai</p>
+                                      <p className="mt-0.5 text-[11px] opacity-90">
+                                        {ord.paymentDeclinedMessage ||
+                                          "UTR verify nahi ho paya. Kripya sahi UTR ke saath dobara order karein ya support se sampark karein."}
+                                      </p>
+                                    </div>
+                                  </div>
+                                )}
+
+                                {/* Admin Reply / Kitchen Note */}
+                                {(ord.adminReply || ord.statusHistory?.[ord.statusHistory.length - 1]?.note) && (
+                                  <div className="flex items-start gap-2 rounded-xl border border-stone-200 bg-stone-50 p-2.5 text-xs dark:border-stone-800 dark:bg-stone-900">
+                                    <MessageSquareText className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" />
+                                    <div>
+                                      <p className="text-[10px] font-bold uppercase text-stone-500">
+                                        Kitchen / Admin Update
+                                      </p>
+                                      <p className="text-stone-800 dark:text-stone-200">
+                                        {ord.adminReply ||
+                                          ord.statusHistory[ord.statusHistory.length - 1]?.note}
+                                      </p>
+                                    </div>
+                                  </div>
+                                )}
+
+                                {ord.deliveryPartnerName && (
+                                  <p className="flex items-center gap-1.5 text-xs font-medium text-emerald-800 dark:text-emerald-300">
+                                    <Bike className="h-3.5 w-3.5" />
+                                    Rider: {ord.deliveryPartnerName} ({ord.deliveryStage})
+                                  </p>
+                                )}
+
+                                <p className="text-xs text-stone-600 dark:text-stone-400">
+                                  {ord.items.map((i) => `${i.qty}× ${i.name}`).join(", ")}
+                                </p>
+
+                                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-2.5 dark:border-stone-800">
+                                  <Link
+                                    to="/orders"
+                                    onClick={() => onOpenChange(false)}
+                                    className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-semibold hover:bg-stone-100 dark:border-stone-700"
+                                  >
+                                    Full Invoice
+                                  </Link>
+                                  {canCancel && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setCancelOrderTarget(ord)}
+                                      className="rounded-lg border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+                                    >
+                                      Cancel Order
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {/* Complete Order History (Always visible without searching) */}
+                      {historyOrders.length > 0 && (
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between">
+                            <h3 className="text-xs font-bold tracking-wider text-stone-500 uppercase dark:text-stone-400">
+                              Order History ({historyOrders.length})
+                            </h3>
+                            <Link
+                              to="/orders"
+                              onClick={() => onOpenChange(false)}
+                              className="text-xs font-semibold text-amber-800 hover:underline dark:text-amber-400"
+                            >
+                              View All Invoices →
+                            </Link>
+                          </div>
+
+                          {historyOrders.map((ord) => (
+                            <div
+                              key={ord.id}
+                              className="space-y-2 rounded-2xl border border-stone-200 bg-white p-3.5 text-xs dark:border-stone-800 dark:bg-stone-950"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                  {ord.status === "Delivered" ? (
+                                    <PackageCheck className="h-4 w-4 text-emerald-600" />
+                                  ) : (
+                                    <Clock className="h-4 w-4 text-stone-400" />
+                                  )}
+                                  <span className="font-mono font-bold">{ord.orderNumber}</span>
+                                  <span
+                                    className={`font-semibold ${
+                                      ord.status === "Delivered"
+                                        ? "text-emerald-700 dark:text-emerald-400"
+                                        : "text-red-600 dark:text-red-400"
+                                    }`}
+                                  >
+                                    {ord.status}
+                                  </span>
+                                </div>
+                                <span className="font-mono font-bold tabular-nums">₹{ord.totalAmount}</span>
+                              </div>
+
+                              {(ord.paymentStatus === "Rejected" || ord.paymentDeclinedMessage) && (
+                                <div className="flex items-start gap-2 rounded-xl border border-red-300 bg-red-50 p-2.5 text-[11px] font-semibold text-red-900 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200">
+                                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-600" />
+                                  <span>Aapka payment decline ho gaya hai ({ord.utrNumber || "UTR Rejected"})</span>
+                                </div>
+                              )}
+
+                              {(ord.adminReply || ord.cancelReason) && (
+                                <p className="rounded-lg bg-stone-50 px-2.5 py-1.5 text-[11px] text-stone-600 dark:bg-stone-900 dark:text-stone-300">
+                                  Reply: {ord.adminReply || ord.cancelReason}
+                                </p>
+                              )}
+
+                              <p className="text-stone-600 dark:text-stone-400">
+                                {ord.items.map((i) => `${i.qty}× ${i.name}`).join(", ")}
+                              </p>
+
+                              <div className="flex items-center justify-between pt-1 text-[11px] text-stone-500">
+                                <span>{new Date(ord.createdAt).toLocaleDateString()}</span>
+                                {onRepeatOrder && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      onRepeatOrder(ord);
+                                      onOpenChange(false);
+                                    }}
+                                    className="inline-flex items-center gap-1 font-semibold text-amber-800 hover:underline dark:text-amber-400"
+                                  >
+                                    <RotateCcw className="h-3 w-3" />
+                                    Reorder
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </>
+              )}
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {cancelOrderTarget && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-stone-950/65 p-4">
+          <div className="w-full max-w-sm rounded-2xl border border-stone-200 bg-white p-5 shadow-2xl dark:border-stone-800 dark:bg-stone-900">
+            <h3 className="font-display text-lg font-bold">
+              Cancel Order {cancelOrderTarget.orderNumber}?
+            </h3>
+            <p className="mt-1 text-xs text-stone-600 dark:text-stone-400">
+              {cancelOrderTarget.paymentMethod === "COD"
+                ? `Cancelling a COD order applies a 10% fee (₹${Math.max(
+                    1,
+                    Math.round(cancelOrderTarget.totalAmount * 0.1)
+                  )}) to your wallet. 2 COD cancellations disable COD on your account.`
+                : "Verified UPI orders will automatically be marked for refund."}
+            </p>
+            <textarea
+              rows={2}
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+              className="mt-3 w-full rounded-xl border border-stone-300 p-2.5 text-xs dark:border-stone-700 dark:bg-stone-950"
+            />
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setCancelOrderTarget(null)}
+                className="rounded-xl border border-stone-300 px-3.5 py-2 text-xs font-semibold dark:border-stone-700"
+              >
+                Keep Order
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmCancel}
+                className="rounded-xl bg-red-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-red-700"
+              >
+                Confirm Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export { OrderStatusSidebar };

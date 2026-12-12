@@ -94,6 +94,7 @@ function ThemeProvider({ children }) {
   const [banners, setBanners] = useState([]);
   const [publicCoupons, setPublicCoupons] = useState([]);
   const [professionalFields, setProfessionalFields] = useState([]);
+  const [userStats, setUserStats] = useState({ totalUsers: 0, activeUsersNow: 1 });
   const reloadBootstrap = useCallback(async () => {
     try {
       const data = await apiRequest("/api/bootstrap");
@@ -107,6 +108,7 @@ function ThemeProvider({ children }) {
       if (Array.isArray(data?.banners)) setBanners(data.banners);
       if (Array.isArray(data?.publicCoupons)) setPublicCoupons(data.publicCoupons);
       if (Array.isArray(data?.professionalFields)) setProfessionalFields(data.professionalFields);
+      if (data?.userStats) setUserStats(data.userStats);
     } catch (err) {
       console.warn("Store bootstrap skipped/failed:", err instanceof Error ? err.message : err);
     } finally {
@@ -134,12 +136,18 @@ function ThemeProvider({ children }) {
     const onMusic = (payload) => {
       if (Array.isArray(payload?.musicLibrary)) setMusicLibrary(payload.musicLibrary);
     };
+    const onUserStats = (payload) => {
+      if (payload && typeof payload.totalUsers === "number") {
+        setUserStats(payload);
+      }
+    };
     socket.on("theme:updated", onTheme);
     socket.on("store:updated", onStore);
     socket.on("menu:updated", onMenu);
     socket.on("stories:updated", onStories);
     socket.on("slides:updated", onSlides);
     socket.on("music:updated", onMusic);
+    socket.on("stats:users", onUserStats);
     return () => {
       socket.off("theme:updated", onTheme);
       socket.off("store:updated", onStore);
@@ -147,6 +155,7 @@ function ThemeProvider({ children }) {
       socket.off("stories:updated", onStories);
       socket.off("slides:updated", onSlides);
       socket.off("music:updated", onMusic);
+      socket.off("stats:users", onUserStats);
     };
   }, [reloadBootstrap]);
   const safeTheme = festivalTheme || DEFAULT_THEME;
@@ -173,6 +182,7 @@ function ThemeProvider({ children }) {
       banners,
       publicCoupons,
       professionalFields,
+      userStats,
       reloadBootstrap
     }}
   >

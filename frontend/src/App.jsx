@@ -4,6 +4,7 @@ import { AuthModal } from "./components/AuthModal.jsx";
 import { BrandedLoader } from "./components/BrandLogo.jsx";
 import { FloatingSupportChat } from "./components/FloatingSupportChat.jsx";
 import { Navbar } from "./components/Navbar.jsx";
+import { OrderStatusSidebar } from "./components/OrderStatusSidebar.jsx";
 import { ReferralModal } from "./components/ReferralModal.jsx";
 import { StoryCreatorModal } from "./components/StoryCreatorModal.jsx";
 import { WalletModal } from "./components/WalletModal.jsx";
@@ -18,10 +19,11 @@ import { DeliveryPartnerDashboard } from "./pages/DeliveryPartnerDashboard.jsx";
 import { OrderHistoryPage } from "./pages/OrderHistoryPage.jsx";
 import { RefundPolicyPage } from "./pages/RefundPolicyPage.jsx";
 function AppShell() {
-  const { user, loading: authLoading } = useAuth();
-  const { loading: bootstrapLoading } = useStoreBootstrap();
+  const { user, refreshMe, loading: authLoading } = useAuth();
+  const { loading: bootstrapLoading, menuItems } = useStoreBootstrap();
   const [cart, setCart] = useState([]);
   const [cartOpen, setCartOpen] = useState(false);
+  const [orderSidebarOpen, setOrderSidebarOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [initialReferralCode, setInitialReferralCode] = useState("");
@@ -42,9 +44,33 @@ function AppShell() {
     return <BrandedLoader label="Opening Chai Pe Charcha — Powered by ITN..." />;
   }
   const cartCount = cart.reduce((acc, item) => acc + item.qty, 0);
-  const handleRepeatOrder = (lines) => {
-    setCart(lines);
-    setCartOpen(true);
+  const handleRepeatOrder = (linesOrOrder) => {
+    if (Array.isArray(linesOrOrder)) {
+      setCart(linesOrOrder);
+      setCartOpen(true);
+      return;
+    }
+    const order = linesOrOrder;
+    const newLines = [];
+    for (const item of order?.items || []) {
+      const menuItem = menuItems.find((m) => m.id === item.menuItemId);
+      if (!menuItem || !menuItem.isAvailable) continue;
+      const addons = Array.isArray(item.addonNames) ? [...item.addonNames].sort() : [];
+      const cartKey = `${menuItem.id}::${item.variantName || ""}::${addons.join(",")}`;
+      newLines.push({
+        cartKey,
+        menuItem,
+        variantName: item.variantName,
+        addonNames: item.addonNames || [],
+        unitPrice: item.unitPrice,
+        qty: item.qty,
+        notes: item.notes
+      });
+    }
+    if (newLines.length > 0) {
+      setCart(newLines);
+      setCartOpen(true);
+    }
   };
   const handleOpenStoryCreator = () => {
     if (!user) {
@@ -53,6 +79,21 @@ function AppShell() {
     }
     setStoryCreatorOpen(true);
   };
+  const storefrontElement = (
+    <CustomerStorefront
+      cart={cart}
+      setCart={setCart}
+      cartOpen={cartOpen}
+      setCartOpen={setCartOpen}
+      searchQuery={searchQuery}
+      setSearchQuery={setSearchQuery}
+      onOpenAuth={() => setAuthModalOpen(true)}
+      onOpenReferral={() => setReferralModalOpen(true)}
+      onOpenStoryCreator={handleOpenStoryCreator}
+      onOpenWallet={() => setWalletOpen(true)}
+      onOpenOrderSidebar={() => setOrderSidebarOpen(true)}
+    />
+  );
   return <div className="min-h-screen bg-[#FAF7F2] pb-20 lg:pb-0 dark:bg-stone-950">
       <Navbar
     cartCount={cartCount}
@@ -66,21 +107,8 @@ function AppShell() {
   />
 
       <Routes>
-        <Route
-    path="/"
-    element={<CustomerStorefront
-      cart={cart}
-      setCart={setCart}
-      cartOpen={cartOpen}
-      setCartOpen={setCartOpen}
-      searchQuery={searchQuery}
-      setSearchQuery={setSearchQuery}
-      onOpenAuth={() => setAuthModalOpen(true)}
-      onOpenReferral={() => setReferralModalOpen(true)}
-      onOpenStoryCreator={handleOpenStoryCreator}
-      onOpenWallet={() => setWalletOpen(true)}
-    />}
-  />
+        <Route path="/" element={storefrontElement} />
+        <Route path="/menu" element={storefrontElement} />
         <Route
     path="/community"
     element={<CommunityAndIdeasHub
@@ -90,7 +118,13 @@ function AppShell() {
   />
         <Route path="/ideas" element={<Navigate to="/community?tab=ideas" replace />} />
         <Route path="/projects" element={<Navigate to="/community?tab=projects" replace />} />
-        <Route path="/orders" element={<OrderHistoryPage onRepeatOrder={handleRepeatOrder} />} />
+        <Route
+    path="/orders"
+    element={<OrderHistoryPage
+      onRepeatOrder={handleRepeatOrder}
+      onOpenAuth={() => setAuthModalOpen(true)}
+    />}
+  />
         <Route path="/delivery-partner" element={<DeliveryPartnerDashboard />} />
         <Route path="/admin/login" element={<AdminLogin />} />
         <Route path="/admin" element={<AdminDashboardPanel />} />
@@ -100,6 +134,15 @@ function AppShell() {
         <Route path="/refund-policy" element={<RefundPolicyPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+
+      <OrderStatusSidebar
+    open={orderSidebarOpen}
+    onOpenChange={setOrderSidebarOpen}
+    user={user}
+    onOpenAuth={() => setAuthModalOpen(true)}
+    onRepeatOrder={handleRepeatOrder}
+    onOrderUpdated={refreshMe}
+  />
 
       <AuthModal
     open={authModalOpen}
