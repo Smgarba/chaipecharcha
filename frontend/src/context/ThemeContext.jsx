@@ -97,16 +97,18 @@ function ThemeProvider({ children }) {
   const reloadBootstrap = useCallback(async () => {
     try {
       const data = await apiRequest("/api/bootstrap");
-      setStoreSettings(data.storeSettings);
-      setFestivalTheme(data.festivalTheme);
-      setFestivalPresets(data.festivalPresets);
-      setMenuItems(data.menuItems);
-      setStories(data.stories);
-      setHeroSlides(data.heroSlides || []);
-      setMusicLibrary(data.musicLibrary || []);
-      setBanners(data.banners);
-      setPublicCoupons(data.publicCoupons);
-      setProfessionalFields(data.professionalFields);
+      if (data?.storeSettings) setStoreSettings(data.storeSettings);
+      if (data?.festivalTheme) setFestivalTheme(data.festivalTheme);
+      if (Array.isArray(data?.festivalPresets)) setFestivalPresets(data.festivalPresets);
+      if (Array.isArray(data?.menuItems)) setMenuItems(data.menuItems);
+      if (Array.isArray(data?.stories)) setStories(data.stories);
+      if (Array.isArray(data?.heroSlides)) setHeroSlides(data.heroSlides);
+      if (Array.isArray(data?.musicLibrary)) setMusicLibrary(data.musicLibrary);
+      if (Array.isArray(data?.banners)) setBanners(data.banners);
+      if (Array.isArray(data?.publicCoupons)) setPublicCoupons(data.publicCoupons);
+      if (Array.isArray(data?.professionalFields)) setProfessionalFields(data.professionalFields);
+    } catch (err) {
+      console.warn("Store bootstrap skipped/failed:", err instanceof Error ? err.message : err);
     } finally {
       setLoading(false);
     }
@@ -114,12 +116,24 @@ function ThemeProvider({ children }) {
   useEffect(() => {
     reloadBootstrap();
     const socket = getSocket();
-    const onTheme = (payload) => setFestivalTheme(payload.festivalTheme);
-    const onStore = (payload) => setStoreSettings(payload.storeSettings);
-    const onMenu = (payload) => setMenuItems(payload.menuItems);
-    const onStories = (payload) => setStories(payload.stories);
-    const onSlides = (payload) => setHeroSlides(payload.heroSlides);
-    const onMusic = (payload) => setMusicLibrary(payload.musicLibrary);
+    const onTheme = (payload) => {
+      if (payload?.festivalTheme) setFestivalTheme(payload.festivalTheme);
+    };
+    const onStore = (payload) => {
+      if (payload?.storeSettings) setStoreSettings(payload.storeSettings);
+    };
+    const onMenu = (payload) => {
+      if (Array.isArray(payload?.menuItems)) setMenuItems(payload.menuItems);
+    };
+    const onStories = (payload) => {
+      if (Array.isArray(payload?.stories)) setStories(payload.stories);
+    };
+    const onSlides = (payload) => {
+      if (Array.isArray(payload?.heroSlides)) setHeroSlides(payload.heroSlides);
+    };
+    const onMusic = (payload) => {
+      if (Array.isArray(payload?.musicLibrary)) setMusicLibrary(payload.musicLibrary);
+    };
     socket.on("theme:updated", onTheme);
     socket.on("store:updated", onStore);
     socket.on("menu:updated", onMenu);
@@ -135,15 +149,16 @@ function ThemeProvider({ children }) {
       socket.off("music:updated", onMusic);
     };
   }, [reloadBootstrap]);
+  const safeTheme = festivalTheme || DEFAULT_THEME;
   useEffect(() => {
     const root = document.documentElement;
-    if (festivalTheme.surfaceMode === "night-tapri") {
+    if (safeTheme.surfaceMode === "night-tapri") {
       root.classList.add("dark");
     } else {
       root.classList.remove("dark");
     }
-  }, [festivalTheme.surfaceMode]);
-  const festivalStyles = getFestivalStyleTokens(festivalTheme);
+  }, [safeTheme.surfaceMode]);
+  const festivalStyles = getFestivalStyleTokens(safeTheme);
   return <ThemeContext.Provider
     value={{
       loading,
