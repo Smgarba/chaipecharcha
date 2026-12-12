@@ -1,0 +1,137 @@
+import { useEffect, useState } from "react";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { AuthModal } from "./components/AuthModal.jsx";
+import { BrandedLoader } from "./components/BrandLogo.jsx";
+import { FloatingSupportChat } from "./components/FloatingSupportChat.jsx";
+import { Navbar } from "./components/Navbar.jsx";
+import { ReferralModal } from "./components/ReferralModal.jsx";
+import { StoryCreatorModal } from "./components/StoryCreatorModal.jsx";
+import { WalletModal } from "./components/WalletModal.jsx";
+import { AuthProvider, useAuth } from "./context/AuthContext.jsx";
+import { ThemeProvider, useStoreBootstrap } from "./context/ThemeContext.jsx";
+import { AdminDashboardPanel } from "./pages/admin/AdminDashboardPanel.jsx";
+import { AdminLogin } from "./pages/AdminLogin.jsx";
+import { AreaSeoLandingPage } from "./pages/AreaSeoLandingPage.jsx";
+import { CommunityAndIdeasHub } from "./pages/CommunityAndIdeasHub.jsx";
+import { CustomerStorefront } from "./pages/CustomerStorefront.jsx";
+import { DeliveryPartnerDashboard } from "./pages/DeliveryPartnerDashboard.jsx";
+import { OrderHistoryPage } from "./pages/OrderHistoryPage.jsx";
+import { RefundPolicyPage } from "./pages/RefundPolicyPage.jsx";
+function AppShell() {
+  const { user, loading: authLoading } = useAuth();
+  const { loading: bootstrapLoading } = useStoreBootstrap();
+  const [cart, setCart] = useState([]);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [initialReferralCode, setInitialReferralCode] = useState("");
+  const [walletOpen, setWalletOpen] = useState(false);
+  const [storyCreatorOpen, setStoryCreatorOpen] = useState(false);
+  const [referralModalOpen, setReferralModalOpen] = useState(false);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const ref = params.get("ref");
+    if (ref && ref.trim()) {
+      setInitialReferralCode(ref.trim().toUpperCase());
+      if (!user) {
+        setAuthModalOpen(true);
+      }
+    }
+  }, [user]);
+  if (authLoading && bootstrapLoading) {
+    return <BrandedLoader label="Opening Chai Pe Charcha — Powered by ITN..." />;
+  }
+  const cartCount = cart.reduce((acc, item) => acc + item.qty, 0);
+  const handleRepeatOrder = (lines) => {
+    setCart(lines);
+    setCartOpen(true);
+  };
+  const handleOpenStoryCreator = () => {
+    if (!user) {
+      setAuthModalOpen(true);
+      return;
+    }
+    setStoryCreatorOpen(true);
+  };
+  return <div className="min-h-screen bg-[#FAF7F2] dark:bg-stone-950">
+      <Navbar
+    cartCount={cartCount}
+    searchQuery={searchQuery}
+    onSearchChange={setSearchQuery}
+    onOpenCart={() => setCartOpen(true)}
+    onOpenAuth={() => setAuthModalOpen(true)}
+    onOpenWallet={() => setWalletOpen(true)}
+    onOpenStoryCreator={handleOpenStoryCreator}
+    onOpenReferral={() => setReferralModalOpen(true)}
+  />
+
+      <Routes>
+        <Route
+    path="/"
+    element={<CustomerStorefront
+      cart={cart}
+      setCart={setCart}
+      cartOpen={cartOpen}
+      setCartOpen={setCartOpen}
+      searchQuery={searchQuery}
+      setSearchQuery={setSearchQuery}
+      onOpenAuth={() => setAuthModalOpen(true)}
+      onOpenReferral={() => setReferralModalOpen(true)}
+      onOpenStoryCreator={handleOpenStoryCreator}
+      onOpenWallet={() => setWalletOpen(true)}
+    />}
+  />
+        <Route
+    path="/community"
+    element={<CommunityAndIdeasHub
+      onOpenAuth={() => setAuthModalOpen(true)}
+      onOpenStoryCreator={handleOpenStoryCreator}
+    />}
+  />
+        <Route path="/ideas" element={<Navigate to="/community?tab=ideas" replace />} />
+        <Route path="/projects" element={<Navigate to="/community?tab=projects" replace />} />
+        <Route path="/orders" element={<OrderHistoryPage onRepeatOrder={handleRepeatOrder} />} />
+        <Route path="/delivery-partner" element={<DeliveryPartnerDashboard />} />
+        <Route path="/admin/login" element={<AdminLogin />} />
+        <Route path="/admin" element={<AdminDashboardPanel />} />
+        <Route path="/indore/vijay-nagar" element={<AreaSeoLandingPage areaKey="vijay-nagar" />} />
+        <Route path="/indore/bhawarkuan" element={<AreaSeoLandingPage areaKey="bhawarkuan" />} />
+        <Route path="/indore/sarafa" element={<AreaSeoLandingPage areaKey="sarafa" />} />
+        <Route path="/refund-policy" element={<RefundPolicyPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+
+      <AuthModal
+    open={authModalOpen}
+    onClose={() => setAuthModalOpen(false)}
+    initialReferralCode={initialReferralCode}
+  />
+      <WalletModal
+    open={walletOpen}
+    onClose={() => setWalletOpen(false)}
+    onOpenAuth={() => setAuthModalOpen(true)}
+  />
+      <StoryCreatorModal
+    open={storyCreatorOpen}
+    onClose={() => setStoryCreatorOpen(false)}
+  />
+      <ReferralModal
+    open={referralModalOpen}
+    onClose={() => setReferralModalOpen(false)}
+    onOpenAuth={() => setAuthModalOpen(true)}
+  />
+      <FloatingSupportChat />
+    </div>;
+}
+function App() {
+  return <BrowserRouter>
+      <AuthProvider>
+        <ThemeProvider>
+          <AppShell />
+        </ThemeProvider>
+      </AuthProvider>
+    </BrowserRouter>;
+}
+export {
+  App as default
+};

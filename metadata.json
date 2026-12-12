@@ -1,0 +1,6 @@
+{
+  "name": "Chai Pe Charcha — Powered by ITN",
+  "description": "Indore's late-night kulhad chai & snacks delivery paired with an open idea-to-execution collaboration hub. Sirf Charcha Nahi, Ab Kuch Karna Hai!",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

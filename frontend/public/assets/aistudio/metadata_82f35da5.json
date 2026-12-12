@@ -1,0 +1,6 @@
+{
+  "name": "The Internet of People",
+  "description": "Global social collaboration, community idea evaluation, project management, structured ownership agreements, and verified contribution footprint platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

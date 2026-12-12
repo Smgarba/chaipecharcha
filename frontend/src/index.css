@@ -1,0 +1,81 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  }
+
+  h1, h2, .font-display {
+    font-family: 'Fraunces', Georgia, serif;
+    text-wrap: balance;
+  }
+
+  .font-mono, .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+}
+
+@keyframes tapriPulse {
+  0%, 100% {
+    transform: translateY(0);
+    opacity: 0.75;
+  }
+  50% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+.animate-steam {
+  animation: tapriPulse 2.2s ease-in-out infinite;
+}
+
+/* Tactile 3D Festival Depth & Bevel Surfaces */
+.btn-3d-bevel {
+  transform: perspective(700px) translateZ(0);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 5px 0 rgba(28, 25, 23, 0.28),
+    0 10px 18px -6px rgba(28, 25, 23, 0.25);
+}
+
+.btn-3d-bevel:hover:not(:disabled) {
+  transform: perspective(700px) translateY(-1px) translateZ(6px);
+}
+
+.btn-3d-bevel:active:not(:disabled) {
+  transform: perspective(700px) translateY(3px) translateZ(0);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 2px 0 rgba(28, 25, 23, 0.35),
+    0 4px 10px -4px rgba(28, 25, 23, 0.22);
+}
+
+.card-3d-surface {
+  transform: perspective(1000px) translateZ(0);
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.card-3d-surface:hover {
+  transform: perspective(1000px) translateY(-3px) rotateX(1deg);
+}
+
+.story-ring-unseen {
+  background: conic-gradient(from 135deg, #f59e0b, #ea580c, #e11d48, #d946ef, #f59e0b);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-steam,
+  .btn-3d-bevel,
+  .card-3d-surface {
+    animation: none;
+    transition: none;
+    transform: none;
+  }
+}
