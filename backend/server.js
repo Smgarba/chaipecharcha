@@ -1,5 +1,6 @@
 import "dotenv/config";
 import crypto from "node:crypto";
+import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import express from "express";
@@ -66,25 +67,35 @@ function extractToken(req) {
   const cookies = parseCookies(req.headers.cookie);
   return cookies[SESSION_COOKIE_NAME];
 }
+function isHttpsSession(res) {
+  const req = res?.req;
+  const protoHeader = req?.headers?.["x-forwarded-proto"];
+  const forwardedProto = Array.isArray(protoHeader) ? protoHeader[0] : protoHeader;
+  return (
+    process.env.NODE_ENV === "production" ||
+    Boolean(req?.secure) ||
+    (typeof forwardedProto === "string" && forwardedProto.split(",")[0].trim() === "https")
+  );
+}
 function setSessionCookie(res, token) {
-  const isProd = process.env.NODE_ENV === "production";
+  const isSecureCrossSite = isHttpsSession(res);
   const attrs = [
     `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
     "Path=/",
     "HttpOnly",
     "Max-Age=604800",
-    isProd ? "SameSite=None; Secure; Partitioned" : "SameSite=Lax"
+    isSecureCrossSite ? "SameSite=None; Secure; Partitioned" : "SameSite=Lax"
   ];
   res.setHeader("Set-Cookie", attrs.join("; "));
 }
 function clearSessionCookie(res) {
-  const isProd = process.env.NODE_ENV === "production";
+  const isSecureCrossSite = isHttpsSession(res);
   const attrs = [
     `${SESSION_COOKIE_NAME}=`,
     "Path=/",
     "HttpOnly",
     "Max-Age=0",
-    isProd ? "SameSite=None; Secure; Partitioned" : "SameSite=Lax"
+    isSecureCrossSite ? "SameSite=None; Secure; Partitioned" : "SameSite=Lax"
   ];
   res.setHeader("Set-Cookie", attrs.join("; "));
 }
@@ -244,22 +255,60 @@ async function startServer() {
   await store.initDatabase();
   const app = express();
   app.set("trust proxy", 1);
-  const configuredOrigins = (process.env.FRONTEND_URL || "")
-    .split(",")
-    .map((o) => o.trim().replace(/\/+$/, ""))
-    .filter(Boolean);
+  const normalizeOriginValue = (raw) => {
+    if (typeof raw !== "string") return "";
+    const cleaned = raw.trim().replace(/^["']+|["']+$/g, "").trim();
+    if (!cleaned || cleaned.includes("MY_APP_URL")) return "";
+    try {
+      const parsed = new URL(cleaned);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        return parsed.origin;
+      }
+    } catch {
+      return cleaned.replace(/\/+$/, "");
+    }
+    return "";
+  };
+  const configuredOrigins = Array.from(
+    new Set(
+      [
+        process.env.FRONTEND_URL || "",
+        process.env.CORS_ORIGINS || "",
+        process.env.ALLOWED_ORIGINS || "",
+        process.env.APP_URL || ""
+      ]
+        .flatMap((val) => val.split(","))
+        .map(normalizeOriginValue)
+        .filter(Boolean)
+    )
+  );
+  console.log(
+    `[CORS] Allowed origins: ${configuredOrigins.length ? configuredOrigins.join(", ") : "(none configured — set FRONTEND_URL)"}`
+  );
+  const blockedOriginLogged = new Set();
+  const isOriginAllowed = (reqOrigin, reqHost) => {
+    if (!reqOrigin || typeof reqOrigin !== "string") return false;
+    const normalizedOrigin = normalizeOriginValue(reqOrigin);
+    if (!normalizedOrigin) return false;
+    const isLocalOrigin = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(normalizedOrigin);
+    const isSameHost = Boolean(reqHost) && normalizedOrigin.endsWith(`://${reqHost}`);
+    return configuredOrigins.includes(normalizedOrigin) || isLocalOrigin || isSameHost;
+  };
   app.use((req, res, next) => {
     const reqOrigin = req.headers.origin;
-    const normalizedOrigin = typeof reqOrigin === "string" ? reqOrigin.replace(/\/+$/, "") : "";
-    const isLocalOrigin = typeof reqOrigin === "string" && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(reqOrigin);
     const reqHost = req.get("x-forwarded-host") || req.get("host");
-    const isSameHost = typeof reqOrigin === "string" && Boolean(reqHost) && reqOrigin.endsWith(`://${reqHost}`);
-    if (reqOrigin && (configuredOrigins.includes(normalizedOrigin) || isLocalOrigin || isSameHost)) {
-      res.setHeader("Access-Control-Allow-Origin", reqOrigin);
+    if (reqOrigin) {
       res.setHeader("Vary", "Origin");
-      res.setHeader("Access-Control-Allow-Credentials", "true");
-      res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
-      res.setHeader("Access-Control-Allow-Headers", "Content-Type,Authorization");
+      if (isOriginAllowed(reqOrigin, reqHost)) {
+        res.setHeader("Access-Control-Allow-Origin", reqOrigin);
+        res.setHeader("Access-Control-Allow-Credentials", "true");
+        res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
+        res.setHeader("Access-Control-Allow-Headers", "Content-Type,Authorization");
+        res.setHeader("Access-Control-Max-Age", "86400");
+      } else if (!blockedOriginLogged.has(reqOrigin)) {
+        blockedOriginLogged.add(reqOrigin);
+        console.warn(`[CORS] Blocked origin "${reqOrigin}". Add it to FRONTEND_URL in your backend environment.`);
+      }
     }
     if (req.method === "OPTIONS") {
       res.status(204).end();
@@ -271,7 +320,16 @@ async function startServer() {
   app.use(attachUser);
   const server = http.createServer(app);
   const io = new SocketIOServer(server, {
-    cors: { origin: true, credentials: true }
+    cors: {
+      origin: (origin, callback) => {
+        if (!origin || isOriginAllowed(origin, null)) {
+          callback(null, true);
+        } else {
+          callback(new Error(`CORS blocked Socket.IO origin: ${origin}`));
+        }
+      },
+      credentials: true
+    }
   });
   io.on("connection", (socket) => {
     socket.on("join:admin", () => socket.join("admin"));
@@ -2713,7 +2771,9 @@ ${urls.map(
   app.use("/api", (_req, res) => {
     res.status(404).json({ error: "API route not found" });
   });
-  if (BACKEND_ONLY) {
+  const distDir = path.resolve(process.cwd(), "dist");
+  const hasBuiltFrontend = fs.existsSync(path.join(distDir, "index.html"));
+  if (BACKEND_ONLY || (process.env.NODE_ENV === "production" && !hasBuiltFrontend)) {
     app.get("/", (_req, res) => {
       res.json({
         ok: true,
@@ -2732,7 +2792,6 @@ ${urls.map(
     });
     app.use(vite.middlewares);
   } else {
-    const distDir = path.resolve(process.cwd(), "dist");
     app.use(express.static(distDir));
     app.get("*", (_req, res) => res.sendFile(path.join(distDir, "index.html")));
   }
