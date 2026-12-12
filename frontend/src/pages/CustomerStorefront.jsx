@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  AlertTriangle,
   ArrowRight,
   Check,
   ChevronLeft,
@@ -9,9 +8,7 @@ import {
   Clock,
   Coins,
   Gift,
-  History,
   MapPin,
-  MessageSquareText,
   Minus,
   Plus,
   Search,
@@ -30,7 +27,7 @@ import { StoriesCircleStrip } from "../components/StoriesCircleStrip.jsx";
 import { TapriStoriesSection } from "../components/TapriStoriesSection.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useStoreBootstrap } from "../context/ThemeContext.jsx";
-import { apiRequest, getSocket } from "../services/api.js";
+import { apiRequest } from "../services/api.js";
 import heroKulhadChaiImg from "../assets/images/hero_kulhad_chai_1796997193832.jpg";
 import heroBunMaskaComboImg from "../assets/images/hero_bun_maska_combo_1796997193591.jpg";
 import heroCharchaHubImg from "../assets/images/hero_charcha_hub_1796997196184.jpg";
@@ -88,7 +85,8 @@ function CustomerStorefront({
     menuItems,
     heroSlides,
     publicCoupons,
-    userStats
+    userStats,
+    reloadBootstrap
   } = useStoreBootstrap();
   const [slideIdx, setSlideIdx] = useState(0);
   const [selectedCategory, setSelectedCategory] = useState("All");
@@ -146,9 +144,7 @@ function CustomerStorefront({
   const [applyWalletCredit, setApplyWalletCredit] = useState(false);
   const [upiModalOpen, setUpiModalOpen] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
-  const [myOrders, setMyOrders] = useState([]);
-  const [cancelTarget, setCancelTarget] = useState(null);
-  const [cancelReason, setCancelReason] = useState("Ordered by mistake / plan changed");
+  const [editingAddress, setEditingAddress] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
   const [liveSeedBase] = useState(() => 205 + Math.floor(Math.random() * 45));
   const [liveTickBoost, setLiveTickBoost] = useState(0);
@@ -191,10 +187,25 @@ function CustomerStorefront({
   useEffect(() => {
     if (slideIdx >= activeSlides.length) setSlideIdx(0);
   }, [activeSlides.length, slideIdx]);
+  const lastSyncedUserIdRef = useRef("");
   useEffect(() => {
     if (user) {
-      setCustomerName((prev) => prev || user.fullName);
-      setCustomerPhone((prev) => prev || user.phone);
+      if (user.fullName) setCustomerName(user.fullName);
+      if (user.phone) setCustomerPhone(user.phone);
+      const userChanged = lastSyncedUserIdRef.current !== user.id;
+      if (userChanged) {
+        lastSyncedUserIdRef.current = user.id;
+        if (user.savedArea) setArea(user.savedArea);
+        if (user.savedAddress) {
+          setAddress(user.savedAddress);
+          setLandmark(user.savedLandmark || "");
+        } else {
+          setAddress("");
+          setLandmark("");
+        }
+      }
+    } else {
+      lastSyncedUserIdRef.current = "";
     }
   }, [user]);
   useEffect(() => {
@@ -206,30 +217,6 @@ function CustomerStorefront({
     } catch {
     }
   }, [customerName, customerPhone, area, address, landmark]);
-  const loadOrders = async () => {
-    if (!user) {
-      setMyOrders([]);
-      return;
-    }
-    try {
-      const res = await apiRequest("/api/orders/mine");
-      setMyOrders(res.orders || []);
-    } catch {
-    }
-  };
-  useEffect(() => {
-    loadOrders();
-    const socket = getSocket();
-    const onOrdersUpdated = () => {
-      loadOrders();
-    };
-    socket.on("orders:updated", onOrdersUpdated);
-    socket.on("order:updated", onOrdersUpdated);
-    return () => {
-      socket.off("orders:updated", onOrdersUpdated);
-      socket.off("order:updated", onOrdersUpdated);
-    };
-  }, [user]);
   const categories = useMemo(() => {
     const set = new Set(menuItems.map((m) => m.category));
     return ["All", ...Array.from(set)];
@@ -383,35 +370,14 @@ function CustomerStorefront({
     setCouponCode("");
     setUpiModalOpen(false);
     setCartOpen(false);
-    setMyOrders((prev) => [res.order, ...prev]);
-    if (user) refreshMe();
+    setEditingAddress(false);
+    await Promise.all([user ? refreshMe() : Promise.resolve(), reloadBootstrap()]);
     onOpenOrderSidebar?.();
     showToast(
       res.order.cashbackEarned ? `Order ${res.order.orderNumber} placed! +${res.order.cashbackEarned} Cashback Coins added` : `Order ${res.order.orderNumber} placed!`
     );
   };
-  const activeOrders = myOrders.filter(
-    (o) => ["New", "Accepted", "Preparing", "Ready", "Out for Delivery"].includes(o.status) || o.paymentStatus === "Rejected"
-  );
   const cartCount = useMemo(() => cart.reduce((acc, item) => acc + item.qty, 0), [cart]);
-  const handleCancelOrder = async () => {
-    if (!cancelTarget) return;
-    try {
-      const res = await apiRequest(`/api/orders/${cancelTarget.id}/cancel`, {
-        method: "POST",
-        body: JSON.stringify({
-          reason: cancelReason,
-          customerPhone: cancelTarget.customerPhone
-        })
-      });
-      setMyOrders((prev) => prev.map((o) => o.id === res.order.id ? res.order : o));
-      setCancelTarget(null);
-      if (user) refreshMe();
-      showToast(res.message || `Order ${res.order.orderNumber} cancelled`);
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : "Unable to cancel");
-    }
-  };
   const currentSlide = activeSlides[slideIdx] || activeSlides[0];
   const currentSlidePhoto = currentSlide.imageUrl || HERO_SLIDE_FALLBACK_IMAGES[currentSlide.id] || HERO_SLIDE_FALLBACK_IMAGES[currentSlide.visualTheme] || heroKulhadChaiImg;
   return <div className="min-h-screen overflow-x-hidden bg-[#FAF7F2] text-stone-900 dark:bg-stone-950 dark:text-stone-100">
@@ -577,27 +543,6 @@ function CustomerStorefront({
                   </p>
                 </div>
               </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                {user ? (
-                  <button
-                    type="button"
-                    onClick={onOpenOrderSidebar}
-                    className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-white/25 bg-white/15 px-4 py-2 text-xs font-bold text-white transition hover:bg-white/25"
-                  >
-                    <History className="h-4 w-4 text-amber-300" />
-                    Order Status &amp; History ({myOrders.length})
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={onOpenAuth}
-                    className={`min-h-[42px] px-4 py-2 text-xs font-bold ${festivalStyles.primaryBtn}`}
-                  >
-                    Sign In to Order &amp; Track
-                  </button>
-                )}
-              </div>
             </div>
           </div>
 
@@ -638,84 +583,6 @@ function CustomerStorefront({
               </div>
             </div>}
         </div>
-      </section>
-
-      {/* Active Order Tracker & Payment Alerts */}
-      <section className="mx-auto max-w-7xl px-3.5 pt-4 sm:px-6">
-        {user && activeOrders.length > 0 ? <div className="space-y-3">
-            {activeOrders.slice(0, 3).map((ord) => <div
-    key={ord.id}
-    className={`flex flex-col justify-between gap-4 rounded-2xl border p-4 sm:flex-row sm:items-center ${ord.paymentStatus === "Rejected" ? "border-red-300 bg-red-50/80 dark:border-red-900 dark:bg-red-950/30" : "border-amber-300 bg-amber-50/70 dark:border-amber-800 dark:bg-amber-950/30"}`}
-  >
-                <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="font-mono font-bold text-stone-900 dark:text-stone-100">
-                      {ord.orderNumber}
-                    </span>
-                    <span>·</span>
-                    <span className="font-semibold text-amber-800 dark:text-amber-300">{ord.status}</span>
-                    <span>·</span>
-                    <span className="font-mono tabular-nums text-stone-600 dark:text-stone-400">
-                      ETA ~{ord.etaMins} mins
-                    </span>
-                    {ord.deliveryPartnerName && <>
-                        <span>·</span>
-                        <span className="text-stone-700 dark:text-stone-300">
-                          Rider: {ord.deliveryPartnerName} ({ord.deliveryStage})
-                        </span>
-                      </>}
-                  </div>
-                  <p className="text-xs text-stone-600 dark:text-stone-400">
-                    {ord.items.map((i) => `${i.qty}\xD7 ${i.name}`).join(", ")} — ₹{ord.totalAmount} ({ord.paymentMethod})
-                  </p>
-                  {(ord.paymentStatus === "Rejected" || ord.paymentDeclinedMessage) && (
-                    <p className="flex items-center gap-1.5 text-xs font-bold text-red-700 dark:text-red-300">
-                      <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                      Aapka payment decline ho gaya hai ({ord.paymentDeclinedMessage || "UTR Rejected"})
-                    </p>
-                  )}
-                  {ord.adminReply && (
-                    <p className="flex items-center gap-1.5 text-xs font-medium text-stone-800 dark:text-stone-200">
-                      <MessageSquareText className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" />
-                      Kitchen Reply: {ord.adminReply}
-                    </p>
-                  )}
-                </div>
-                <div className="flex shrink-0 flex-wrap items-center gap-2">
-                  <button
-    type="button"
-    onClick={onOpenOrderSidebar}
-    className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-800 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"
-  >
-                    Live Status Sidebar
-                  </button>
-                  <Link
-    to="/orders"
-    className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-800 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"
-  >
-                    View Invoice
-                  </Link>
-                  {["New", "Accepted", "Preparing"].includes(ord.status) && !ord.kitchenDispatched && <button
-    type="button"
-    onClick={() => setCancelTarget(ord)}
-    className="rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
-  >
-                      Cancel
-                    </button>}
-                </div>
-              </div>)}
-          </div> : !user && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 text-xs dark:border-stone-800 dark:bg-stone-900">
-              <span className="text-stone-600 dark:text-stone-400">
-                Order place karne ya apne orders aur live replies track karne ke liye sign in / sign up karein.
-              </span>
-              <button
-    type="button"
-    onClick={onOpenAuth}
-    className={`px-3.5 py-1.5 font-semibold ${festivalStyles.primaryBtn}`}
-  >
-                Sign In / Sign Up
-              </button>
-            </div>}
       </section>
 
       {
@@ -1071,23 +938,29 @@ function CustomerStorefront({
                       </div>}
 
                     <div className="mt-2 space-y-1.5">
-                      {publicCoupons.map((c) => <button
+                      {publicCoupons.length === 0 ? (
+                        <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                          No unused promo coupons available on your account right now.
+                        </p>
+                      ) : (
+                        publicCoupons.map((c) => <button
     key={c.id}
     type="button"
     disabled={applyWalletCredit}
     onClick={() => handleApplyCoupon(c.code)}
     className="flex w-full items-start justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-2.5 py-1.5 text-left hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-amber-900 dark:bg-amber-950/30"
   >
-                          <div>
-                            <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-amber-900 dark:text-amber-300">
-                              <Tag className="h-3 w-3" />
-                              {c.code}
-                              {c.type === "CASHBACK" && <span className="rounded bg-emerald-600 px-1 py-0.5 text-[9px] text-white">CASHBACK</span>}
-                            </span>
-                            {c.termsAndConditions && <p className="text-[10px] text-stone-600 dark:text-stone-400">{c.termsAndConditions}</p>}
-                          </div>
-                          <span className="shrink-0 text-[10px] font-bold text-amber-800 dark:text-amber-400">Apply</span>
-                        </button>)}
+                            <div>
+                              <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-amber-900 dark:text-amber-300">
+                                <Tag className="h-3 w-3" />
+                                {c.code}
+                                {c.type === "CASHBACK" && <span className="rounded bg-emerald-600 px-1 py-0.5 text-[9px] text-white">CASHBACK</span>}
+                              </span>
+                              {c.termsAndConditions && <p className="text-[10px] text-stone-600 dark:text-stone-400">{c.termsAndConditions}</p>}
+                            </div>
+                            <span className="shrink-0 text-[10px] font-bold text-amber-800 dark:text-amber-400">Apply</span>
+                          </button>)
+                      )}
                     </div>
 
                     {user && user.walletCoins > 0 && <div className="mt-3 border-t border-stone-100 pt-2.5 dark:border-stone-800">
@@ -1143,53 +1016,104 @@ function CustomerStorefront({
     /* Delivery Details */
   }
                   <div className="space-y-2.5 rounded-xl border border-stone-200 bg-white p-3.5 dark:border-stone-800 dark:bg-stone-950">
-                    <p className="text-xs font-semibold">Delivery Details (Indore)</p>
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      <input
-    type="text"
-    value={customerName}
-    onChange={(e) => setCustomerName(e.target.value)}
-    placeholder="Full Name"
-    className="min-h-[42px] rounded-lg border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
-  />
-                      <input
-    type="tel"
-    value={customerPhone}
-    onChange={(e) => setCustomerPhone(e.target.value)}
-    placeholder="10-Digit Phone"
-    className="min-h-[42px] rounded-lg border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
-  />
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-semibold">Delivery Details (Indore)</p>
+                      {address.trim().length >= 6 && !editingAddress && (
+                        <button
+                          type="button"
+                          onClick={() => setEditingAddress(true)}
+                          className="text-[11px] font-semibold text-amber-700 hover:underline dark:text-amber-400"
+                        >
+                          Edit Address
+                        </button>
+                      )}
                     </div>
-                    <select
-    value={area}
-    onChange={(e) => setArea(e.target.value)}
-    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
-  >
-                      {storeSettings.serviceAreas.map((a) => <option key={a} value={a}>{a}</option>)}
-                    </select>
-                    <textarea
-    rows={2}
-    value={address}
-    onChange={(e) => setAddress(e.target.value)}
-    placeholder="Hostel / Flat / Street address"
-    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
-  />
-                    <input
-    type="text"
-    value={landmark}
-    onChange={(e) => setLandmark(e.target.value)}
-    placeholder="Landmark (optional)"
-    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
-  />
+
+                    {user ? (
+                      <div className="flex items-center justify-between rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-xs dark:border-stone-800 dark:bg-stone-900">
+                        <div>
+                          <p className="font-semibold text-stone-900 dark:text-stone-100">{customerName || user.fullName}</p>
+                          <p className="font-mono text-[11px] text-stone-500">{customerPhone || user.phone}</p>
+                        </div>
+                        <span className="rounded bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                          From Account
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <input
+                          type="text"
+                          value={customerName}
+                          onChange={(e) => setCustomerName(e.target.value)}
+                          placeholder="Full Name"
+                          className="min-h-[42px] rounded-lg border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
+                        />
+                        <input
+                          type="tel"
+                          value={customerPhone}
+                          onChange={(e) => setCustomerPhone(e.target.value)}
+                          placeholder="10-Digit Phone"
+                          className="min-h-[42px] rounded-lg border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
+                        />
+                      </div>
+                    )}
+
+                    {address.trim().length >= 6 && !editingAddress ? (
+                      <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-2.5 text-xs dark:border-amber-900/60 dark:bg-amber-950/25">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+                          Saved Delivery Address · {area}
+                        </p>
+                        <p className="mt-0.5 text-stone-800 dark:text-stone-200">{address}</p>
+                        {landmark && (
+                          <p className="mt-0.5 text-[11px] text-stone-500 dark:text-stone-400">
+                            Landmark: {landmark}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <select
+                          value={area}
+                          onChange={(e) => setArea(e.target.value)}
+                          className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
+                        >
+                          {storeSettings.serviceAreas.map((a) => <option key={a} value={a}>{a}</option>)}
+                        </select>
+                        <textarea
+                          rows={2}
+                          value={address}
+                          onChange={(e) => setAddress(e.target.value)}
+                          placeholder="Hostel / Flat / Street address (saved automatically for future orders)"
+                          className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
+                        />
+                        <input
+                          type="text"
+                          value={landmark}
+                          onChange={(e) => setLandmark(e.target.value)}
+                          placeholder="Landmark (optional)"
+                          className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
+                        />
+                        {editingAddress && address.trim().length >= 6 && (
+                          <button
+                            type="button"
+                            onClick={() => setEditingAddress(false)}
+                            className="text-[11px] font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+                          >
+                            Done Editing Address
+                          </button>
+                        )}
+                      </div>
+                    )}
+
                     <div>
                       <label className="block text-[11px] font-medium text-stone-500">
                         {kitchenNeedsSchedule ? "Required Schedule Slot (Kitchen Paused/Closed)" : "Optional Delivery Slot"}
                       </label>
                       <select
-    value={scheduledSlot}
-    onChange={(e) => setScheduledSlot(e.target.value)}
-    className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
-  >
+                        value={scheduledSlot}
+                        onChange={(e) => setScheduledSlot(e.target.value)}
+                        className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
+                      >
                         <option value="">Deliver Now (~25 mins)</option>
                         {storeSettings.slots.map((s) => <option key={s} value={s}>{s}</option>)}
                       </select>
@@ -1287,43 +1211,6 @@ function CustomerStorefront({
     onSubmitUtr={(utr) => submitOrder("UPI", utr)}
     onSwitchCod={() => submitOrder("COD")}
   />
-
-      {
-    /* Cancel Order Modal */
-  }
-      {cancelTarget && <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/60 p-4">
-          <div className="w-full max-w-sm rounded-2xl border border-stone-200 bg-white p-5 shadow-xl dark:border-stone-800 dark:bg-stone-900">
-            <h3 className="font-display text-lg font-bold">Cancel Order {cancelTarget.orderNumber}?</h3>
-            <p className="mt-1 text-xs text-stone-500">
-              {cancelTarget.paymentMethod === "COD" ? `Cancelling a COD order deducts a 10% fee (\u20B9${Math.max(
-    1,
-    Math.round(cancelTarget.totalAmount * 0.1)
-  )}) into your Tapri Wallet. 2 COD cancellations disable COD until 2 prepaid UPI orders.` : "Verified UPI orders will be flagged for instant refund processing."}
-            </p>
-            <textarea
-    rows={2}
-    value={cancelReason}
-    onChange={(e) => setCancelReason(e.target.value)}
-    className="mt-3 w-full rounded-lg border border-stone-300 p-2 text-xs dark:border-stone-700 dark:bg-stone-950"
-  />
-            <div className="mt-4 flex justify-end gap-2">
-              <button
-    type="button"
-    onClick={() => setCancelTarget(null)}
-    className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-semibold"
-  >
-                Keep Order
-              </button>
-              <button
-    type="button"
-    onClick={handleCancelOrder}
-    className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white"
-  >
-                Confirm Cancel
-              </button>
-            </div>
-          </div>
-        </div>}
     </div>;
 }
 export {

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { apiRequest, getSocket } from "../services/api.js";
+import { useAuth } from "./AuthContext.jsx";
 function getFestivalStyleTokens(theme) {
   const variant = theme.buttonVariant || "tapri-3d";
   const tone = theme.accentTone || "amber";
@@ -83,6 +84,7 @@ const DEFAULT_THEME = {
 };
 const ThemeContext = createContext(null);
 function ThemeProvider({ children }) {
+  const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [storeSettings, setStoreSettings] = useState(DEFAULT_SETTINGS);
   const [festivalTheme, setFestivalTheme] = useState(DEFAULT_THEME);
@@ -117,6 +119,8 @@ function ThemeProvider({ children }) {
   }, []);
   useEffect(() => {
     reloadBootstrap();
+  }, [user?.id, reloadBootstrap]);
+  useEffect(() => {
     const socket = getSocket();
     const onTheme = (payload) => {
       if (payload?.festivalTheme) setFestivalTheme(payload.festivalTheme);

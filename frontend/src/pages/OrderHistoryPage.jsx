@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  AlertTriangle,
   Lock,
   MessageSquareText,
   Printer,
@@ -9,6 +8,8 @@ import {
   Search,
   X
 } from "lucide-react";
+import { RejectedPaymentActionBox } from "../components/RejectedPaymentActionBox.jsx";
+import { RetryOrderPaymentModal } from "../components/RetryOrderPaymentModal.jsx";
 import { StoreFooter } from "../components/StoreFooter.jsx";
 import { SeoHead } from "../components/SeoHead.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -26,6 +27,7 @@ function OrderHistoryPage({ onRepeatOrder, onOpenAuth }) {
   const [invoiceOrder, setInvoiceOrder] = useState(null);
   const [cancelTarget, setCancelTarget] = useState(null);
   const [cancelReason, setCancelReason] = useState("Ordered by mistake / plan changed");
+  const [retryOrderTarget, setRetryOrderTarget] = useState(null);
   const [toastMsg, setToastMsg] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -111,7 +113,10 @@ function OrderHistoryPage({ onRepeatOrder, onOpenAuth }) {
 
   const filtered = orders.filter((o) => {
     if (statusFilter === "Active") {
-      return ["New", "Accepted", "Preparing", "Ready", "Out for Delivery"].includes(o.status);
+      return (
+        ["New", "Accepted", "Preparing", "Ready", "Out for Delivery"].includes(o.status) ||
+        (o.paymentStatus === "Rejected" && o.status !== "Cancelled" && o.status !== "Delivered")
+      );
     }
     if (statusFilter === "Delivered") return o.status === "Delivered";
     if (statusFilter === "Cancelled") return o.status === "Cancelled" || o.status === "Rejected";
@@ -266,27 +271,47 @@ function OrderHistoryPage({ onRepeatOrder, onOpenAuth }) {
                         </span>
                       </div>
 
-                      {(ord.paymentStatus === "Rejected" || ord.paymentDeclinedMessage) && (
-                        <div className="mt-3 flex items-start gap-2 rounded-xl border border-red-300 bg-red-50 p-3 text-xs text-red-900 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200">
-                          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
-                          <div>
-                            <p className="font-bold">Aapka payment decline ho gaya hai</p>
-                            <p className="text-[11px] opacity-90">
-                              {ord.paymentDeclinedMessage || "UTR verify nahi ho paya."}
-                            </p>
+                      <div className="mt-3">
+                        <RejectedPaymentActionBox
+                          order={ord}
+                          user={user}
+                          onOpenPayAgain={(o) => setRetryOrderTarget(o)}
+                          onOrderUpdated={async (_updatedOrder, msg) => {
+                            if (msg) {
+                              setToastMsg(msg);
+                              setTimeout(() => setToastMsg(""), 4500);
+                            }
+                            await fetchOrders(appliedSearch);
+                            refreshMe();
+                          }}
+                        />
+                      </div>
+
+                      {(Array.isArray(ord.adminMessages) && ord.adminMessages.length > 0
+                        ? ord.adminMessages
+                        : ord.adminReply && !ord.adminReply.startsWith("Customer ") && !ord.adminReply.startsWith("Aapka payment decline")
+                        ? [{ id: "legacy_reply", text: ord.adminReply, source: "admin", at: ord.updatedAt }]
+                        : []
+                      ).map((msg) => (
+                        <div
+                          key={msg.id}
+                          className="mt-2.5 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/70 p-2.5 text-xs dark:border-amber-900/60 dark:bg-amber-950/30"
+                        >
+                          <MessageSquareText className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" />
+                          <div className="min-w-0 flex-1">
+                            <span className="font-bold text-amber-900 dark:text-amber-300">
+                              {msg.source === "kitchen" ? "Kitchen Message" : "Admin Message"}
+                              {msg.senderName ? ` (${msg.senderName})` : ""}:{" "}
+                            </span>
+                            <span className="text-stone-800 dark:text-stone-200">{msg.text}</span>
                           </div>
                         </div>
-                      )}
+                      ))}
 
-                      {(ord.adminReply || ord.cancelReason) && (
-                        <div className="mt-3 flex items-start gap-2 rounded-xl border border-stone-200 bg-stone-50 p-2.5 text-xs dark:border-stone-800 dark:bg-stone-950">
-                          <MessageSquareText className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" />
-                          <div>
-                            <span className="font-semibold">Kitchen / Admin Reply: </span>
-                            <span className="text-stone-700 dark:text-stone-300">
-                              {ord.adminReply || ord.cancelReason}
-                            </span>
-                          </div>
+                      {ord.cancelReason && (
+                        <div className="mt-2.5 rounded-xl border border-stone-200 bg-stone-50 p-2.5 text-xs text-stone-700 dark:border-stone-800 dark:bg-stone-950 dark:text-stone-300">
+                          <span className="font-semibold">Status Reason: </span>
+                          {ord.cancelReason}
                         </div>
                       )}
 
@@ -500,6 +525,20 @@ function OrderHistoryPage({ onRepeatOrder, onOpenAuth }) {
           </div>
         </div>
       )}
+
+      <RetryOrderPaymentModal
+        order={retryOrderTarget}
+        user={user}
+        onClose={() => setRetryOrderTarget(null)}
+        onSuccess={async (_updatedOrder, msg) => {
+          if (msg) {
+            setToastMsg(msg);
+            setTimeout(() => setToastMsg(""), 4500);
+          }
+          await fetchOrders(appliedSearch);
+          refreshMe();
+        }}
+      />
 
       <StoreFooter />
     </div>

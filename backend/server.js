@@ -215,6 +215,31 @@ function creditWallet(user, coins, reason, io, allowNegative = false) {
     io.emit("user:updated", { user: sanitizeUser(user) });
   }
 }
+function hasUserRedeemedCoupon(coupon, userId, phone) {
+  const cleanPhone = String(phone || "").replace(/\D/g, "");
+  if (userId && Array.isArray(coupon.usedByUserIds) && coupon.usedByUserIds.includes(userId)) {
+    return true;
+  }
+  if (cleanPhone.length >= 10 && Array.isArray(coupon.usedByPhones) && coupon.usedByPhones.includes(cleanPhone)) {
+    return true;
+  }
+  if (Array.isArray(coupon.redemptions)) {
+    return coupon.redemptions.some(
+      (r) => (userId && r.userId === userId) || (cleanPhone.length >= 10 && r.userPhone === cleanPhone)
+    );
+  }
+  return false;
+}
+function refundOrderWalletCoins(order, reasonLabel, io) {
+  const coinsToReturn = Math.max(0, Number(order.walletCoinsUsed) || 0);
+  if (coinsToReturn <= 0 || order.coinsRefunded) return 0;
+  const targetUser = (order.userId ? store.db.users.find((u) => u.id === order.userId) : void 0) || store.db.users.find((u) => String(u.phone || "").replace(/\D/g, "") === String(order.customerPhone || "").replace(/\D/g, ""));
+  if (!targetUser) return 0;
+  creditWallet(targetUser, coinsToReturn, reasonLabel, io);
+  order.coinsRefunded = true;
+  order.refundedWalletCoins = coinsToReturn;
+  return coinsToReturn;
+}
 function computeCouponDiscount(coupon, items, subtotal, userId, phone) {
   if (!coupon.active) return { valid: false, discount: 0, cashbackCoins: 0, reason: "Coupon is currently inactive." };
   if (coupon.expiresAt && new Date(coupon.expiresAt).getTime() < Date.now() - 864e5) {
@@ -223,14 +248,8 @@ function computeCouponDiscount(coupon, items, subtotal, userId, phone) {
   if (subtotal < coupon.minSubtotal) {
     return { valid: false, discount: 0, cashbackCoins: 0, reason: `Minimum subtotal \u20B9${coupon.minSubtotal} required.` };
   }
-  const cleanPhone = String(phone || "").replace(/\D/g, "");
-  if (coupon.oneTimePerUser) {
-    if (userId && coupon.usedByUserIds.includes(userId)) {
-      return { valid: false, discount: 0, cashbackCoins: 0, reason: "This 1-time coupon has already been redeemed on your account." };
-    }
-    if (cleanPhone.length >= 10 && Array.isArray(coupon.usedByPhones) && coupon.usedByPhones.includes(cleanPhone)) {
-      return { valid: false, discount: 0, cashbackCoins: 0, reason: "This 1-time coupon has already been used with this mobile number." };
-    }
+  if (hasUserRedeemedCoupon(coupon, userId, phone)) {
+    return { valid: false, discount: 0, cashbackCoins: 0, reason: "You have already used this coupon. Each coupon can only be used once per account." };
   }
   if (coupon.type === "CASHBACK") {
     const coins = Math.min(coupon.value, coupon.maxDiscount || coupon.value);
@@ -743,7 +762,9 @@ async function startServer() {
     io.emit("user:updated", { user: sanitizeUser(me) });
     res.json({ user: sanitizeUser(me) });
   });
-  app.get("/api/bootstrap", (_req, res) => {
+  app.get("/api/bootstrap", (req, res) => {
+    const viewerId = req.authUser?.id;
+    const viewerPhone = req.authUser?.phone;
     res.json({
       storeSettings: store.db.storeSettings,
       festivalTheme: store.db.festivalTheme,
@@ -753,18 +774,20 @@ async function startServer() {
       menuItems: store.db.menuItems,
       stories: store.db.stories.filter(isStoryVisibleOnFeed),
       banners: store.db.banners.filter((b) => b.active),
-      publicCoupons: store.db.coupons.filter((c) => c.active).map(({ id, code, title, type, value, minSubtotal, maxDiscount, applicableSkus, termsAndConditions, oneTimePerUser }) => ({
-        id,
-        code,
-        title,
-        type,
-        value,
-        minSubtotal,
-        maxDiscount,
-        applicableSkus,
-        termsAndConditions,
-        oneTimePerUser
-      })),
+      publicCoupons: store.db.coupons
+        .filter((c) => c.active && !(viewerId && hasUserRedeemedCoupon(c, viewerId, viewerPhone)))
+        .map(({ id, code, title, type, value, minSubtotal, maxDiscount, applicableSkus, termsAndConditions, oneTimePerUser }) => ({
+          id,
+          code,
+          title,
+          type,
+          value,
+          minSubtotal,
+          maxDiscount,
+          applicableSkus,
+          termsAndConditions,
+          oneTimePerUser: true
+        })),
       professionalFields: PROFESSIONAL_FIELDS,
       userStats: getLiveUserStats()
     });
@@ -943,14 +966,13 @@ async function startServer() {
       cashbackEarned = check.cashbackCoins;
       appliedCode = coupon.code;
       appliedCouponObj = coupon;
-      if (coupon.oneTimePerUser) {
-        if (linkedUser && !coupon.usedByUserIds.includes(linkedUser.id)) {
-          coupon.usedByUserIds.push(linkedUser.id);
-        }
-        if (!Array.isArray(coupon.usedByPhones)) coupon.usedByPhones = [];
-        if (!coupon.usedByPhones.includes(cleanPhone)) {
-          coupon.usedByPhones.push(cleanPhone);
-        }
+      if (!Array.isArray(coupon.usedByUserIds)) coupon.usedByUserIds = [];
+      if (linkedUser && !coupon.usedByUserIds.includes(linkedUser.id)) {
+        coupon.usedByUserIds.push(linkedUser.id);
+      }
+      if (!Array.isArray(coupon.usedByPhones)) coupon.usedByPhones = [];
+      if (!coupon.usedByPhones.includes(cleanPhone)) {
+        coupon.usedByPhones.push(cleanPhone);
       }
     }
     if (linkedUser && (linkedUser.walletCoins || 0) < 0) {
@@ -1061,6 +1083,12 @@ async function startServer() {
         redeemedAt: nowIso
       });
     }
+    if (linkedUser) {
+      linkedUser.savedArea = String(area);
+      linkedUser.savedAddress = String(address).trim();
+      linkedUser.savedLandmark = landmark ? String(landmark).trim() : "";
+      io.emit("user:updated", { user: sanitizeUser(linkedUser) });
+    }
     store.db.orders.unshift(order);
     recordActivity(
       io,
@@ -1117,6 +1145,15 @@ async function startServer() {
         io.emit("user:updated", { user: updatedTargetUser });
       }
     }
+    const refundedOnCancel = refundOrderWalletCoins(
+      order,
+      `Refunded Wallet Coins (Order Cancelled ${order.orderNumber})`,
+      io
+    );
+    if (refundedOnCancel > 0 && !updatedTargetUser) {
+      const targetUser = (order.userId ? store.db.users.find((u) => u.id === order.userId) : void 0) || req.authUser;
+      if (targetUser) updatedTargetUser = sanitizeUser(targetUser);
+    }
     order.statusHistory.push({
       status: "Cancelled",
       at: order.updatedAt,
@@ -1132,7 +1169,110 @@ async function startServer() {
     store.save();
     io.emit("order:updated", { order });
     emitOrdersUpdated();
-    res.json({ order, penaltyApplied, codBlockedNow, user: updatedTargetUser });
+    res.json({ order, penaltyApplied, codBlockedNow, coinsRefunded: refundedOnCancel, user: updatedTargetUser });
+  });
+  app.post("/api/orders/:id/retry-payment", requireAuth, (req, res) => {
+    const order = store.db.orders.find((o) => o.id === req.params.id);
+    if (!order) return void res.status(404).json({ error: "Order not found." });
+    const myPhone = String(req.authUser.phone || "").replace(/\D/g, "");
+    const isOwner = order.userId === req.authUser.id || (!order.userId && myPhone.length >= 10 && String(order.customerPhone || "").replace(/\D/g, "") === myPhone) || isAdminRole(req.authUser.role);
+    if (!isOwner) {
+      return void res.status(403).json({ error: "Only the placing customer can update payment for this order." });
+    }
+    if (["Cancelled", "Delivered"].includes(order.status) || order.kitchenDispatched) {
+      return void res.status(400).json({ error: `Cannot update payment for a ${order.status} or dispatched order.` });
+    }
+    if (order.paymentStatus !== "Rejected") {
+      return void res.status(400).json({ error: "Payment retry is only available when payment is declined/rejected." });
+    }
+    const mode = req.body?.mode === "COD" ? "COD" : req.body?.mode === "UPI" ? "UPI" : "";
+    if (!mode) {
+      return void res.status(400).json({ error: "Select either UPI (Pay Again / New UTR) or COD." });
+    }
+    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+    const targetUser = (order.userId ? store.db.users.find((u) => u.id === order.userId) : void 0) || req.authUser;
+    if (mode === "COD") {
+      if (targetUser?.codBlocked) {
+        return void res.status(403).json({
+          error: "COD is disabled due to 2 COD cancellations. Please pay again via UPI or enter a valid UTR."
+        });
+      }
+      if (order.coinsRefunded && (order.refundedWalletCoins || 0) > 0) {
+        const coinsBack = order.refundedWalletCoins;
+        if (targetUser && (targetUser.walletCoins || 0) >= coinsBack) {
+          creditWallet(targetUser, -coinsBack, `Re-applied Wallet Coins on ${order.orderNumber} (Switched to COD)`, io);
+          order.coinsRefunded = false;
+        } else {
+          order.walletCoinsUsed = 0;
+          order.discountAmount = Math.min(order.subtotal, order.couponDiscount || 0);
+          order.totalAmount = Math.max(0, order.subtotal - order.discountAmount + (order.walletPenaltyApplied || 0) + order.deliveryFee + (order.tipAmount || 0));
+        }
+      }
+      if (order.status === "Rejected") order.status = "New";
+      order.cancelReason = void 0;
+      order.paymentMethod = "COD";
+      order.paymentStatus = "COD_Due";
+      order.utrNumber = void 0;
+      order.paymentDeclinedMessage = void 0;
+      order.updatedAt = nowIso;
+      order.statusHistory.push({
+        status: "Payment Switched to COD",
+        at: nowIso,
+        note: "Customer switched from declined UPI to Cash on Delivery (COD)"
+      });
+      recordActivity(
+        io,
+        req.authUser,
+        "store",
+        "PAYMENT_SWITCHED_COD",
+        `Switched ${order.orderNumber} from rejected UPI to COD`
+      );
+      store.save();
+      io.emit("order:updated", { order });
+      emitOrdersUpdated();
+      return void res.json({ order, user: targetUser ? sanitizeUser(targetUser) : void 0 });
+    }
+    const cleanUtr = String(req.body?.utrNumber || "").trim();
+    if (!/^[A-Za-z0-9\-]{6,40}$/.test(cleanUtr)) {
+      return void res.status(400).json({
+        error: "Enter a valid 6\u201340 character alphanumeric UPI UTR / Transaction Reference ID."
+      });
+    }
+    if (order.coinsRefunded && (order.refundedWalletCoins || 0) > 0) {
+      const coinsBack = order.refundedWalletCoins;
+      if (targetUser && (targetUser.walletCoins || 0) >= coinsBack) {
+        creditWallet(targetUser, -coinsBack, `Re-applied Wallet Coins on ${order.orderNumber} (UTR Retry)`, io);
+        order.coinsRefunded = false;
+      } else {
+        order.walletCoinsUsed = 0;
+        order.discountAmount = Math.min(order.subtotal, order.couponDiscount || 0);
+        order.totalAmount = Math.max(0, order.subtotal - order.discountAmount + (order.walletPenaltyApplied || 0) + order.deliveryFee + (order.tipAmount || 0));
+      }
+    }
+    if (order.status === "Rejected") order.status = "New";
+    order.cancelReason = void 0;
+    const previousUtr = order.utrNumber || "";
+    order.paymentMethod = "UPI";
+    order.utrNumber = cleanUtr;
+    order.paymentStatus = "Pending";
+    order.paymentDeclinedMessage = void 0;
+    order.updatedAt = nowIso;
+    order.statusHistory.push({
+      status: "UPI UTR Resubmitted",
+      at: nowIso,
+      note: previousUtr ? `Updated UTR from ${previousUtr} to ${cleanUtr}` : `Submitted UTR ${cleanUtr}`
+    });
+    recordActivity(
+      io,
+      req.authUser,
+      "store",
+      "UTR_RESUBMITTED",
+      `Resubmitted UTR ${cleanUtr} for ${order.orderNumber}`
+    );
+    store.save();
+    io.emit("order:updated", { order });
+    emitOrdersUpdated();
+    res.json({ order, user: targetUser ? sanitizeUser(targetUser) : void 0 });
   });
   app.post("/api/stories", requireAuth, (req, res) => {
     const {
@@ -1781,11 +1921,21 @@ async function startServer() {
     const status = req.body?.status === "Rejected" ? "Rejected" : "Verified";
     order.paymentStatus = status;
     order.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+    let coinsReturned = 0;
     if (status === "Rejected") {
       order.paymentDeclinedMessage = "Aapka payment decline ho gaya hai (UTR verify nahi ho paya).";
-      order.adminReply = order.paymentDeclinedMessage;
+      coinsReturned = refundOrderWalletCoins(
+        order,
+        `Refunded Wallet Coins (UTR Declined on ${order.orderNumber})`,
+        io
+      );
       if (order.userId) {
-        createNotification(order.userId, "Payment Declined", `Order ${order.orderNumber}: Aapka payment decline ho gaya hai.`, "/orders");
+        createNotification(
+          order.userId,
+          "Payment Declined",
+          `Order ${order.orderNumber}: Aapka payment decline ho gaya hai.${coinsReturned > 0 ? ` ${coinsReturned} Wallet Coins aapke account me return kar diye gaye hain.` : ""}`,
+          "/orders"
+        );
       }
     } else {
       order.paymentDeclinedMessage = void 0;
@@ -1799,19 +1949,20 @@ async function startServer() {
     store.save();
     io.emit("order:updated", { order });
     emitOrdersUpdated();
-    res.json({ order });
+    res.json({ order, coinsReturned });
   });
   app.post("/api/admin/orders/:id/status", requireAuth, requireAdmin, (req, res) => {
     const order = store.db.orders.find((o) => o.id === req.params.id);
     if (!order) return void res.status(404).json({ error: "Order not found." });
     const nextStatus = req.body?.status;
     const adminNote = typeof req.body?.note === "string" ? req.body.note.trim() : "";
+    const source = req.body?.source === "kitchen" ? "kitchen" : "admin";
     const isFinalized = ["Cancelled", "Rejected", "Delivered"].includes(order.status);
     if (isFinalized && (nextStatus || req.body?.kitchenDispatched || typeof req.body?.prepExtraMins === "number")) {
       res.status(400).json({ error: `Cannot modify status of a ${order.status} order.` });
       return;
     }
-    if (nextStatus === "Accepted" && order.paymentMethod === "UPI" && order.paymentStatus === "Pending") {
+    if (nextStatus === "Accepted" && order.paymentMethod === "UPI" && order.paymentStatus !== "Verified") {
       res.status(400).json({ error: "Verify UPI UTR payment before accepting this order." });
       return;
     }
@@ -1820,17 +1971,34 @@ async function startServer() {
       return;
     }
     const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+    const appendAdminMessage = (text) => {
+      if (!text) return;
+      if (!Array.isArray(order.adminMessages)) order.adminMessages = [];
+      order.adminMessages.push({
+        id: `omsg_${crypto.randomUUID().slice(0, 8)}`,
+        text,
+        senderName: req.authUser.fullName,
+        source,
+        at: nowIso
+      });
+      order.adminReply = text;
+    };
     if (nextStatus) {
       order.status = nextStatus;
       if (nextStatus === "Rejected") {
         order.cancelReason = adminNote || "Order rejected by kitchen / admin";
-        order.adminReply = order.cancelReason;
+        if (adminNote) appendAdminMessage(adminNote);
+        refundOrderWalletCoins(
+          order,
+          `Refunded Wallet Coins (Order Rejected ${order.orderNumber})`,
+          io
+        );
         if (order.paymentMethod === "UPI" && order.paymentStatus === "Verified") {
           order.refundStatus = "Requested";
           order.refundAmount = order.totalAmount;
         }
       } else if (adminNote) {
-        order.adminReply = adminNote;
+        appendAdminMessage(adminNote);
       }
       order.statusHistory.push({ status: nextStatus, at: nowIso, note: adminNote || void 0 });
       if (nextStatus === "Ready" || nextStatus === "Out for Delivery") {
@@ -1846,8 +2014,16 @@ async function startServer() {
         );
       }
     } else if (adminNote) {
-      order.adminReply = adminNote;
+      appendAdminMessage(adminNote);
       order.statusHistory.push({ status: order.status, at: nowIso, note: adminNote });
+      if (order.userId) {
+        createNotification(
+          order.userId,
+          `Message on Order ${order.orderNumber}`,
+          adminNote,
+          "/orders"
+        );
+      }
     }
     if (req.body?.kitchenDispatched === true) {
       if (!order.deliveryPartnerId) {
@@ -1884,7 +2060,7 @@ async function startServer() {
       res.status(400).json({ error: "Assign a delivery partner first before dispatching this order." });
       return;
     }
-    if (order.paymentMethod === "UPI" && order.paymentStatus === "Pending") {
+    if (order.paymentMethod === "UPI" && order.paymentStatus !== "Verified") {
       res.status(400).json({ error: "Verify UPI UTR payment before dispatching this order." });
       return;
     }

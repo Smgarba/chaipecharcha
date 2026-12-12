@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
-  AlertTriangle,
   Bike,
   ChevronLeft,
   Clock,
@@ -14,6 +13,8 @@ import {
   ShoppingBag,
   X
 } from "lucide-react";
+import { RejectedPaymentActionBox } from "./RejectedPaymentActionBox.jsx";
+import { RetryOrderPaymentModal } from "./RetryOrderPaymentModal.jsx";
 import { apiRequest, getSocket } from "../services/api.js";
 
 const ORDER_STEPS = ["New", "Accepted", "Preparing", "Ready", "Out for Delivery", "Delivered"];
@@ -38,6 +39,7 @@ function OrderStatusSidebar({
   const [activeQuery, setActiveQuery] = useState("");
   const [cancelOrderTarget, setCancelOrderTarget] = useState(null);
   const [cancelReason, setCancelReason] = useState("Ordered by mistake / plan changed");
+  const [retryOrderTarget, setRetryOrderTarget] = useState(null);
   const [actionMsg, setActionMsg] = useState("");
 
   const isStaffRoute =
@@ -82,13 +84,15 @@ function OrderStatusSidebar({
     };
   }, [user, activeQuery]);
 
-  const activeOrders = orders.filter((o) =>
-    ["New", "Accepted", "Preparing", "Ready", "Out for Delivery"].includes(o.status)
+  const activeOrders = orders.filter(
+    (o) =>
+      ["New", "Accepted", "Preparing", "Ready", "Out for Delivery"].includes(o.status) ||
+      (o.paymentStatus === "Rejected" && o.status !== "Cancelled" && o.status !== "Delivered")
   );
-  const historyOrders = orders.filter(
-    (o) => !["New", "Accepted", "Preparing", "Ready", "Out for Delivery"].includes(o.status)
+  const historyOrders = orders.filter((o) => !activeOrders.some((a) => a.id === o.id));
+  const declinedOrders = orders.filter(
+    (o) => o.paymentStatus === "Rejected" && o.status !== "Cancelled" && o.status !== "Delivered"
   );
-  const declinedOrders = orders.filter((o) => o.paymentStatus === "Rejected");
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -323,35 +327,49 @@ function OrderStatusSidebar({
                                   </div>
                                 </div>
 
-                                {/* Payment Decline Warning */}
-                                {(ord.paymentStatus === "Rejected" || ord.paymentDeclinedMessage) && (
-                                  <div className="flex items-start gap-2 rounded-xl border border-red-300 bg-red-50 p-3 text-xs text-red-900 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200">
-                                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
-                                    <div>
-                                      <p className="font-bold">Aapka payment decline ho gaya hai</p>
-                                      <p className="mt-0.5 text-[11px] opacity-90">
-                                        {ord.paymentDeclinedMessage ||
-                                          "UTR verify nahi ho paya. Kripya sahi UTR ke saath dobara order karein ya support se sampark karein."}
-                                      </p>
-                                    </div>
-                                  </div>
-                                )}
+                                {/* Payment Decline Warning + Pay Again / UTR / COD Options */}
+                                <RejectedPaymentActionBox
+                                  order={ord}
+                                  user={user}
+                                  onOpenPayAgain={(o) => setRetryOrderTarget(o)}
+                                  onOrderUpdated={async (_updatedOrder, msg) => {
+                                    if (msg) {
+                                      setActionMsg(msg);
+                                      setTimeout(() => setActionMsg(""), 4500);
+                                    }
+                                    await fetchMyOrders(activeQuery);
+                                    onOrderUpdated?.();
+                                  }}
+                                />
 
-                                {/* Admin Reply / Kitchen Note */}
-                                {(ord.adminReply || ord.statusHistory?.[ord.statusHistory.length - 1]?.note) && (
-                                  <div className="flex items-start gap-2 rounded-xl border border-stone-200 bg-stone-50 p-2.5 text-xs dark:border-stone-800 dark:bg-stone-900">
+                                {/* Admin / Kitchen Messages (only real messages sent for this order) */}
+                                {(Array.isArray(ord.adminMessages) && ord.adminMessages.length > 0
+                                  ? ord.adminMessages
+                                  : ord.adminReply && !ord.adminReply.startsWith("Customer ") && !ord.adminReply.startsWith("Aapka payment decline")
+                                  ? [{ id: "legacy_reply", text: ord.adminReply, source: "admin", at: ord.updatedAt }]
+                                  : []
+                                ).map((msg) => (
+                                  <div
+                                    key={msg.id}
+                                    className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/70 p-2.5 text-xs dark:border-amber-900/60 dark:bg-amber-950/30"
+                                  >
                                     <MessageSquareText className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" />
-                                    <div>
-                                      <p className="text-[10px] font-bold uppercase text-stone-500">
-                                        Kitchen / Admin Update
-                                      </p>
-                                      <p className="text-stone-800 dark:text-stone-200">
-                                        {ord.adminReply ||
-                                          ord.statusHistory[ord.statusHistory.length - 1]?.note}
-                                      </p>
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex items-center justify-between gap-2">
+                                        <p className="text-[10px] font-bold uppercase text-amber-900 dark:text-amber-300">
+                                          {msg.source === "kitchen" ? "Kitchen Message" : "Admin Message"}
+                                          {msg.senderName ? ` · ${msg.senderName}` : ""}
+                                        </p>
+                                        {msg.at && (
+                                          <span className="font-mono text-[10px] text-stone-500">
+                                            {new Date(msg.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                                          </span>
+                                        )}
+                                      </div>
+                                      <p className="mt-0.5 text-stone-900 dark:text-stone-100">{msg.text}</p>
                                     </div>
                                   </div>
-                                )}
+                                ))}
 
                                 {ord.deliveryPartnerName && (
                                   <p className="flex items-center gap-1.5 text-xs font-medium text-emerald-800 dark:text-emerald-300">
@@ -430,16 +448,42 @@ function OrderStatusSidebar({
                                 <span className="font-mono font-bold tabular-nums">₹{ord.totalAmount}</span>
                               </div>
 
-                              {(ord.paymentStatus === "Rejected" || ord.paymentDeclinedMessage) && (
-                                <div className="flex items-start gap-2 rounded-xl border border-red-300 bg-red-50 p-2.5 text-[11px] font-semibold text-red-900 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200">
-                                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-600" />
-                                  <span>Aapka payment decline ho gaya hai ({ord.utrNumber || "UTR Rejected"})</span>
-                                </div>
-                              )}
+                              <RejectedPaymentActionBox
+                                order={ord}
+                                user={user}
+                                onOpenPayAgain={(o) => setRetryOrderTarget(o)}
+                                onOrderUpdated={async (_updatedOrder, msg) => {
+                                  if (msg) {
+                                    setActionMsg(msg);
+                                    setTimeout(() => setActionMsg(""), 4500);
+                                  }
+                                  await fetchMyOrders(activeQuery);
+                                  onOrderUpdated?.();
+                                }}
+                              />
 
-                              {(ord.adminReply || ord.cancelReason) && (
+                              {Array.isArray(ord.adminMessages) && ord.adminMessages.length > 0 ? (
+                                <div className="space-y-1.5">
+                                  {ord.adminMessages.map((msg) => (
+                                    <div
+                                      key={msg.id}
+                                      className="rounded-lg border border-amber-200 bg-amber-50/70 px-2.5 py-1.5 text-[11px] text-stone-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-stone-200"
+                                    >
+                                      <span className="font-bold text-amber-900 dark:text-amber-300">
+                                        {msg.source === "kitchen" ? "Kitchen" : "Admin"}:
+                                      </span>{" "}
+                                      {msg.text}
+                                    </div>
+                                  ))}
+                                </div>
+                              ) : ord.adminReply && !ord.adminReply.startsWith("Customer ") && !ord.adminReply.startsWith("Aapka payment decline") ? (
                                 <p className="rounded-lg bg-stone-50 px-2.5 py-1.5 text-[11px] text-stone-600 dark:bg-stone-900 dark:text-stone-300">
-                                  Reply: {ord.adminReply || ord.cancelReason}
+                                  Admin Message: {ord.adminReply}
+                                </p>
+                              ) : null}
+                              {ord.cancelReason && (
+                                <p className="rounded-lg bg-stone-50 px-2.5 py-1.5 text-[11px] text-stone-600 dark:bg-stone-900 dark:text-stone-300">
+                                  Reason: {ord.cancelReason}
                                 </p>
                               )}
 
@@ -515,6 +559,19 @@ function OrderStatusSidebar({
           </div>
         </div>
       )}
+      <RetryOrderPaymentModal
+        order={retryOrderTarget}
+        user={user}
+        onClose={() => setRetryOrderTarget(null)}
+        onSuccess={async (_updatedOrder, msg) => {
+          if (msg) {
+            setActionMsg(msg);
+            setTimeout(() => setActionMsg(""), 4500);
+          }
+          await fetchMyOrders(activeQuery);
+          onOrderUpdated?.();
+        }}
+      />
     </>
   );
 }

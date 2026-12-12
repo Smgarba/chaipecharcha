@@ -314,21 +314,29 @@ function AdminDashboardPanel() {
   };
   const verifyUpi = async (orderId, status) => {
     acknowledgeOrder(orderId);
-    await apiRequest(`/api/admin/orders/${orderId}/verify-payment`, {
-      method: "POST",
-      body: JSON.stringify({ status })
-    });
-    notify(`UPI Payment ${status}`);
-    await loadOverview();
+    try {
+      const res = await apiRequest(`/api/admin/orders/${orderId}/verify-payment`, {
+        method: "POST",
+        body: JSON.stringify({ status })
+      });
+      notify(
+        status === "Rejected" && res?.coinsReturned > 0
+          ? `UPI Payment Rejected (${res.coinsReturned} Wallet Coins refunded to user)`
+          : `UPI Payment ${status}`
+      );
+      await loadOverview();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Unable to update UPI payment status");
+    }
   };
-  const updateOrderStatus = async (orderId, status, prepExtraMins, note) => {
+  const updateOrderStatus = async (orderId, status, prepExtraMins, note, source = "admin") => {
     acknowledgeOrder(orderId);
     try {
       await apiRequest(`/api/admin/orders/${orderId}/status`, {
         method: "POST",
-        body: JSON.stringify({ status, prepExtraMins, note })
+        body: JSON.stringify({ status, prepExtraMins, note, source })
       });
-      notify(status ? `Order moved to ${status}` : note ? "Reply sent to customer" : "Prep timer adjusted");
+      notify(status ? `Order moved to ${status}` : note ? "Message sent to customer" : "Prep timer adjusted");
       await loadOverview();
     } catch (err) {
       notify(err instanceof Error ? err.message : "Unable to update status");
@@ -791,11 +799,19 @@ function AdminDashboardPanel() {
                           Reason: {ord.cancelReason}
                         </p>
                       )}
-                      {ord.adminReply && (
+                      {Array.isArray(ord.adminMessages) && ord.adminMessages.length > 0 ? (
+                        <div className="mt-1.5 space-y-1">
+                          {ord.adminMessages.map((msg) => (
+                            <p key={msg.id} className="text-xs font-medium text-amber-800 dark:text-amber-300">
+                              {msg.source === "kitchen" ? "Kitchen Msg" : "Admin Msg"}: {msg.text}
+                            </p>
+                          ))}
+                        </div>
+                      ) : ord.adminReply ? (
                         <p className="mt-1 text-xs font-medium text-stone-700 dark:text-stone-300">
                           Admin Reply: {ord.adminReply}
                         </p>
-                      )}
+                      ) : null}
                     </div>
 
                     <div className="text-right">
@@ -855,14 +871,25 @@ function AdminDashboardPanel() {
                             </button>
                           </>}
 
+                        {ord.paymentMethod === "UPI" && ord.paymentStatus === "Rejected" && (
+                          <span className="rounded-xl border border-red-300 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-800 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200">
+                            UTR Rejected — Waiting for customer to Pay Again, enter new UTR, or switch to COD
+                          </span>
+                        )}
+
                         {["New", "Accepted", "Preparing", "Ready", "Out for Delivery"].map((st) => {
                           const needsRider = st === "Out for Delivery" && !hasRider;
+                          const needsPaymentVerify = st === "Accepted" && ord.paymentMethod === "UPI" && ord.paymentStatus !== "Verified";
                           return <button
         key={st}
         type="button"
-        disabled={needsRider}
-        title={needsRider ? "Assign a delivery partner first" : undefined}
-        onClick={() => updateOrderStatus(ord.id, st)}
+        disabled={needsRider || needsPaymentVerify}
+        title={needsPaymentVerify ? "Verify UPI UTR first (or wait for customer to switch to COD)" : needsRider ? "Assign a delivery partner first" : undefined}
+        onClick={async () => {
+          const msg = replyDraft.trim() || void 0;
+          await updateOrderStatus(ord.id, st, void 0, msg, "admin");
+          if (msg) setOrderReplyDraft((prev) => ({ ...prev, [ord.id]: "" }));
+        }}
         className={`rounded-xl px-2.5 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45 ${ord.status === st ? "bg-stone-900 text-white dark:bg-amber-500 dark:text-stone-950" : "border border-stone-300 text-stone-700 dark:border-stone-700 dark:text-stone-300"}`}
       >
                             {st}
@@ -871,14 +898,17 @@ function AdminDashboardPanel() {
 
                         <button
                           type="button"
-                          onClick={() =>
-                            updateOrderStatus(
+                          onClick={async () => {
+                            const msg = replyDraft.trim();
+                            await updateOrderStatus(
                               ord.id,
                               "Rejected",
                               void 0,
-                              replyDraft.trim() || "Order rejected by kitchen / admin"
-                            )
-                          }
+                              msg || "Order rejected by kitchen / admin",
+                              "admin"
+                            );
+                            if (msg) setOrderReplyDraft((prev) => ({ ...prev, [ord.id]: "" }));
+                          }}
                           className="inline-flex items-center gap-1 rounded-xl border border-red-300 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
                         >
                           <Ban className="h-3.5 w-3.5" />
@@ -890,8 +920,8 @@ function AdminDashboardPanel() {
                               Dispatched
                             </span> : <button
         type="button"
-        disabled={!hasRider}
-        title={!hasRider ? "Assign a delivery partner before dispatching" : "Dispatch order to assigned partner"}
+        disabled={!hasRider || (ord.paymentMethod === "UPI" && ord.paymentStatus !== "Verified")}
+        title={ord.paymentMethod === "UPI" && ord.paymentStatus !== "Verified" ? "Verify UPI UTR before dispatching" : !hasRider ? "Assign a delivery partner before dispatching" : "Dispatch order to assigned partner"}
         onClick={() => dispatchOrder(ord.id)}
         className="inline-flex items-center gap-1 rounded-xl bg-indigo-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-45"
       >
@@ -912,31 +942,31 @@ function AdminDashboardPanel() {
                             </option>)}
                         </select>
                       </div>
-
-                      <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                        <input
-                          type="text"
-                          value={replyDraft}
-                          onChange={(e) =>
-                            setOrderReplyDraft((prev) => ({ ...prev, [ord.id]: e.target.value }))
-                          }
-                          placeholder="Type live kitchen reply / note for customer sidebar..."
-                          className="min-w-[220px] flex-1 rounded-xl border border-stone-300 bg-stone-50 px-3 py-1.5 text-xs dark:border-stone-700 dark:bg-stone-950"
-                        />
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            if (!replyDraft.trim()) return;
-                            await updateOrderStatus(ord.id, void 0, void 0, replyDraft.trim());
-                            setOrderReplyDraft((prev) => ({ ...prev, [ord.id]: "" }));
-                          }}
-                          className="rounded-xl bg-stone-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-stone-800 dark:bg-amber-500 dark:text-stone-950"
-                        >
-                          Send Customer Reply
-                        </button>
-                      </div>
                     </>
                   )}
+
+                  <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      value={replyDraft}
+                      onChange={(e) =>
+                        setOrderReplyDraft((prev) => ({ ...prev, [ord.id]: e.target.value }))
+                      }
+                      placeholder="Send message to customer on this order..."
+                      className="min-w-[220px] flex-1 rounded-xl border border-stone-300 bg-stone-50 px-3 py-1.5 text-xs dark:border-stone-700 dark:bg-stone-950"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!replyDraft.trim()) return;
+                        await updateOrderStatus(ord.id, void 0, void 0, replyDraft.trim(), "admin");
+                        setOrderReplyDraft((prev) => ({ ...prev, [ord.id]: "" }));
+                      }}
+                      className="rounded-xl bg-stone-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-stone-800 dark:bg-amber-500 dark:text-stone-950"
+                    >
+                      Send Message to User
+                    </button>
+                  </div>
                 </div>;
   })}
             </div>}
@@ -990,6 +1020,37 @@ function AdminDashboardPanel() {
                               </span>
                               <span className="font-mono font-bold">×{item.qty}</span>
                             </div>)}
+
+                          {Array.isArray(ord.adminMessages) && ord.adminMessages.length > 0 && (
+                            <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50/70 p-2 text-[11px] text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+                              <span className="font-bold">Last Msg: </span>
+                              {ord.adminMessages[ord.adminMessages.length - 1].text}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-1.5 border-t border-stone-100 px-3 py-2 dark:border-stone-800">
+                          <input
+                            type="text"
+                            value={orderReplyDraft[`kds_${ord.id}`] || ""}
+                            onChange={(e) =>
+                              setOrderReplyDraft((prev) => ({ ...prev, [`kds_${ord.id}`]: e.target.value }))
+                            }
+                            placeholder="Message customer from kitchen..."
+                            className="min-w-0 flex-1 rounded-lg border border-stone-300 bg-stone-50 px-2.5 py-1.5 text-[11px] dark:border-stone-700 dark:bg-stone-950"
+                          />
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const txt = (orderReplyDraft[`kds_${ord.id}`] || "").trim();
+                              if (!txt) return;
+                              await updateOrderStatus(ord.id, void 0, void 0, txt, "kitchen");
+                              setOrderReplyDraft((prev) => ({ ...prev, [`kds_${ord.id}`]: "" }));
+                            }}
+                            className="rounded-lg bg-stone-900 px-2.5 py-1.5 text-[11px] font-semibold text-white dark:bg-amber-500 dark:text-stone-950"
+                          >
+                            Send
+                          </button>
                         </div>
 
                         <div className="grid grid-cols-2 gap-2 border-t border-stone-100 p-3 dark:border-stone-800">
