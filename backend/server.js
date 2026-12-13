@@ -2116,33 +2116,113 @@ async function startServer() {
   };
   app.post("/api/admin/orders/:id/assign", requireAuth, requireAdmin, handleAssignRider);
   app.post("/api/admin/orders/:id/assign-rider", requireAuth, requireAdmin, handleAssignRider);
+  const sanitizeMenuImageUrl = (raw) => {
+    const val = String(raw || "").trim();
+    if (!val) return void 0;
+    if (/^https?:\/\//i.test(val) || val.startsWith("/assets/")) return val.slice(0, 1200);
+    if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(val) && val.length <= 6_000_000) {
+      return val;
+    }
+    return void 0;
+  };
+  const sanitizeTimeHHMM = (raw) => {
+    const s = String(raw || "").trim();
+    return /^([01]\d|2[0-3]):[0-5]\d$/.test(s) ? s : "";
+  };
+  const normalizeMenuVariants = (input) => {
+    if (Array.isArray(input)) {
+      return input
+        .map((v) => ({
+          name: String(v?.name || "").trim().slice(0, 60),
+          priceDelta: Number.isFinite(Number(v?.priceDelta)) ? Number(v.priceDelta) : 0
+        }))
+        .filter((v) => v.name.length > 0);
+    }
+    if (typeof input === "string") {
+      return input
+        .split(",")
+        .map((chunk) => chunk.trim())
+        .filter(Boolean)
+        .map((chunk) => {
+          const [rawName, rawDelta] = chunk.split(":");
+          const name = String(rawName || "").trim().slice(0, 60);
+          const priceDelta = Number.isFinite(Number(rawDelta)) ? Number(rawDelta) : 0;
+          return { name, priceDelta };
+        })
+        .filter((v) => v.name.length > 0);
+    }
+    return [];
+  };
+  const normalizeMenuAddons = (input) => {
+    if (Array.isArray(input)) {
+      return input
+        .map((a) => ({
+          name: String(a?.name || "").trim().slice(0, 60),
+          price: Math.max(0, Number.isFinite(Number(a?.price)) ? Number(a.price) : 0)
+        }))
+        .filter((a) => a.name.length > 0);
+    }
+    if (typeof input === "string") {
+      return input
+        .split(",")
+        .map((chunk) => chunk.trim())
+        .filter(Boolean)
+        .map((chunk) => {
+          const [rawName, rawPrice] = chunk.split(":");
+          const name = String(rawName || "").trim().slice(0, 60);
+          const price = Math.max(0, Number.isFinite(Number(rawPrice)) ? Number(rawPrice) : 0);
+          return { name, price };
+        })
+        .filter((a) => a.name.length > 0);
+    }
+    return [];
+  };
+
   app.post("/api/admin/menu", requireAuth, requireAdmin, (req, res) => {
-    const { name, category, description, price, foodCost = 15, prepTimeMins = 8, isVeg = true, stockQty = 50, imageUrl } = req.body || {};
-    if (!name || !category || Number(price) <= 0) {
-      res.status(400).json({ error: "Item name, category, and positive price are required." });
+    const body = req.body || {};
+    const name = String(body.name || "").trim();
+    const category = String(body.category || "").trim();
+    const price = Number(body.price);
+    if (!name || !category || !Number.isFinite(price) || price <= 0) {
+      res.status(400).json({ error: "Item name, category, and positive selling price are required." });
       return;
     }
+    const rawOriginal = body.originalPrice !== void 0 && body.originalPrice !== "" ? Number(body.originalPrice) : void 0;
+    const originalPrice = Number.isFinite(rawOriginal) && rawOriginal > 0 ? Math.max(price, rawOriginal) : void 0;
+    const foodCost = Math.max(0, Number.isFinite(Number(body.foodCost)) ? Number(body.foodCost) : 15);
+    const prepTimeMins = Math.max(1, Math.min(180, Number.isFinite(Number(body.prepTimeMins)) ? Number(body.prepTimeMins) : 8));
+    const stockQty = Math.max(0, Number.isFinite(Number(body.stockQty)) ? Number(body.stockQty) : 50);
+    const skuInput = String(body.sku || "").trim().toUpperCase();
+    const sku = skuInput || `ITN-${Math.floor(100 + Math.random() * 899)}`;
+    const slotTags = Array.isArray(body.slotTags) && body.slotTags.length > 0
+      ? body.slotTags.map((s) => String(s).trim()).filter(Boolean)
+      : [...store.db.storeSettings.slots];
     const item = {
       id: `item_${crypto.randomUUID().slice(0, 8)}`,
-      sku: `ITN-${Math.floor(100 + Math.random() * 899)}`,
-      name: String(name).trim(),
-      category: String(category).trim(),
-      description: String(description || "Freshly prepared at Indori Tea Night hub.").trim(),
-      price: Number(price),
-      foodCost: Number(foodCost),
-      prepTimeMins: Number(prepTimeMins),
-      isVeg: Boolean(isVeg),
-      isAvailable: true,
-      isBestSeller: false,
-      slotTags: [...store.db.storeSettings.slots],
-      stockQty: Number(stockQty),
+      sku,
+      name,
+      category,
+      description: String(body.description || "Freshly prepared at Indori Tea Night hub.").trim(),
+      price,
+      originalPrice,
+      foodCost,
+      prepTimeMins,
+      portionSize: String(body.portionSize || "").trim() || void 0,
+      isVeg: body.isVeg === void 0 ? true : Boolean(body.isVeg),
+      isCombo: Boolean(body.isCombo),
+      isAvailable: body.isAvailable === void 0 ? true : Boolean(body.isAvailable),
+      isBestSeller: Boolean(body.isBestSeller),
+      slotTags,
+      stockQty,
+      startTime: sanitizeTimeHHMM(body.startTime),
+      endTime: sanitizeTimeHHMM(body.endTime),
       visualKey: "kulhad-chai",
-      imageUrl: imageUrl ? String(imageUrl) : void 0,
-      variants: [],
-      addons: []
+      imageUrl: sanitizeMenuImageUrl(body.imageUrl),
+      variants: normalizeMenuVariants(body.variants),
+      addons: normalizeMenuAddons(body.addons)
     };
     store.db.menuItems.push(item);
-    recordAudit(req.authUser, "MENU_CREATED", item.name, `\u20B9${item.price}`);
+    recordAudit(req.authUser, "MENU_CREATED", item.name, `\u20B9${item.price} (${item.sku})`);
     store.save();
     io.emit("menu:updated", { menuItems: store.db.menuItems });
     res.status(201).json({ item });
@@ -2150,16 +2230,54 @@ async function startServer() {
   app.patch("/api/admin/menu/:id", requireAuth, requireAdmin, (req, res) => {
     const item = store.db.menuItems.find((m) => m.id === req.params.id);
     if (!item) return void res.status(404).json({ error: "Menu item not found." });
-    if (typeof req.body?.name === "string") item.name = req.body.name.trim();
-    if (typeof req.body?.price === "number") item.price = Math.max(1, req.body.price);
-    if (typeof req.body?.foodCost === "number") item.foodCost = Math.max(0, req.body.foodCost);
-    if (typeof req.body?.stockQty === "number") item.stockQty = Math.max(0, req.body.stockQty);
-    if (typeof req.body?.isAvailable === "boolean") item.isAvailable = req.body.isAvailable;
-    if (typeof req.body?.isBestSeller === "boolean") item.isBestSeller = req.body.isBestSeller;
+    const body = req.body || {};
+    if (typeof body.name === "string" && body.name.trim()) item.name = body.name.trim();
+    if (typeof body.category === "string" && body.category.trim()) item.category = body.category.trim();
+    if (typeof body.description === "string") item.description = body.description.trim() || "Freshly prepared at Indori Tea Night hub.";
+    if (typeof body.sku === "string" && body.sku.trim()) item.sku = body.sku.trim().toUpperCase();
+    if (typeof body.portionSize === "string") item.portionSize = body.portionSize.trim() || void 0;
+    if (body.price !== void 0 && Number.isFinite(Number(body.price)) && Number(body.price) > 0) {
+      item.price = Number(body.price);
+    }
+    if (body.originalPrice !== void 0) {
+      const orig = Number(body.originalPrice);
+      item.originalPrice = body.originalPrice === "" || body.originalPrice === null || !Number.isFinite(orig) || orig <= 0
+        ? void 0
+        : Math.max(item.price, orig);
+    }
+    if (body.foodCost !== void 0 && Number.isFinite(Number(body.foodCost))) item.foodCost = Math.max(0, Number(body.foodCost));
+    if (body.prepTimeMins !== void 0 && Number.isFinite(Number(body.prepTimeMins))) {
+      item.prepTimeMins = Math.max(1, Math.min(180, Number(body.prepTimeMins)));
+    }
+    if (body.stockQty !== void 0 && Number.isFinite(Number(body.stockQty))) item.stockQty = Math.max(0, Number(body.stockQty));
+    if (typeof body.isVeg === "boolean") item.isVeg = body.isVeg;
+    if (typeof body.isCombo === "boolean") item.isCombo = body.isCombo;
+    if (typeof body.isAvailable === "boolean") item.isAvailable = body.isAvailable;
+    if (typeof body.isBestSeller === "boolean") item.isBestSeller = body.isBestSeller;
+    if (body.startTime !== void 0) item.startTime = sanitizeTimeHHMM(body.startTime);
+    if (body.endTime !== void 0) item.endTime = sanitizeTimeHHMM(body.endTime);
+    if (body.imageUrl !== void 0) {
+      const cleanImg = sanitizeMenuImageUrl(body.imageUrl);
+      item.imageUrl = cleanImg;
+    }
+    if (body.variants !== void 0) item.variants = normalizeMenuVariants(body.variants);
+    if (body.addons !== void 0) item.addons = normalizeMenuAddons(body.addons);
+    if (Array.isArray(body.slotTags)) {
+      item.slotTags = body.slotTags.map((s) => String(s).trim()).filter(Boolean);
+    }
     recordAudit(req.authUser, "MENU_UPDATED", item.name, `Price \u20B9${item.price}, Avail=${item.isAvailable}`);
     store.save();
     io.emit("menu:updated", { menuItems: store.db.menuItems });
     res.json({ item });
+  });
+  app.delete("/api/admin/menu/:id", requireAuth, requireAdmin, (req, res) => {
+    const existing = store.db.menuItems.find((m) => m.id === req.params.id);
+    if (!existing) return void res.status(404).json({ error: "Menu item not found." });
+    store.db.menuItems = store.db.menuItems.filter((m) => m.id !== req.params.id);
+    recordAudit(req.authUser, "MENU_DELETED", existing.name, `Removed ${existing.sku}`);
+    store.save();
+    io.emit("menu:updated", { menuItems: store.db.menuItems });
+    res.json({ ok: true, id: existing.id });
   });
   app.post("/api/admin/menu/bulk-price", requireAuth, requireAdmin, (req, res) => {
     const pct = Number(req.body?.percentChange || 0);
@@ -3039,7 +3157,10 @@ async function startServer() {
     res.json({ ok: true });
   });
   const resolveSiteBaseUrl = (req) => {
-    const envUrl = process.env.APP_URL?.trim();
+    const envUrl =
+      process.env.FRONTEND_URL?.trim() ||
+      process.env.VITE_SITE_URL?.trim() ||
+      process.env.APP_URL?.trim();
     if (envUrl && envUrl.startsWith("http") && !envUrl.includes("MY_APP_URL")) {
       return envUrl.replace(/\/+$/, "");
     }

@@ -67,13 +67,35 @@ function AdminDashboardPanel() {
   const [kotOrder, setKotOrder] = useState(null);
   const [codSettlePartner, setCodSettlePartner] = useState(null);
   const [codSettleQr, setCodSettleQr] = useState("");
-  const [newMenuName, setNewMenuName] = useState("");
-  const [newMenuCat, setNewMenuCat] = useState("Signature Chai");
-  const [newMenuPrice, setNewMenuPrice] = useState("45");
-  const [newMenuCost, setNewMenuCost] = useState("14");
-  const [newMenuImage, setNewMenuImage] = useState("");
   const [bulkPct, setBulkPct] = useState("5");
-  const menuFileRef = useRef(null);
+  const [productModal, setProductModal] = useState({
+    open: false,
+    editingId: null,
+    name: "",
+    category: "Signature Chai",
+    customCategory: "",
+    price: "",
+    originalPrice: "",
+    foodCost: "15",
+    prepTimeMins: "8",
+    portionSize: "",
+    sku: "",
+    stockQty: "50",
+    image: "",
+    variantsText: "",
+    addOnsText: "",
+    startTime: "",
+    endTime: "",
+    description: "",
+    isVeg: true,
+    isCombo: false,
+    isAvailable: true,
+    isBestSeller: false,
+    slotTags: []
+  });
+  const [savingProduct, setSavingProduct] = useState(false);
+  const [confirmDeleteDish, setConfirmDeleteDish] = useState(null);
+  const modalMenuFileRef = useRef(null);
   const [newSupplierName, setNewSupplierName] = useState("");
   const [newSupplierPhone, setNewSupplierPhone] = useState("");
   const [newSupplierCat, setNewSupplierCat] = useState("Dairy & Spices");
@@ -418,6 +440,178 @@ function AdminDashboardPanel() {
     };
     reader.readAsDataURL(file);
   };
+  const formatVariantsText = (variants) =>
+    Array.isArray(variants) && variants.length > 0
+      ? variants.map((v) => `${v.name}:${v.priceDelta ?? 0}`).join(", ")
+      : "";
+  const formatAddonsText = (addons) =>
+    Array.isArray(addons) && addons.length > 0
+      ? addons.map((a) => `${a.name}:${a.price ?? 0}`).join(", ")
+      : "";
+  const parseVariantsText = (text) =>
+    String(text || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((entry) => {
+        const [rawName, rawDelta] = entry.split(":");
+        return {
+          name: String(rawName || "").trim(),
+          priceDelta: Number.isFinite(Number(rawDelta)) ? Number(rawDelta) : 0
+        };
+      })
+      .filter((v) => v.name);
+  const parseAddonsText = (text) =>
+    String(text || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((entry) => {
+        const [rawName, rawPrice] = entry.split(":");
+        return {
+          name: String(rawName || "").trim(),
+          price: Math.max(0, Number.isFinite(Number(rawPrice)) ? Number(rawPrice) : 0)
+        };
+      })
+      .filter((a) => a.name);
+
+  const menuCategories = useMemo(() => {
+    const base = [
+      "Signature Chai",
+      "Tapri Snacks",
+      "Indori Classics",
+      "Late-Night Bowls",
+      "Squad Combos",
+      "Cold Brews"
+    ];
+    const fromItems = (data?.menuItems || []).map((m) => m.category).filter(Boolean);
+    return Array.from(new Set([...base, ...fromItems]));
+  }, [data?.menuItems]);
+
+  const openCreateProductModal = () => {
+    setProductModal({
+      open: true,
+      editingId: null,
+      name: "",
+      category: menuCategories[0] || "Signature Chai",
+      customCategory: "",
+      price: "",
+      originalPrice: "",
+      foodCost: "15",
+      prepTimeMins: "8",
+      portionSize: "",
+      sku: "",
+      stockQty: "50",
+      image: "",
+      variantsText: "",
+      addOnsText: "",
+      startTime: "22:00",
+      endTime: "04:00",
+      description: "",
+      isVeg: true,
+      isCombo: false,
+      isAvailable: true,
+      isBestSeller: false,
+      slotTags: [...(data?.storeSettings?.slots || [])]
+    });
+  };
+
+  const openEditProductModal = (dish) => {
+    const knownCat = menuCategories.includes(dish.category);
+    setProductModal({
+      open: true,
+      editingId: dish.id,
+      name: dish.name || "",
+      category: knownCat ? dish.category : "__custom__",
+      customCategory: knownCat ? "" : dish.category || "",
+      price: String(dish.price ?? ""),
+      originalPrice: dish.originalPrice ? String(dish.originalPrice) : "",
+      foodCost: String(dish.foodCost ?? 0),
+      prepTimeMins: String(dish.prepTimeMins ?? 8),
+      portionSize: dish.portionSize || "",
+      sku: dish.sku || "",
+      stockQty: String(dish.stockQty ?? 0),
+      image: dish.imageUrl || "",
+      variantsText: formatVariantsText(dish.variants),
+      addOnsText: formatAddonsText(dish.addons),
+      startTime: dish.startTime || "",
+      endTime: dish.endTime || "",
+      description: dish.description || "",
+      isVeg: dish.isVeg !== false,
+      isCombo: Boolean(dish.isCombo),
+      isAvailable: dish.isAvailable !== false,
+      isBestSeller: Boolean(dish.isBestSeller),
+      slotTags: Array.isArray(dish.slotTags) ? [...dish.slotTags] : [...(data?.storeSettings?.slots || [])]
+    });
+  };
+
+  const handleSaveProduct = async (e) => {
+    e.preventDefault();
+    const resolvedCategory =
+      productModal.category === "__custom__"
+        ? productModal.customCategory.trim()
+        : productModal.category.trim();
+    if (!productModal.name.trim() || !resolvedCategory || Number(productModal.price) <= 0) {
+      notify("Food name, category, and positive selling price are required.");
+      return;
+    }
+    setSavingProduct(true);
+    try {
+      const payload = {
+        name: productModal.name.trim(),
+        category: resolvedCategory,
+        price: Number(productModal.price),
+        originalPrice: productModal.originalPrice !== "" ? Number(productModal.originalPrice) : "",
+        foodCost: Number(productModal.foodCost || 0),
+        prepTimeMins: Number(productModal.prepTimeMins || 8),
+        portionSize: productModal.portionSize.trim(),
+        sku: productModal.sku.trim(),
+        stockQty: Number(productModal.stockQty || 0),
+        imageUrl: productModal.image.trim(),
+        variants: parseVariantsText(productModal.variantsText),
+        addons: parseAddonsText(productModal.addOnsText),
+        startTime: productModal.startTime.trim(),
+        endTime: productModal.endTime.trim(),
+        description: productModal.description.trim(),
+        isVeg: Boolean(productModal.isVeg),
+        isCombo: Boolean(productModal.isCombo),
+        isAvailable: Boolean(productModal.isAvailable),
+        isBestSeller: Boolean(productModal.isBestSeller),
+        slotTags: productModal.slotTags
+      };
+      if (productModal.editingId) {
+        await apiRequest(`/api/admin/menu/${productModal.editingId}`, {
+          method: "PATCH",
+          body: JSON.stringify(payload)
+        });
+        notify(`Updated "${payload.name}"`);
+      } else {
+        await apiRequest("/api/admin/menu", {
+          method: "POST",
+          body: JSON.stringify(payload)
+        });
+        notify(`Added "${payload.name}" to menu`);
+      }
+      setProductModal((p) => ({ ...p, open: false, editingId: null }));
+      await Promise.all([loadOverview(), reloadBootstrap()]);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Failed to save food item");
+    } finally {
+      setSavingProduct(false);
+    }
+  };
+
+  const handleDeleteDish = async (dish) => {
+    try {
+      await apiRequest(`/api/admin/menu/${dish.id}`, { method: "DELETE" });
+      setConfirmDeleteDish(null);
+      await Promise.all([loadOverview(), reloadBootstrap()]);
+      notify(`Deleted "${dish.name}" from menu`);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Unable to delete menu item");
+    }
+  };
+
   const supportAgents = data.users.filter((u) => ["support_agent", "admin", "manager"].includes(u.role));
   const selectedTicket = data.supportTickets.find((t) => t.id === selectedTicketId) || null;
   const ticketIsClosed = selectedTicket?.status === "Resolved";
@@ -1081,84 +1275,48 @@ function AdminDashboardPanel() {
             </div>}
 
           {
-    /* 4. MENU MANAGEMENT (with Image Upload) */
+    /* 4. MENU MANAGEMENT (Full CRUD Modal + Variants + Add-Ons + Image Upload) */
   }
           {tab === "menu" && <div className="space-y-6">
-              <h1 className="font-display text-2xl font-bold">Menu &amp; Dish Image Management</h1>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h1 className="font-display text-2xl font-bold">Menu &amp; Dish Management</h1>
+                  <p className="text-xs text-stone-500">
+                    Create, edit, or delete dishes with descriptions, variants, add-ons, portion size, timing, and pricing.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={openCreateProductModal}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-amber-800"
+                >
+                  <Plus className="h-4 w-4" />
+                  Add New Food Item
+                </button>
+              </div>
 
               <div className="grid gap-4 md:grid-cols-2">
-                <form
-    onSubmit={async (e) => {
-      e.preventDefault();
-      await apiRequest("/api/admin/menu", {
-        method: "POST",
-        body: JSON.stringify({
-          name: newMenuName,
-          category: newMenuCat,
-          price: Number(newMenuPrice),
-          foodCost: Number(newMenuCost),
-          imageUrl: newMenuImage || void 0
-        })
-      });
-      setNewMenuName("");
-      setNewMenuImage("");
-      await Promise.all([loadOverview(), reloadBootstrap()]);
-      notify("Menu item added");
-    }}
-    className="space-y-2.5 rounded-2xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900"
-  >
-                  <p className="text-xs font-bold uppercase text-stone-500">Add New Dish</p>
-                  <input
-    type="text"
-    required
-    value={newMenuName}
-    onChange={(e) => setNewMenuName(e.target.value)}
-    placeholder="Dish Name"
-    className="w-full rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
-  />
-                  <div className="grid grid-cols-3 gap-2">
-                    <input
-    type="text"
-    value={newMenuCat}
-    onChange={(e) => setNewMenuCat(e.target.value)}
-    className="rounded-xl border border-stone-300 px-2.5 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
-  />
-                    <input
-    type="number"
-    value={newMenuPrice}
-    onChange={(e) => setNewMenuPrice(e.target.value)}
-    placeholder="Price ₹"
-    className="rounded-xl border border-stone-300 px-2.5 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
-  />
-                    <input
-    type="number"
-    value={newMenuCost}
-    onChange={(e) => setNewMenuCost(e.target.value)}
-    placeholder="Cost ₹"
-    className="rounded-xl border border-stone-300 px-2.5 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
-  />
+                <div className="flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900">
+                  <div>
+                    <p className="text-xs font-bold uppercase text-stone-500">Complete Food Item Editor</p>
+                    <p className="mt-1 text-xs text-stone-600 dark:text-stone-400">
+                      Add full descriptions, Variants (e.g. Half:0, Full:40), Add-Ons (e.g. Extra Ginger:10), Original MRP, Prep Time, Portion Size, SKU &amp; Availability window.
+                    </p>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <input
-    ref={menuFileRef}
-    type="file"
-    accept="image/*"
-    onChange={(e) => handleImageRead(e, setNewMenuImage)}
-    className="hidden"
-  />
+                  <div className="mt-3 flex flex-wrap gap-2">
                     <button
-    type="button"
-    onClick={() => menuFileRef.current?.click()}
-    className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 px-3 py-2 text-xs font-semibold dark:border-stone-700"
-  >
-                      <ImagePlus className="h-3.5 w-3.5" />
-                      {newMenuImage ? "Dish Photo Selected" : "Upload Dish Photo"}
+                      type="button"
+                      onClick={openCreateProductModal}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-amber-700 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-800"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Open Add Dish Form
                     </button>
-                    <button type="submit" className="ml-auto rounded-xl bg-amber-700 px-4 py-2 text-xs font-semibold text-white">
-                      Create Dish
-                    </button>
+                    <span className="inline-flex items-center rounded-xl bg-stone-100 px-3 py-2 font-mono text-[11px] font-semibold text-stone-700 dark:bg-stone-800 dark:text-stone-300">
+                      {data.menuItems.length} Total Dishes
+                    </span>
                   </div>
-                </form>
+                </div>
 
                 <div className="flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900">
                   <div>
@@ -1167,23 +1325,23 @@ function AdminDashboardPanel() {
                   </div>
                   <div className="mt-3 flex gap-2">
                     <input
-    type="number"
-    value={bulkPct}
-    onChange={(e) => setBulkPct(e.target.value)}
-    className="w-24 rounded-xl border border-stone-300 px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
-  />
+                      type="number"
+                      value={bulkPct}
+                      onChange={(e) => setBulkPct(e.target.value)}
+                      className="w-24 rounded-xl border border-stone-300 px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+                    />
                     <button
-    type="button"
-    onClick={async () => {
-      await apiRequest("/api/admin/menu/bulk-price", {
-        method: "POST",
-        body: JSON.stringify({ percentChange: Number(bulkPct) })
-      });
-      await Promise.all([loadOverview(), reloadBootstrap()]);
-      notify("Bulk pricing updated");
-    }}
-    className="rounded-xl bg-stone-900 px-4 py-2 text-xs font-semibold text-white"
-  >
+                      type="button"
+                      onClick={async () => {
+                        await apiRequest("/api/admin/menu/bulk-price", {
+                          method: "POST",
+                          body: JSON.stringify({ percentChange: Number(bulkPct) })
+                        });
+                        await Promise.all([loadOverview(), reloadBootstrap()]);
+                        notify("Bulk pricing updated");
+                      }}
+                      className="rounded-xl bg-stone-900 px-4 py-2 text-xs font-semibold text-white"
+                    >
                       Apply % Change
                     </button>
                   </div>
@@ -1195,12 +1353,12 @@ function AdminDashboardPanel() {
                   Menu Table Column Declaration (Field Usage Guide)
                 </p>
                 <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3 text-[11px] text-stone-700 dark:text-stone-300">
-                  <p><strong>SKU &amp; Item:</strong> Unique SKU code (used for Item-Wise Coupons) &amp; customer dish name.</p>
-                  <p><strong>Category:</strong> Storefront filter tab grouping (e.g. Signature Chai, Night Combos).</p>
-                  <p><strong>Price / Cost (₹):</strong> Customer selling price vs. kitchen ingredient cost for P&amp;L margin.</p>
-                  <p><strong>Stock Qty:</strong> Live available servings nightly; decrements automatically per order.</p>
-                  <p><strong>Night Slots:</strong> Active shift tags (e.g. Late Night, Exam Sprint) used in storefront slot filter.</p>
-                  <p><strong>Status Toggle:</strong> Instantly marks dish Available or Sold Out on customer menu.</p>
+                  <p><strong>SKU &amp; Dish:</strong> Unique SKU code (for Item-Wise Coupons), food name, description &amp; Veg/Combo tags.</p>
+                  <p><strong>Category &amp; Portion:</strong> Storefront filter tab grouping + portion size &amp; prep timing.</p>
+                  <p><strong>Variants &amp; Add-ons:</strong> Size options (Name:Delta) and optional toppings (Name:Price) shown on order.</p>
+                  <p><strong>Selling / MRP / Cost (₹):</strong> Customer price, crossed-out original MRP &amp; kitchen cost for P&amp;L.</p>
+                  <p><strong>Stock &amp; Timing:</strong> Nightly servings count plus HH:MM availability window &amp; night slots.</p>
+                  <p><strong>Actions:</strong> Instant Available/Sold Out toggle, full Edit modal, and Delete dish.</p>
                 </div>
               </div>
 
@@ -1208,40 +1366,124 @@ function AdminDashboardPanel() {
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-stone-200 bg-stone-50 text-stone-500 dark:border-stone-800 dark:bg-stone-950">
                     <tr>
-                      <th className="px-4 py-3">SKU &amp; Item</th>
-                      <th className="px-4 py-3">Category</th>
+                      <th className="px-4 py-3">Dish &amp; Description</th>
+                      <th className="px-4 py-3">Category &amp; Portion</th>
+                      <th className="px-4 py-3">Variants &amp; Add-ons</th>
                       <th className="px-4 py-3">Price / Cost (₹)</th>
-                      <th className="px-4 py-3">Stock Qty</th>
-                      <th className="px-4 py-3">Night Slots</th>
-                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3">Stock &amp; Timing</th>
+                      <th className="px-4 py-3">Status &amp; Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
-                    {data.menuItems.map((m) => <tr key={m.id}>
-                        <td className="px-4 py-3">
-                          <span className="font-mono text-[11px] text-stone-400">{m.sku}</span>
-                          <p className="font-bold">{m.name}</p>
+                    {data.menuItems.map((m) => <tr key={m.id} className="align-top">
+                        <td className="px-4 py-3 max-w-xs">
+                          <div className="flex items-start gap-2.5">
+                            {m.imageUrl ? (
+                              <img
+                                src={m.imageUrl}
+                                alt={m.name}
+                                className="h-11 w-11 shrink-0 rounded-lg border border-stone-200 object-cover dark:border-stone-700"
+                              />
+                            ) : (
+                              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-[10px] font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                                {m.isVeg ? "VEG" : "NV"}
+                              </div>
+                            )}
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-mono text-[10px] text-stone-400">{m.sku}</span>
+                                {m.isBestSeller && (
+                                  <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-800">
+                                    BEST SELLER
+                                  </span>
+                                )}
+                                {m.isCombo && (
+                                  <span className="rounded bg-purple-100 px-1.5 py-0.5 text-[9px] font-bold text-purple-800">
+                                    COMBO
+                                  </span>
+                                )}
+                              </div>
+                              <p className="font-bold text-stone-900 dark:text-stone-100">{m.name}</p>
+                              <p className="mt-0.5 line-clamp-2 text-[11px] text-stone-500">{m.description}</p>
+                            </div>
+                          </div>
                         </td>
-                        <td className="px-4 py-3">{m.category}</td>
-                        <td className="px-4 py-3 font-mono tabular-nums">₹{m.price} / ₹{m.foodCost}</td>
-                        <td className="px-4 py-3 font-mono tabular-nums">{m.stockQty}</td>
-                        <td className="px-4 py-3 text-[11px] text-stone-500">
-                          {Array.isArray(m.slotTags) && m.slotTags.length > 0 ? m.slotTags.join(", ") : "All Night"}
+                        <td className="px-4 py-3">
+                          <p className="font-semibold">{m.category}</p>
+                          <p className="text-[11px] text-stone-500">
+                            {m.portionSize || "Standard"} · {m.prepTimeMins}m prep
+                          </p>
+                        </td>
+                        <td className="px-4 py-3 text-[11px]">
+                          <p className="text-stone-700 dark:text-stone-300">
+                            <strong>Variants:</strong>{" "}
+                            {Array.isArray(m.variants) && m.variants.length > 0
+                              ? m.variants.map((v) => `${v.name} (+₹${v.priceDelta})`).join(", ")
+                              : "None"}
+                          </p>
+                          <p className="mt-0.5 text-stone-500">
+                            <strong>Add-ons:</strong>{" "}
+                            {Array.isArray(m.addons) && m.addons.length > 0
+                              ? m.addons.map((a) => `${a.name} (+₹${a.price})`).join(", ")
+                              : "None"}
+                          </p>
+                        </td>
+                        <td className="px-4 py-3 font-mono tabular-nums">
+                          <p className="font-bold text-stone-900 dark:text-amber-400">
+                            ₹{m.price}
+                            {m.originalPrice && m.originalPrice > m.price && (
+                              <span className="ml-1.5 text-[11px] font-normal text-stone-400 line-through">
+                                ₹{m.originalPrice}
+                              </span>
+                            )}
+                          </p>
+                          <p className="text-[11px] text-stone-500">Cost: ₹{m.foodCost}</p>
+                        </td>
+                        <td className="px-4 py-3 text-[11px]">
+                          <p className="font-mono font-semibold">{m.stockQty} units</p>
+                          {(m.startTime || m.endTime) && (
+                            <p className="font-mono text-[10px] text-stone-500">
+                              {m.startTime || "22:00"} – {m.endTime || "04:00"}
+                            </p>
+                          )}
+                          <p className="mt-0.5 text-[10px] text-stone-400">
+                            {Array.isArray(m.slotTags) && m.slotTags.length > 0
+                              ? `${m.slotTags.length} slots`
+                              : "All Night"}
+                          </p>
                         </td>
                         <td className="px-4 py-3">
-                          <button
-    type="button"
-    onClick={async () => {
-      await apiRequest(`/api/admin/menu/${m.id}`, {
-        method: "PATCH",
-        body: JSON.stringify({ isAvailable: !m.isAvailable })
-      });
-      await Promise.all([loadOverview(), reloadBootstrap()]);
-    }}
-    className={`rounded-lg px-2.5 py-1 font-semibold ${m.isAvailable ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"}`}
-  >
-                            {m.isAvailable ? "Available" : "Sold Out"}
-                          </button>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await apiRequest(`/api/admin/menu/${m.id}`, {
+                                  method: "PATCH",
+                                  body: JSON.stringify({ isAvailable: !m.isAvailable })
+                                });
+                                await Promise.all([loadOverview(), reloadBootstrap()]);
+                              }}
+                              className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${m.isAvailable ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"}`}
+                            >
+                              {m.isAvailable ? "Available" : "Sold Out"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openEditProductModal(m)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-stone-300 px-2.5 py-1 text-[11px] font-semibold hover:bg-stone-100 dark:border-stone-700 dark:hover:bg-stone-800"
+                            >
+                              <Edit3 className="h-3 w-3" />
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteDish(m)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/40"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                              Delete
+                            </button>
+                          </div>
                         </td>
                       </tr>)}
                   </tbody>
@@ -2731,7 +2973,50 @@ function AdminDashboardPanel() {
                     {ticketIsClosed ? <div className="mt-4 flex items-center justify-center gap-2 rounded-xl border border-stone-300 bg-stone-100 py-2.5 text-xs font-semibold text-stone-600 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300">
                         <Lock className="h-3.5 w-3.5" />
                         Ticket is closed — further messages disabled.
-                      </div> : <div className="mt-4 space-y-2">
+                      </div> : <div className="mt-4 space-y-2.5">
+                        <div>
+                          <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-stone-500">
+                            Pre-Defined Support Reply Templates (1-Click Fill)
+                          </p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {[
+                              {
+                                label: "Order Preparing Fresh",
+                                text: "Namaste! Our tapri kitchen is preparing your order fresh right now — dispatching in 8-12 mins."
+                              },
+                              {
+                                label: "UTR Payment Verified",
+                                text: "Your UPI UTR payment has been verified! Your order is confirmed and moving to preparation."
+                              },
+                              {
+                                label: "Rider Out for Delivery",
+                                text: "Good news! Your delivery partner has picked up the order and is on the way to your location."
+                              },
+                              {
+                                label: "UTR Mismatch / Re-Pay",
+                                text: "We could not match that UTR on our statement. Please submit the correct 12-digit UTR or switch to COD from your Orders sidebar."
+                              },
+                              {
+                                label: "Coins / Refund Credited",
+                                text: "Your Tapri Wallet Coins / refund have been credited back to your account. You can check them in your Wallet anytime."
+                              },
+                              {
+                                label: "Apology + Coupon",
+                                text: "We sincerely apologize for the delay tonight. Please enjoy this special Chai Pe Charcha coupon on your next order!"
+                              }
+                            ].map((tpl) => (
+                              <button
+                                key={tpl.label}
+                                type="button"
+                                onClick={() => setAdminReply(tpl.text)}
+                                className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-900 transition hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+                              >
+                                {tpl.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
                         <div className="flex flex-wrap gap-2">
                           <select
     value={replyCouponCode}
@@ -3336,6 +3621,387 @@ function AdminDashboardPanel() {
             </button>
           </div>
         </div>}
+
+      {/* Add / Edit Food Item Modal */}
+      {productModal.open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/70 p-4 backdrop-blur-xs">
+          <form
+            onSubmit={handleSaveProduct}
+            className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-stone-200 bg-white text-stone-900 shadow-2xl dark:border-stone-800 dark:bg-stone-900 dark:text-stone-100"
+          >
+            <div className="flex items-center justify-between border-b border-stone-200 px-6 py-4 dark:border-stone-800">
+              <div>
+                <h3 className="font-display text-lg font-bold">
+                  {productModal.editingId ? "Edit Food Item" : "Add New Food Item"}
+                </h3>
+                <p className="text-[11px] text-stone-500">
+                  Full dish configuration synced instantly to customer menu &amp; checkout
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setProductModal((p) => ({ ...p, open: false }))}
+                className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="grid gap-3 overflow-y-auto p-6 sm:grid-cols-2">
+              <div>
+                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-400">
+                  Food Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={productModal.name}
+                  onChange={(e) => setProductModal((p) => ({ ...p, name: e.target.value }))}
+                  placeholder="e.g. Double Adrak Kulhad Chai"
+                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-400">
+                  Category *
+                </label>
+                <select
+                  value={productModal.category}
+                  onChange={(e) => setProductModal((p) => ({ ...p, category: e.target.value }))}
+                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+                >
+                  {menuCategories.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                  <option value="__custom__">+ Custom Category...</option>
+                </select>
+                {productModal.category === "__custom__" && (
+                  <input
+                    type="text"
+                    required
+                    value={productModal.customCategory}
+                    onChange={(e) => setProductModal((p) => ({ ...p, customCategory: e.target.value }))}
+                    placeholder="Enter new category name"
+                    className="mt-1.5 w-full rounded-xl border border-amber-400 px-3 py-1.5 text-xs dark:bg-stone-950"
+                  />
+                )}
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-400">
+                  Selling Price (₹) *
+                </label>
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  value={productModal.price}
+                  onChange={(e) => setProductModal((p) => ({ ...p, price: e.target.value }))}
+                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-400">
+                  Original Price / MRP (₹)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={productModal.originalPrice}
+                  onChange={(e) => setProductModal((p) => ({ ...p, originalPrice: e.target.value }))}
+                  placeholder="Optional crossed-out MRP"
+                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-400">
+                  Food Cost (₹)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={productModal.foodCost}
+                  onChange={(e) => setProductModal((p) => ({ ...p, foodCost: e.target.value }))}
+                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-400">
+                  Prep Time (mins)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  value={productModal.prepTimeMins}
+                  onChange={(e) => setProductModal((p) => ({ ...p, prepTimeMins: e.target.value }))}
+                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-400">
+                  Portion Size
+                </label>
+                <input
+                  type="text"
+                  value={productModal.portionSize}
+                  onChange={(e) => setProductModal((p) => ({ ...p, portionSize: e.target.value }))}
+                  placeholder="e.g. 150ml Kulhad / 2 Pcs"
+                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-400">
+                  SKU (for Coupons &amp; Reports)
+                </label>
+                <input
+                  type="text"
+                  value={productModal.sku}
+                  onChange={(e) => setProductModal((p) => ({ ...p, sku: e.target.value }))}
+                  placeholder="Auto-generated if empty"
+                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 font-mono text-xs uppercase dark:border-stone-700 dark:bg-stone-950"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-400">
+                  Stock Qty
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={productModal.stockQty}
+                  onChange={(e) => setProductModal((p) => ({ ...p, stockQty: e.target.value }))}
+                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-400">
+                  Image URL (HTTPS / Cloudinary) or Upload
+                </label>
+                <div className="mt-1 flex gap-1.5">
+                  <input
+                    type="text"
+                    value={productModal.image}
+                    onChange={(e) => setProductModal((p) => ({ ...p, image: e.target.value }))}
+                    placeholder="https://... or upload"
+                    className="min-w-0 flex-1 rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+                  />
+                  <input
+                    ref={modalMenuFileRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => handleImageRead(e, (url) => setProductModal((p) => ({ ...p, image: url })))}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => modalMenuFileRef.current?.click()}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-stone-300 px-2.5 py-2 text-[11px] font-semibold hover:bg-stone-100 dark:border-stone-700"
+                    title="Upload Image File"
+                  >
+                    <ImagePlus className="h-3.5 w-3.5" />
+                    Upload
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-400">
+                  Variants (Name:Delta, ...)
+                </label>
+                <input
+                  type="text"
+                  value={productModal.variantsText}
+                  onChange={(e) => setProductModal((p) => ({ ...p, variantsText: e.target.value }))}
+                  placeholder="Half:0, Full:30, Kulhad Special:15"
+                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-400">
+                  Add-Ons (Name:Price, ...)
+                </label>
+                <input
+                  type="text"
+                  value={productModal.addOnsText}
+                  onChange={(e) => setProductModal((p) => ({ ...p, addOnsText: e.target.value }))}
+                  placeholder="Extra Ginger:10, Amul Butter:15"
+                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-400">
+                  Available From (HH:MM)
+                </label>
+                <input
+                  type="text"
+                  value={productModal.startTime}
+                  onChange={(e) => setProductModal((p) => ({ ...p, startTime: e.target.value }))}
+                  placeholder="22:00"
+                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-400">
+                  Available Till (HH:MM)
+                </label>
+                <input
+                  type="text"
+                  value={productModal.endTime}
+                  onChange={(e) => setProductModal((p) => ({ ...p, endTime: e.target.value }))}
+                  placeholder="04:00"
+                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-400">
+                  Description
+                </label>
+                <textarea
+                  rows={2}
+                  value={productModal.description}
+                  onChange={(e) => setProductModal((p) => ({ ...p, description: e.target.value }))}
+                  placeholder="Rich masala aroma, hand-crushed ginger & cardamom brewed slow in clay kulhad..."
+                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+                />
+              </div>
+
+              <div className="sm:col-span-2 flex flex-wrap gap-4 rounded-xl border border-stone-200 bg-stone-50 p-3 dark:border-stone-800 dark:bg-stone-950">
+                <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={productModal.isVeg}
+                    onChange={(e) => setProductModal((p) => ({ ...p, isVeg: e.target.checked }))}
+                    className="h-4 w-4 accent-emerald-700"
+                  />
+                  Pure Veg
+                </label>
+                <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={productModal.isCombo}
+                    onChange={(e) => setProductModal((p) => ({ ...p, isCombo: e.target.checked }))}
+                    className="h-4 w-4 accent-purple-700"
+                  />
+                  Combo Meal
+                </label>
+                <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={productModal.isAvailable}
+                    onChange={(e) => setProductModal((p) => ({ ...p, isAvailable: e.target.checked }))}
+                    className="h-4 w-4 accent-emerald-700"
+                  />
+                  In Stock / Available
+                </label>
+                <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={productModal.isBestSeller}
+                    onChange={(e) => setProductModal((p) => ({ ...p, isBestSeller: e.target.checked }))}
+                    className="h-4 w-4 accent-amber-600"
+                  />
+                  Best Seller
+                </label>
+              </div>
+
+              {Array.isArray(data.storeSettings?.slots) && data.storeSettings.slots.length > 0 && (
+                <div className="sm:col-span-2">
+                  <p className="mb-1 text-[11px] font-semibold text-stone-600 dark:text-stone-400">
+                    Active Night Slots
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {data.storeSettings.slots.map((slot) => {
+                      const active = productModal.slotTags.includes(slot);
+                      return (
+                        <button
+                          key={slot}
+                          type="button"
+                          onClick={() =>
+                            setProductModal((p) => ({
+                              ...p,
+                              slotTags: active
+                                ? p.slotTags.filter((s) => s !== slot)
+                                : [...p.slotTags, slot]
+                            }))
+                          }
+                          className={`rounded-lg border px-2.5 py-1 font-mono text-[10px] font-semibold ${active ? "border-amber-600 bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-300" : "border-stone-200 text-stone-500 dark:border-stone-700"}`}
+                        >
+                          {slot}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 border-t border-stone-200 bg-stone-50 px-6 py-3.5 dark:border-stone-800 dark:bg-stone-950">
+              <button
+                type="button"
+                onClick={() => setProductModal((p) => ({ ...p, open: false }))}
+                className="rounded-xl border border-stone-300 px-4 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:text-stone-300"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingProduct}
+                className="rounded-xl bg-amber-700 px-5 py-2 text-xs font-bold text-white hover:bg-amber-800 disabled:opacity-50"
+              >
+                {savingProduct
+                  ? "Saving..."
+                  : productModal.editingId
+                    ? "Save Changes"
+                    : "Create Food Item"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Confirm Delete Menu Item Modal */}
+      {confirmDeleteDish && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/70 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-sm rounded-2xl border border-stone-200 bg-white p-5 text-stone-900 shadow-2xl dark:border-stone-800 dark:bg-stone-900 dark:text-stone-100">
+            <h3 className="font-display text-base font-bold text-red-700 dark:text-red-400">
+              Delete Menu Item?
+            </h3>
+            <p className="mt-1.5 text-xs text-stone-600 dark:text-stone-400">
+              Are you sure you want to remove <strong>{confirmDeleteDish.name}</strong> ({confirmDeleteDish.sku}) from the menu? This updates the storefront immediately.
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteDish(null)}
+                className="rounded-xl border border-stone-300 px-3.5 py-2 text-xs font-semibold dark:border-stone-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDeleteDish(confirmDeleteDish)}
+                className="rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-700"
+              >
+                Yes, Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>;
 }
 export {

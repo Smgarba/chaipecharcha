@@ -236,13 +236,15 @@ function CustomerStorefront({
     setTimeout(() => setToastMsg(""), 3e3);
   };
   const addToCartDirect = (item, variantName, addonNames = [], notes = "") => {
-    const variantObj = item.variants.find((v) => v.name === variantName);
+    const variantsList = Array.isArray(item.variants) ? item.variants : [];
+    const addonsList = Array.isArray(item.addons) ? item.addons : [];
+    const variantObj = variantsList.find((v) => v.name === variantName);
     const addonTotal = addonNames.reduce((acc, aName) => {
-      const a = item.addons.find((x) => x.name === aName);
+      const a = addonsList.find((x) => x.name === aName);
       return acc + (a ? a.price : 0);
     }, 0);
     const unitPrice = item.price + (variantObj ? variantObj.priceDelta : 0) + addonTotal;
-    const cartKey = `${item.id}::${variantName || ""}::${addonNames.sort().join(",")}`;
+    const cartKey = `${item.id}::${variantName || ""}::${[...addonNames].sort().join(",")}`;
     setCart((prev) => {
       const existing = prev.find((l) => l.cartKey === cartKey);
       if (existing) {
@@ -256,12 +258,14 @@ function CustomerStorefront({
     showToast(`Added ${item.name} to Tapri bag`);
   };
   const openCustomize = (item) => {
-    if (item.variants.length === 0 && item.addons.length === 0) {
+    const variantsList = Array.isArray(item.variants) ? item.variants : [];
+    const addonsList = Array.isArray(item.addons) ? item.addons : [];
+    if (variantsList.length === 0 && addonsList.length === 0) {
       addToCartDirect(item);
       return;
     }
     setCustomizingItem(item);
-    setPickedVariant(item.variants[0]?.name || "");
+    setPickedVariant(variantsList[0]?.name || "");
     setPickedAddons([]);
     setItemNotes("");
   };
@@ -666,11 +670,14 @@ function CustomerStorefront({
                     {
       /* Indian Veg / Non-Veg square-dot badge */
     }
-                    <span className="flex h-5 w-5 items-center justify-center rounded border-2 border-emerald-700 bg-white shadow-xs">
-                      <span className={`h-2.5 w-2.5 rounded-full ${item.isVeg ? "bg-emerald-700" : "bg-red-600"}`} />
+                    <span className={`flex h-5 w-5 items-center justify-center rounded border-2 bg-white shadow-xs ${item.isVeg !== false ? "border-emerald-700" : "border-red-600"}`}>
+                      <span className={`h-2.5 w-2.5 rounded-full ${item.isVeg !== false ? "bg-emerald-700" : "bg-red-600"}`} />
                     </span>
                     {item.isBestSeller && <span className="rounded-lg bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-stone-950 shadow-xs">
                         Best Seller
+                      </span>}
+                    {item.isCombo && <span className="rounded-lg bg-purple-600 px-2 py-0.5 text-[10px] font-bold text-white shadow-xs">
+                        Combo Meal
                       </span>}
                   </div>
                   <span className="absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-lg bg-stone-950/75 px-2 py-0.5 font-mono text-[11px] font-semibold text-white">
@@ -684,19 +691,43 @@ function CustomerStorefront({
                     <div>
                       <p className="text-[10px] font-bold tracking-wider text-stone-500 uppercase dark:text-stone-400">
                         {item.category}
+                        {item.portionSize ? ` · ${item.portionSize}` : ""}
                       </p>
                       <h3 className="text-base font-bold text-stone-900 dark:text-stone-100">
                         {item.name}
                       </h3>
                     </div>
-                    <span className="rounded-lg bg-stone-100 px-2.5 py-1 font-mono text-base font-bold tabular-nums text-stone-900 dark:bg-stone-800 dark:text-amber-400">
-                      ₹{item.price}
-                    </span>
+                    <div className="shrink-0 text-right">
+                      <span className="inline-block rounded-lg bg-stone-100 px-2.5 py-1 font-mono text-base font-bold tabular-nums text-stone-900 dark:bg-stone-800 dark:text-amber-400">
+                        {item.originalPrice && item.originalPrice > item.price && (
+                          <span className="mr-1.5 text-xs font-normal text-stone-400 line-through">
+                            ₹{item.originalPrice}
+                          </span>
+                        )}
+                        ₹{item.price}
+                      </span>
+                    </div>
                   </div>
 
                   <p className="mt-1.5 flex-1 text-xs leading-relaxed text-stone-600 dark:text-stone-400">
                     {item.description}
                   </p>
+
+                  {((item.variants?.length || 0) > 0 || (item.addons?.length || 0) > 0 || (item.startTime && item.endTime)) && (
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-[10px] font-medium text-amber-800 dark:text-amber-400">
+                      {(item.variants?.length || 0) > 0 && (
+                        <span>{item.variants.length} size/prep options</span>
+                      )}
+                      {(item.addons?.length || 0) > 0 && (
+                        <span>· {item.addons.length} add-ons</span>
+                      )}
+                      {item.startTime && item.endTime && (
+                        <span className="text-stone-500 dark:text-stone-400">
+                          · {item.startTime}–{item.endTime}
+                        </span>
+                      )}
+                    </div>
+                  )}
 
                   <div className="mt-4 flex items-center justify-between border-t border-stone-100 pt-3 dark:border-stone-800">
                     <span className="text-[11px] font-medium text-stone-500">
@@ -710,7 +741,11 @@ function CustomerStorefront({
       className={`inline-flex min-h-[40px] items-center gap-1.5 px-4 py-2 text-xs font-bold whitespace-nowrap transition disabled:cursor-not-allowed disabled:opacity-40 ${festivalStyles.primaryBtn}`}
     >
                       <Plus className="h-3.5 w-3.5" />
-                      {inCartQty > 0 ? `Add (${inCartQty})` : item.variants.length > 0 ? "Customize" : "Add"}
+                      {inCartQty > 0
+                        ? `Add (${inCartQty})`
+                        : (item.variants?.length || 0) > 0 || (item.addons?.length || 0) > 0
+                          ? "Customize"
+                          : "Add"}
                     </button>
                   </div>
                 </div>

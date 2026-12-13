@@ -9,4 +9,4 @@ Disallow: /admin/login
 Disallow: /delivery-partner
 Disallow: /api/
 
-Sitemap: /sitemap.xml
+Sitemap: https://chaipecharcha-kappa.vercel.app/sitemap.xml

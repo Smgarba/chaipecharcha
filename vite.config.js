@@ -19,7 +19,7 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
-      // Copies frontend/src/assets into dist/src/assets so asset URLs resolve cleanly in production builds.
+      // Copies frontend/src/assets into dist/src/assets and updates robots.txt/sitemap.xml with the active frontend URL.
       {
         name: 'copy-unbundled-src-assets',
         apply: 'build',
@@ -32,6 +32,23 @@ export default defineConfig(() => {
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, { recursive: true, force: true });
+          }
+          const rawSiteUrl = String(
+            process.env.VITE_SITE_URL ||
+              process.env.VITE_FRONTEND_URL ||
+              process.env.APP_URL ||
+              'https://chaipecharcha-kappa.vercel.app'
+          ).trim();
+          if (fs.existsSync(distDir) && /^https?:\/\//i.test(rawSiteUrl) && !rawSiteUrl.includes('MY_APP_URL')) {
+            const siteUrl = rawSiteUrl.replace(/\/+$/, '');
+            for (const fileName of ['robots.txt', 'sitemap.xml']) {
+              const targetFile = path.join(distDir, fileName);
+              if (fs.existsSync(targetFile)) {
+                const content = fs.readFileSync(targetFile, 'utf8');
+                const updated = content.replace(/https:\/\/chaipecharcha-kappa\.vercel\.app/g, siteUrl);
+                fs.writeFileSync(targetFile, updated, 'utf8');
+              }
+            }
           }
         },
       },

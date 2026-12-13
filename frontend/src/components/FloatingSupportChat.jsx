@@ -25,6 +25,39 @@ const FAQS = [
     a: "Create a free @chaipecharcha.in ID to share Tapri Stories, post 300-char ideas in Idea Arena, contribute step-by-step updates to Open Loops, launch Projects or Challenges, and lock versioned Ownership Agreements."
   }
 ];
+const CUSTOMER_SUPPORT_TEMPLATES = [
+  {
+    label: "Order Status / ETA",
+    subject: "Order Delivery Status & ETA Check",
+    message: "Hi team, please share the live kitchen/delivery ETA for my order."
+  },
+  {
+    label: "UTR / Payment Issue",
+    subject: "UPI / UTR Payment Verification Help",
+    message: "I completed the UPI payment and need help verifying my UTR number."
+  },
+  {
+    label: "Cancel / Coin Refund",
+    subject: "Order Cancellation & Wallet Coins Refund",
+    message: "I want to cancel my order / check my refunded Tapri Wallet Coins."
+  },
+  {
+    label: "Missing / Wrong Item",
+    subject: "Missing or Incorrect Item in Order",
+    message: "An item in my delivered order was missing or needs replacement."
+  },
+  {
+    label: "Bulk Hostel Order",
+    subject: "Late-Night Hostel Squad Bulk Order",
+    message: "Hi, we want to place a late-night group chai & snacks order for our hostel."
+  }
+];
+const CUSTOMER_QUICK_REPLIES = [
+  "Please share rider ETA",
+  "Re-submitted correct UTR",
+  "Switch order to COD please",
+  "Thanks, issue resolved!"
+];
 function FloatingSupportChat() {
   const { user, isAdmin } = useAuth();
   const location = useLocation();
@@ -228,22 +261,36 @@ function FloatingSupportChat() {
                   {isClosed ? <div className="mt-2 flex items-center justify-center gap-1.5 rounded-xl border border-stone-300 bg-stone-100 px-3 py-2 text-[11px] font-semibold text-stone-600 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300">
                       <Lock className="h-3.5 w-3.5" />
                       This ticket is closed. Start a new ticket if you need more help.
-                    </div> : <form onSubmit={handleSendReply} className="mt-2 flex gap-2">
-                      <input
-    type="text"
-    value={replyText}
-    onChange={(e) => setReplyText(e.target.value)}
-    placeholder="Write a message..."
-    className="flex-1 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs dark:border-stone-700 dark:bg-stone-950"
-  />
-                      <button
-    type="submit"
-    className="rounded-lg bg-stone-900 px-3 py-1.5 text-white dark:bg-amber-500 dark:text-stone-950"
-    aria-label="Send Message"
-  >
-                        <Send className="h-3.5 w-3.5" />
-                      </button>
-                    </form>}
+                    </div> : <div className="mt-2 space-y-1.5">
+                      <div className="flex flex-wrap gap-1">
+                        {CUSTOMER_QUICK_REPLIES.map((qr) => (
+                          <button
+                            key={qr}
+                            type="button"
+                            onClick={() => setReplyText(qr)}
+                            className="rounded-lg border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-900 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+                          >
+                            {qr}
+                          </button>
+                        ))}
+                      </div>
+                      <form onSubmit={handleSendReply} className="flex gap-2">
+                        <input
+                          type="text"
+                          value={replyText}
+                          onChange={(e) => setReplyText(e.target.value)}
+                          placeholder="Write a message..."
+                          className="flex-1 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs dark:border-stone-700 dark:bg-stone-950"
+                        />
+                        <button
+                          type="submit"
+                          className="rounded-lg bg-stone-900 px-3 py-1.5 text-white dark:bg-amber-500 dark:text-stone-950"
+                          aria-label="Send Message"
+                        >
+                          <Send className="h-3.5 w-3.5" />
+                        </button>
+                      </form>
+                    </div>}
                 </> : <form onSubmit={handleCreateTicket} className="space-y-2.5 overflow-y-auto">
                   {!user && <div className="flex gap-2">
                       <input
@@ -281,6 +328,32 @@ function FloatingSupportChat() {
                           </option>)}
                       </select>
                     </div>}
+
+                  <div>
+                    <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-stone-500">
+                      Quick Issue Templates (1-Tap Fill)
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {CUSTOMER_SUPPORT_TEMPLATES.map((tpl) => (
+                        <button
+                          key={tpl.label}
+                          type="button"
+                          onClick={() => {
+                            const ordPrefix = selectedOrderId ? `${selectedOrderId} — ` : "";
+                            setSubject(`${ordPrefix}${tpl.subject}`);
+                            setFirstMessage(
+                              selectedOrderId
+                                ? `${tpl.message} (Order: ${selectedOrderId})`
+                                : tpl.message
+                            );
+                          }}
+                          className="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[10px] font-semibold text-amber-900 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+                        >
+                          {tpl.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
 
                   <input
     type="text"
