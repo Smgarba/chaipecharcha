@@ -317,6 +317,18 @@ function AdminDashboardPanel() {
       (o) => o.orderNumber.toLowerCase().includes(q) || o.customerName.toLowerCase().includes(q) || o.area.toLowerCase().includes(q) || o.items.some((i) => i.name.toLowerCase().includes(q))
     );
   }, [data, topSearch]);
+  const menuCategories = useMemo(() => {
+    const base = [
+      "Signature Chai",
+      "Tapri Snacks",
+      "Indori Classics",
+      "Late-Night Bowls",
+      "Squad Combos",
+      "Cold Brews"
+    ];
+    const fromItems = (data?.menuItems || []).map((m) => m.category).filter(Boolean);
+    return Array.from(new Set([...base, ...fromItems]));
+  }, [data?.menuItems]);
   if (authLoading) {
     return <div className="p-10 text-center text-sm text-stone-500">Checking DB permissions...</div>;
   }
@@ -474,19 +486,6 @@ function AdminDashboardPanel() {
         };
       })
       .filter((a) => a.name);
-
-  const menuCategories = useMemo(() => {
-    const base = [
-      "Signature Chai",
-      "Tapri Snacks",
-      "Indori Classics",
-      "Late-Night Bowls",
-      "Squad Combos",
-      "Cold Brews"
-    ];
-    const fromItems = (data?.menuItems || []).map((m) => m.category).filter(Boolean);
-    return Array.from(new Set([...base, ...fromItems]));
-  }, [data?.menuItems]);
 
   const openCreateProductModal = () => {
     setProductModal({
