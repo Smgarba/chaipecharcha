@@ -80,32 +80,32 @@ function StoreFooter({ onOpenReferralModal }) {
     }))
     .filter((item) => Boolean(item.safeUrl));
 
-  return <footer className="mt-16 border-t border-stone-200 bg-stone-950 text-stone-300 dark:border-stone-800">
-      <div className="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
-        <div className="space-y-2.5">
+  return <footer className="mt-12 border-t border-stone-200 bg-stone-950 text-stone-300 sm:mt-16 dark:border-stone-800">
+      <div className="mx-auto grid max-w-7xl grid-cols-2 gap-x-5 gap-y-8 px-4 py-9 sm:gap-8 sm:px-6 sm:py-12 md:grid-cols-4">
+        <div className="col-span-2 flex flex-col items-center space-y-3 text-center md:col-span-1 md:items-start md:text-left">
           <div className="flex items-center gap-2 text-amber-400">
-            <BrandLogo className="h-7 w-7" />
-            <span className="font-display text-lg font-bold text-white">CHAI PE CHARCHA</span>
+            <BrandLogo className="h-7 w-7 shrink-0" />
+            <span className="font-display text-lg font-bold tracking-tight text-white">CHAI PE CHARCHA</span>
           </div>
           <p className="font-mono text-[11px] uppercase tracking-widest text-amber-400">
             Powered by ITN (Indori Tea Night)
           </p>
-          <p className="text-xs leading-relaxed text-stone-400">
+          <p className="max-w-sm text-xs leading-relaxed text-stone-400">
             Sirf Charcha Nahi, Ab Kuch Karna Hai! Late-night kulhad chai &amp; snacks across Indore (10 PM – 4 AM) + Open Idea-to-Execution Hub.
           </p>
           {onOpenReferralModal && <button
     type="button"
     onClick={onOpenReferralModal}
-    className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-bold text-stone-950 shadow-sm hover:bg-amber-400"
+    className="mt-1 inline-flex min-h-[44px] w-full max-w-xs items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-xs font-bold text-stone-950 shadow-sm transition hover:bg-amber-400 active:scale-[0.98] md:min-h-[38px] md:w-auto"
   >
-              <Gift className="h-3.5 w-3.5" />
-              Free Chai Referral (40 Wallet Coins)
+              <Gift className="h-4 w-4 shrink-0" />
+              <span>Free Chai Referral (40 Wallet Coins)</span>
             </button>}
-          {socialLinks.length > 0 && <div className="pt-2">
-              <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-stone-400">
+          {socialLinks.length > 0 && <div className="w-full pt-2">
+              <p className="mb-2.5 text-[10px] font-semibold uppercase tracking-widest text-stone-400">
                 Follow Chai Pe Charcha
               </p>
-              <div className="flex flex-wrap items-center gap-2" data-testid="footer-social-links">
+              <div className="flex flex-wrap items-center justify-center gap-2.5 md:justify-start" data-testid="footer-social-links">
                 {socialLinks.map((soc) => <a
     key={soc.id || `${soc.platform}-${soc.safeUrl}`}
     href={soc.safeUrl}
@@ -113,7 +113,7 @@ function StoreFooter({ onOpenReferralModal }) {
     rel="noopener noreferrer"
     aria-label={soc.label || soc.platform}
     title={soc.label || soc.platform}
-    className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-stone-800 bg-stone-900 text-amber-300 transition hover:-translate-y-0.5 hover:border-amber-500/70 hover:bg-amber-500 hover:text-stone-950"
+    className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-stone-800 bg-stone-900 text-amber-300 transition hover:-translate-y-0.5 hover:border-amber-500/70 hover:bg-amber-500 hover:text-stone-950 active:scale-95 md:h-9 md:w-9"
   >
                     <SocialPlatformIcon platform={soc.platform} />
                   </a>)}
@@ -121,36 +121,36 @@ function StoreFooter({ onOpenReferralModal }) {
             </div>}
         </div>
 
-        <div>
-          <h4 className="text-xs font-semibold uppercase tracking-wider text-white">Indore Late-Night Zones</h4>
-          <ul className="mt-3 space-y-2 text-xs text-stone-400">
-            <li><Link to="/indore/vijay-nagar" className="hover:text-amber-400">Vijay Nagar &amp; Scheme 54</Link></li>
-            <li><Link to="/indore/bhawarkuan" className="hover:text-amber-400">Bhawarkuan &amp; Hostels</Link></li>
-            <li><Link to="/indore/sarafa" className="hover:text-amber-400">Sarafa &amp; Old Palasia</Link></li>
+        <div className="col-span-1">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-white">Indore Zones</h4>
+          <ul className="mt-2.5 space-y-1 text-xs text-stone-400">
+            <li><Link to="/indore/vijay-nagar" className="inline-flex min-h-[36px] items-center py-1 hover:text-amber-400">Vijay Nagar &amp; Scheme 54</Link></li>
+            <li><Link to="/indore/bhawarkuan" className="inline-flex min-h-[36px] items-center py-1 hover:text-amber-400">Bhawarkuan &amp; Hostels</Link></li>
+            <li><Link to="/indore/sarafa" className="inline-flex min-h-[36px] items-center py-1 hover:text-amber-400">Sarafa &amp; Old Palasia</Link></li>
           </ul>
         </div>
 
-        <div>
-          <h4 className="text-xs font-semibold uppercase tracking-wider text-white">Charcha Collaboration</h4>
-          <ul className="mt-3 space-y-2 text-xs text-stone-400">
-            <li><Link to="/community" className="hover:text-amber-400">Open Community Feed</Link></li>
-            <li><Link to="/community?tab=ideas" className="hover:text-amber-400">Idea Arena (300-Char Pitch)</Link></li>
-            <li><Link to="/community?tab=projects" className="hover:text-amber-400">Open Loops &amp; Projects</Link></li>
-            <li><Link to="/community?tab=agreements" className="hover:text-amber-400">IP &amp; Revenue Agreements</Link></li>
+        <div className="col-span-1">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-white">Charcha Hub</h4>
+          <ul className="mt-2.5 space-y-1 text-xs text-stone-400">
+            <li><Link to="/community" className="inline-flex min-h-[36px] items-center py-1 hover:text-amber-400">Open Community Feed</Link></li>
+            <li><Link to="/community?tab=ideas" className="inline-flex min-h-[36px] items-center py-1 hover:text-amber-400">Idea Arena (300-Char)</Link></li>
+            <li><Link to="/community?tab=projects" className="inline-flex min-h-[36px] items-center py-1 hover:text-amber-400">Open Loops &amp; Projects</Link></li>
+            <li><Link to="/community?tab=agreements" className="inline-flex min-h-[36px] items-center py-1 hover:text-amber-400">IP &amp; Agreements</Link></li>
           </ul>
         </div>
 
-        <div>
+        <div className="col-span-2 border-t border-stone-900 pt-5 md:col-span-1 md:border-t-0 md:pt-0">
           <h4 className="text-xs font-semibold uppercase tracking-wider text-white">Orders &amp; Operations</h4>
-          <ul className="mt-3 space-y-2 text-xs text-stone-400">
-            <li><Link to="/orders" className="hover:text-amber-400">Track &amp; Repeat Orders</Link></li>
-            <li><Link to="/delivery-partner" className="hover:text-amber-400">Delivery Partner Portal</Link></li>
-            <li><Link to="/refund-policy" className="hover:text-amber-400">Refund &amp; Cancellation Policy</Link></li>
-            <li><Link to="/admin/login" className="hover:text-amber-400">Staff &amp; Ops Sign In</Link></li>
+          <ul className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-stone-400 md:grid-cols-1">
+            <li><Link to="/orders" className="inline-flex min-h-[36px] items-center py-1 hover:text-amber-400">Track &amp; Repeat Orders</Link></li>
+            <li><Link to="/delivery-partner" className="inline-flex min-h-[36px] items-center py-1 hover:text-amber-400">Delivery Partner Portal</Link></li>
+            <li><Link to="/refund-policy" className="inline-flex min-h-[36px] items-center py-1 hover:text-amber-400">Refund &amp; Cancellation</Link></li>
+            <li><Link to="/admin/login" className="inline-flex min-h-[36px] items-center py-1 hover:text-amber-400">Staff &amp; Ops Sign In</Link></li>
           </ul>
         </div>
       </div>
-      <div className="border-t border-stone-800 px-4 py-4 text-center text-[11px] text-stone-500">
+      <div className="border-t border-stone-800 px-4 pt-4 pb-24 text-center text-[11px] leading-relaxed text-stone-500 lg:pb-5">
         © {(/* @__PURE__ */ new Date()).getFullYear()} CHAI PE CHARCHA — POWERED BY ITN · @chaipecharcha.in · Indore, MP
       </div>
     </footer>;
