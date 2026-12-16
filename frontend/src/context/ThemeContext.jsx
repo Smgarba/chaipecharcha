@@ -153,6 +153,16 @@ function ThemeProvider({ children }) {
     socket.on("slides:updated", onSlides);
     socket.on("music:updated", onMusic);
     socket.on("stats:users", onUserStats);
+    socket.on("connect", reloadBootstrap);
+    let lastFocusSync = Date.now();
+    const onFocusOrVisible = () => {
+      if (document.visibilityState && document.visibilityState !== "visible") return;
+      if (Date.now() - lastFocusSync < 5e3) return;
+      lastFocusSync = Date.now();
+      reloadBootstrap();
+    };
+    window.addEventListener("focus", onFocusOrVisible);
+    document.addEventListener("visibilitychange", onFocusOrVisible);
     return () => {
       socket.off("theme:updated", onTheme);
       socket.off("store:updated", onStore);
@@ -161,6 +171,9 @@ function ThemeProvider({ children }) {
       socket.off("slides:updated", onSlides);
       socket.off("music:updated", onMusic);
       socket.off("stats:users", onUserStats);
+      socket.off("connect", reloadBootstrap);
+      window.removeEventListener("focus", onFocusOrVisible);
+      document.removeEventListener("visibilitychange", onFocusOrVisible);
     };
   }, [reloadBootstrap]);
   const safeTheme = festivalTheme || DEFAULT_THEME;
@@ -177,6 +190,7 @@ function ThemeProvider({ children }) {
     value={{
       loading,
       storeSettings,
+      setStoreSettings,
       festivalTheme,
       festivalStyles,
       festivalPresets,

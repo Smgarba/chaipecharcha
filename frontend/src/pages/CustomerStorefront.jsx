@@ -22,6 +22,7 @@ import {
 import { DirectUpiModal } from "../components/DirectUpiModal.jsx";
 import { FoodVisual } from "../components/FoodVisual.jsx";
 import { SeoHead } from "../components/SeoHead.jsx";
+import { SocialMediaIconsBar } from "../components/SocialMediaIconsBar.jsx";
 import { StoreFooter } from "../components/StoreFooter.jsx";
 import { TapriStoriesSection } from "../components/TapriStoriesSection.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -505,6 +506,7 @@ function CustomerStorefront({
                 <span>·</span>
                 <Link to="/indore/sarafa" className="hover:underline">Sarafa</Link>
               </div>
+              <SocialMediaIconsBar variant="hero" testId="storefront-social-links" />
             </div>
           </div>
 

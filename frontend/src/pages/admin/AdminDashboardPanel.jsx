@@ -52,6 +52,7 @@ import {
   X
 } from "lucide-react";
 import { SeoHead } from "../../components/SeoHead.jsx";
+import { SocialPlatformIcon, safeExternalUrl } from "../../components/SocialMediaIconsBar.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { useStoreBootstrap } from "../../context/ThemeContext.jsx";
 import { apiRequest, getSocket } from "../../services/api.js";
@@ -59,7 +60,7 @@ import { downloadCsv } from "../../utils/exportReports.js";
 import { playMusicPreview, playOrderChime, stopMusicPreview } from "../../utils/soundAlert.js";
 function AdminDashboardPanel() {
   const { user, loading: authLoading, isAdmin } = useAuth();
-  const { reloadBootstrap, festivalStyles } = useStoreBootstrap();
+  const { reloadBootstrap, setStoreSettings, festivalStyles } = useStoreBootstrap();
   const [tab, setTab] = useState("overview");
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -153,6 +154,8 @@ function AdminDashboardPanel() {
   const [newSocialPlatform, setNewSocialPlatform] = useState("instagram");
   const [newSocialLabel, setNewSocialLabel] = useState("");
   const [newSocialUrl, setNewSocialUrl] = useState("");
+  const [socialBusy, setSocialBusy] = useState(false);
+  const socialLinksDirtyRef = useRef(false);
   const [activityAreaFilter, setActivityAreaFilter] = useState("all");
   const [activitySearch, setActivitySearch] = useState("");
   const [newProjTitle, setNewProjTitle] = useState("");
@@ -181,7 +184,9 @@ function AdminDashboardPanel() {
       setOutletMinSubtotal(String(res.storeSettings.minOrderSubtotal));
       setOutletUpiVpa(res.storeSettings.upiVpa);
       setOutletUpiPayee(res.storeSettings.upiPayeeName);
-      setSocialLinksDraft(Array.isArray(res.storeSettings.socialLinks) ? res.storeSettings.socialLinks : []);
+      if (!socialLinksDirtyRef.current) {
+        setSocialLinksDraft(Array.isArray(res.storeSettings.socialLinks) ? res.storeSettings.socialLinks : []);
+      }
       if (!selectedTicketId && res.supportTickets.length > 0) {
         setSelectedTicketId(res.supportTickets[0].id);
       }
@@ -213,6 +218,7 @@ function AdminDashboardPanel() {
     const onRefresh = () => loadOverview();
     socket.on("order:created", onNewOrder);
     socket.on("orders:updated", onRefresh);
+    socket.on("store:updated", onRefresh);
     socket.on("delivery:partners_updated", onRefresh);
     socket.on("support:message", onRefresh);
     socket.on("support:ticket_created", onRefresh);
@@ -226,6 +232,7 @@ function AdminDashboardPanel() {
     return () => {
       socket.off("order:created", onNewOrder);
       socket.off("orders:updated", onRefresh);
+      socket.off("store:updated", onRefresh);
       socket.off("delivery:partners_updated", onRefresh);
       socket.off("support:message", onRefresh);
       socket.off("support:ticket_created", onRefresh);
@@ -410,12 +417,25 @@ function AdminDashboardPanel() {
     }
   };
   const patchStoreSettings = async (patch) => {
-    await apiRequest("/api/admin/store-settings", {
-      method: "PATCH",
-      body: JSON.stringify(patch)
-    });
-    await Promise.all([loadOverview(), reloadBootstrap()]);
-    notify("Store settings synced live");
+    try {
+      const res = await apiRequest("/api/admin/store-settings", {
+        method: "PATCH",
+        body: JSON.stringify(patch)
+      });
+      if (res?.storeSettings) {
+        setStoreSettings(res.storeSettings);
+        if (Array.isArray(res.storeSettings.socialLinks)) {
+          socialLinksDirtyRef.current = false;
+          setSocialLinksDraft(res.storeSettings.socialLinks);
+        }
+      }
+      await Promise.all([loadOverview(), reloadBootstrap()]);
+      notify("Store settings synced live");
+      return true;
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Unable to save store settings");
+      return false;
+    }
   };
   const applyThemePreset = async (presetKey) => {
     await apiRequest("/api/admin/theme", {
@@ -3543,57 +3563,69 @@ function AdminDashboardPanel() {
                 </div>
               </div>
 
-              {/* Footer Social Media Links Management */}
+              {/* Footer & User Page Social Media Links Management */}
               <div className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="flex items-center gap-2 font-display text-lg font-bold">
                       <Share2 className="h-5 w-5 text-amber-700" />
-                      Footer Social Media Links
+                      Social Media Links (User Page &amp; Footer)
                     </h2>
                     <p className="text-xs text-stone-500">
-                      Add, edit, or remove social media icons displayed live in the website footer. Only valid http/https links are published.
+                      Add full URLs, domain links, @handles, or WhatsApp numbers. Icons appear live on the customer page and website footer.
                     </p>
                   </div>
                   <button
     type="button"
+    disabled={socialBusy}
     onClick={async () => {
-      await patchStoreSettings({ socialLinks: socialLinksDraft });
+      setSocialBusy(true);
+      try {
+        await patchStoreSettings({ socialLinks: socialLinksDraft });
+      } finally {
+        setSocialBusy(false);
+      }
     }}
-    className="inline-flex items-center gap-1.5 rounded-xl bg-amber-700 px-4 py-2 text-xs font-bold text-white hover:bg-amber-800"
+    className="inline-flex items-center gap-1.5 rounded-xl bg-amber-700 px-4 py-2 text-xs font-bold text-white hover:bg-amber-800 disabled:opacity-50"
   >
                     <Check className="h-4 w-4" />
-                    Save Footer Social Links
+                    Save All Social Links
                   </button>
                 </div>
 
                 <form
     onSubmit={async (e) => {
       e.preventDefault();
-      const rawUrl = newSocialUrl.trim();
-      let validUrl = "";
-      try {
-        const parsed = new URL(rawUrl);
-        if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-          validUrl = parsed.toString();
-        }
-      } catch {
-      }
-      if (!validUrl) {
-        notify("Please enter a valid https:// or http:// URL");
+      if (!newSocialUrl.trim()) {
+        notify("Please enter a link, @handle, or WhatsApp number");
         return;
       }
-      const nextEntry = {
-        id: `soc_${Date.now().toString(36)}`,
-        platform: newSocialPlatform,
-        label: newSocialLabel.trim() || newSocialPlatform.charAt(0).toUpperCase() + newSocialPlatform.slice(1),
-        url: validUrl
-      };
-      const updatedList = [...socialLinksDraft, nextEntry];
-      setSocialLinksDraft(updatedList);
-      setNewSocialLabel("");
-      setNewSocialUrl("");
-      await patchStoreSettings({ socialLinks: updatedList });
+      setSocialBusy(true);
+      try {
+        const res = await apiRequest("/api/admin/social-links", {
+          method: "POST",
+          body: JSON.stringify({
+            platform: newSocialPlatform,
+            label: newSocialLabel.trim() || undefined,
+            url: newSocialUrl.trim()
+          })
+        });
+        socialLinksDirtyRef.current = false;
+        if (Array.isArray(res?.socialLinks)) {
+          setSocialLinksDraft(res.socialLinks);
+        }
+        if (res?.storeSettings) {
+          setStoreSettings(res.storeSettings);
+        }
+        setNewSocialLabel("");
+        setNewSocialUrl("");
+        await Promise.all([loadOverview(), reloadBootstrap()]);
+        notify("Social link added and published live!");
+      } catch (err) {
+        notify(err instanceof Error ? err.message : "Unable to add social link");
+      } finally {
+        setSocialBusy(false);
+      }
     }}
     className="grid gap-3 rounded-xl border border-stone-200 bg-stone-50 p-3.5 sm:grid-cols-12 dark:border-stone-800 dark:bg-stone-950"
   >
@@ -3626,37 +3658,59 @@ function AdminDashboardPanel() {
   />
                   </div>
                   <div className="sm:col-span-4">
-                    <label className="block text-[11px] font-semibold">Full URL (https://...)</label>
+                    <label className="block text-[11px] font-semibold">Link / @handle / WhatsApp No.</label>
                     <input
-    type="url"
+    type="text"
     required
     value={newSocialUrl}
     onChange={(e) => setNewSocialUrl(e.target.value)}
-    placeholder="https://instagram.com/chaipecharcha"
+    placeholder={newSocialPlatform === "whatsapp" ? "9826000001 or https://wa.me/..." : "https://instagram.com/chaipecharcha or @handle"}
     className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
   />
                   </div>
                   <div className="flex items-end sm:col-span-2">
                     <button
     type="submit"
-    className="inline-flex w-full items-center justify-center gap-1 rounded-lg bg-stone-900 px-3 py-2 text-xs font-bold text-white hover:bg-amber-700 dark:bg-amber-500 dark:text-stone-950"
+    disabled={socialBusy}
+    className="inline-flex w-full items-center justify-center gap-1 rounded-lg bg-stone-900 px-3 py-2 text-xs font-bold text-white hover:bg-amber-700 disabled:opacity-50 dark:bg-amber-500 dark:text-stone-950"
   >
                       <Plus className="h-3.5 w-3.5" />
-                      Add Link
+                      {socialBusy ? "Adding..." : "Add Link"}
                     </button>
                   </div>
                 </form>
 
+                {socialLinksDraft.length > 0 && <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 dark:border-amber-900/50 dark:bg-amber-950/20">
+                    <span className="text-[11px] font-bold text-amber-900 dark:text-amber-200">Live Icon Preview:</span>
+                    {socialLinksDraft.map((soc, idx) => {
+                      const safeUrl = safeExternalUrl(soc.url);
+                      return <span
+    key={soc.id || `prev-${idx}`}
+    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-stone-800 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100"
+    title={safeUrl || soc.url}
+  >
+                          <SocialPlatformIcon platform={soc.platform} className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" />
+                          <span>{soc.label || soc.platform}</span>
+                        </span>;
+                    })}
+                  </div>}
+
                 {socialLinksDraft.length === 0 ? <p className="rounded-xl border border-dashed border-stone-300 p-4 text-center text-xs text-stone-500 dark:border-stone-700">
-                    No social media links configured yet. Add one above to display its icon in the footer.
+                    No social media links configured yet. Add one above to display its icon on the user page and footer.
                   </p> : <div className="space-y-2">
-                    {socialLinksDraft.map((soc, idx) => <div
+                    {socialLinksDraft.map((soc, idx) => {
+                      const safeHref = safeExternalUrl(soc.url);
+                      return <div
     key={soc.id || `${soc.platform}-${idx}`}
     className="flex flex-wrap items-center gap-2 rounded-xl border border-stone-200 bg-stone-50/70 p-3 dark:border-stone-800 dark:bg-stone-950"
   >
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                          <SocialPlatformIcon platform={soc.platform} className="h-4 w-4" />
+                        </span>
                         <select
     value={soc.platform || "website"}
     onChange={(e) => {
+      socialLinksDirtyRef.current = true;
       const next = socialLinksDraft.map((item, i) => i === idx ? { ...item, platform: e.target.value } : item);
       setSocialLinksDraft(next);
     }}
@@ -3676,6 +3730,7 @@ function AdminDashboardPanel() {
     type="text"
     value={soc.label || ""}
     onChange={(e) => {
+      socialLinksDirtyRef.current = true;
       const next = socialLinksDraft.map((item, i) => i === idx ? { ...item, label: e.target.value } : item);
       setSocialLinksDraft(next);
     }}
@@ -3683,17 +3738,52 @@ function AdminDashboardPanel() {
     className="w-32 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs dark:border-stone-700 dark:bg-stone-900"
   />
                         <input
-    type="url"
+    type="text"
     value={soc.url || ""}
     onChange={(e) => {
+      socialLinksDirtyRef.current = true;
       const next = socialLinksDraft.map((item, i) => i === idx ? { ...item, url: e.target.value } : item);
       setSocialLinksDraft(next);
     }}
-    placeholder="https://..."
+    placeholder="https://... or @handle"
     className="min-w-[180px] flex-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 font-mono text-xs dark:border-stone-700 dark:bg-stone-900"
   />
-                        {/^https?:\/\//i.test(String(soc.url || "").trim()) && <a
-    href={String(soc.url).trim()}
+                        <button
+    type="button"
+    disabled={socialBusy}
+    onClick={async () => {
+      setSocialBusy(true);
+      try {
+        if (soc.id) {
+          const res = await apiRequest(`/api/admin/social-links/${soc.id}`, {
+            method: "PATCH",
+            body: JSON.stringify({
+              platform: soc.platform,
+              label: soc.label,
+              url: soc.url
+            })
+          });
+          socialLinksDirtyRef.current = false;
+          if (Array.isArray(res?.socialLinks)) setSocialLinksDraft(res.socialLinks);
+          if (res?.storeSettings) setStoreSettings(res.storeSettings);
+          await Promise.all([loadOverview(), reloadBootstrap()]);
+          notify("Social link updated!");
+        } else {
+          await patchStoreSettings({ socialLinks: socialLinksDraft });
+        }
+      } catch (err) {
+        notify(err instanceof Error ? err.message : "Unable to update social link");
+      } finally {
+        setSocialBusy(false);
+      }
+    }}
+    className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300"
+  >
+                          <Check className="h-3 w-3" />
+                          Save
+                        </button>
+                        {safeHref && <a
+    href={safeHref}
     target="_blank"
     rel="noopener noreferrer"
     className="inline-flex items-center gap-1 rounded-lg border border-stone-300 px-2.5 py-1.5 text-[11px] font-semibold text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:text-stone-300"
@@ -3703,17 +3793,37 @@ function AdminDashboardPanel() {
                         </a>}
                         <button
     type="button"
+    disabled={socialBusy}
     onClick={async () => {
-      const updated = socialLinksDraft.filter((_, i) => i !== idx);
-      setSocialLinksDraft(updated);
-      await patchStoreSettings({ socialLinks: updated });
+      setSocialBusy(true);
+      try {
+        if (soc.id) {
+          const res = await apiRequest(`/api/admin/social-links/${soc.id}`, {
+            method: "DELETE"
+          });
+          socialLinksDirtyRef.current = false;
+          if (Array.isArray(res?.socialLinks)) setSocialLinksDraft(res.socialLinks);
+          if (res?.storeSettings) setStoreSettings(res.storeSettings);
+          await Promise.all([loadOverview(), reloadBootstrap()]);
+          notify("Social link removed!");
+        } else {
+          const updated = socialLinksDraft.filter((_, i) => i !== idx);
+          setSocialLinksDraft(updated);
+          await patchStoreSettings({ socialLinks: updated });
+        }
+      } catch (err) {
+        notify(err instanceof Error ? err.message : "Unable to delete social link");
+      } finally {
+        setSocialBusy(false);
+      }
     }}
-    className="inline-flex items-center gap-1 rounded-lg border border-red-300 bg-red-50 px-2.5 py-1.5 text-[11px] font-bold text-red-700 hover:bg-red-100 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+    className="inline-flex items-center gap-1 rounded-lg border border-red-300 bg-red-50 px-2.5 py-1.5 text-[11px] font-bold text-red-700 hover:bg-red-100 disabled:opacity-50 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
   >
                           <Trash2 className="h-3 w-3" />
                           Delete
                         </button>
-                      </div>)}
+                      </div>;
+                    })}
                   </div>}
               </div>
             </div>}

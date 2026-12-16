@@ -2107,6 +2107,56 @@
   ],
   "auditLogs": [
     {
+      "id": "aud_5f726de0",
+      "actorId": "usr_admin_1",
+      "actorName": "Aarav Joshi",
+      "actorRole": "admin",
+      "action": "SOCIAL_LINK_DELETED",
+      "target": "Test WA",
+      "timestamp": "2026-12-16T20:45:27.987Z",
+      "details": "https://wa.me/919826012345"
+    },
+    {
+      "id": "aud_d3f3246b",
+      "actorId": "usr_admin_1",
+      "actorName": "Aarav Joshi",
+      "actorRole": "admin",
+      "action": "SOCIAL_LINK_DELETED",
+      "target": "Test IG",
+      "timestamp": "2026-12-16T20:45:27.983Z",
+      "details": "https://instagram.com/chai_updated"
+    },
+    {
+      "id": "aud_c9369adf",
+      "actorId": "usr_admin_1",
+      "actorName": "Aarav Joshi",
+      "actorRole": "admin",
+      "action": "SOCIAL_LINK_UPDATED",
+      "target": "Test IG",
+      "timestamp": "2026-12-16T20:45:27.977Z",
+      "details": "instagram: https://instagram.com/chai_updated"
+    },
+    {
+      "id": "aud_0a97eb6b",
+      "actorId": "usr_admin_1",
+      "actorName": "Aarav Joshi",
+      "actorRole": "admin",
+      "action": "SOCIAL_LINK_ADDED",
+      "target": "Test WA",
+      "timestamp": "2026-12-16T20:45:27.955Z",
+      "details": "whatsapp: https://wa.me/919826012345"
+    },
+    {
+      "id": "aud_56aad962",
+      "actorId": "usr_admin_1",
+      "actorName": "Aarav Joshi",
+      "actorRole": "admin",
+      "action": "SOCIAL_LINK_ADDED",
+      "target": "Test IG",
+      "timestamp": "2026-12-16T20:45:27.944Z",
+      "details": "instagram: https://instagram.com/chai_indore_test"
+    },
+    {
       "id": "aud_a124608d",
       "actorId": "usr_admin_1",
       "actorName": "Aarav Joshi",
@@ -2916,6 +2966,16 @@
   ],
   "activities": [
     {
+      "id": "act_92090a2e",
+      "userId": "usr_admin_1",
+      "actorName": "Aarav Joshi",
+      "actorHandle": "admin@chaipecharcha.in",
+      "area": "auth",
+      "action": "USER_LOGIN",
+      "summary": "admin@chaipecharcha.in signed in",
+      "at": "2026-12-16T20:45:27.924Z"
+    },
+    {
       "id": "act_03cde9d5",
       "userId": "usr_0b25923a",
       "actorName": "Priya Verma",
@@ -3247,6 +3307,13 @@
     }
   ],
   "sessions": [
+    {
+      "id": "sess_137c48e9-c",
+      "tokenHash": "1ee77be4e8265ef0628c78112138fe48ccc6162831b663d12a29375cd16dc26f",
+      "userId": "usr_admin_1",
+      "expiresAt": 1800045927922,
+      "createdAt": "2026-12-16T20:45:27.922Z"
+    },
     {
       "id": "sess_7bb6b1c2-c",
       "tokenHash": "1b2a861fd9a667e1dfe3af4988bcd14d5a0d3fb3d36bf172ab1f075bfba1d281",

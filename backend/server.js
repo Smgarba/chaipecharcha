@@ -1953,15 +1953,45 @@ async function startServer() {
     "telegram",
     "website"
   ]);
-  const sanitizeSocialLinkUrl = (raw) => {
+  const sanitizeSocialLinkUrl = (raw, platform = "website") => {
     const str = String(raw || "").trim();
     if (!str) return "";
     if (/^(javascript|data|vbscript|file):/i.test(str)) return "";
+    if (platform === "whatsapp" && /^\+?[\d\s\-()]{8,16}$/.test(str)) {
+      const digits = str.replace(/\D/g, "");
+      if (digits.length >= 10 && digits.length <= 15) {
+        const withCc = digits.length === 10 ? `91${digits}` : digits;
+        return `https://wa.me/${withCc}`;
+      }
+    }
+    if (str.startsWith("@") && !str.includes("/")) {
+      const handle = str.slice(1).replace(/[^a-zA-Z0-9._-]/g, "");
+      if (handle.length >= 2) {
+        switch (platform) {
+          case "instagram":
+            return `https://instagram.com/${handle}`;
+          case "youtube":
+            return `https://youtube.com/@${handle}`;
+          case "twitter":
+            return `https://x.com/${handle}`;
+          case "threads":
+            return `https://threads.net/@${handle}`;
+          case "telegram":
+            return `https://t.me/${handle}`;
+          case "facebook":
+            return `https://facebook.com/${handle}`;
+          case "linkedin":
+            return `https://linkedin.com/in/${handle}`;
+          default:
+            break;
+        }
+      }
+    }
     const candidate = /^https?:\/\//i.test(str) ? str : str.includes(".") ? `https://${str}` : "";
     if (!candidate) return "";
     try {
       const parsed = new URL(candidate);
-      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      if ((parsed.protocol === "http:" || parsed.protocol === "https:") && parsed.hostname.includes(".")) {
         return parsed.toString().slice(0, 500);
       }
     } catch {
@@ -1969,6 +1999,95 @@ async function startServer() {
     }
     return "";
   };
+  const DEFAULT_PLATFORM_LABELS = {
+    instagram: "Instagram",
+    facebook: "Facebook",
+    youtube: "YouTube",
+    whatsapp: "WhatsApp",
+    twitter: "X (Twitter)",
+    linkedin: "LinkedIn",
+    threads: "Threads",
+    telegram: "Telegram",
+    website: "Website"
+  };
+  app.get("/api/social-links", (_req, res) => {
+    const list = Array.isArray(store.db.storeSettings?.socialLinks) ? store.db.storeSettings.socialLinks : [];
+    res.json({ socialLinks: list });
+  });
+  app.post("/api/admin/social-links", requireAuth, requireAdmin, (req, res) => {
+    const platformRaw = String(req.body?.platform || "website").trim().toLowerCase();
+    const platform = ALLOWED_SOCIAL_PLATFORMS.has(platformRaw) ? platformRaw : "website";
+    const safeUrl = sanitizeSocialLinkUrl(req.body?.url, platform);
+    if (!safeUrl) {
+      res.status(400).json({ error: "Valid social URL, @handle, or WhatsApp number is required (e.g. https://instagram.com/yourpage)." });
+      return;
+    }
+    const label = String(req.body?.label || DEFAULT_PLATFORM_LABELS[platform] || platform).trim().slice(0, 40) || DEFAULT_PLATFORM_LABELS[platform] || platform;
+    if (!Array.isArray(store.db.storeSettings.socialLinks)) {
+      store.db.storeSettings.socialLinks = [];
+    }
+    const entry = {
+      id: `soc_${crypto.randomUUID().slice(0, 8)}`,
+      platform,
+      label,
+      url: safeUrl
+    };
+    store.db.storeSettings.socialLinks.push(entry);
+    recordAudit(req.authUser, "SOCIAL_LINK_ADDED", label, `${platform}: ${safeUrl}`);
+    store.save();
+    io.emit("store:updated", { storeSettings: store.db.storeSettings });
+    res.status(201).json({
+      socialLink: entry,
+      socialLinks: store.db.storeSettings.socialLinks,
+      storeSettings: store.db.storeSettings
+    });
+  });
+  app.patch("/api/admin/social-links/:id", requireAuth, requireAdmin, (req, res) => {
+    const list = Array.isArray(store.db.storeSettings.socialLinks) ? store.db.storeSettings.socialLinks : [];
+    const target = list.find((item) => item.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: "Social link not found." });
+      return;
+    }
+    const platformRaw = String(req.body?.platform || target.platform || "website").trim().toLowerCase();
+    const platform = ALLOWED_SOCIAL_PLATFORMS.has(platformRaw) ? platformRaw : "website";
+    const safeUrl = sanitizeSocialLinkUrl(req.body?.url ?? target.url, platform);
+    if (!safeUrl) {
+      res.status(400).json({ error: "Valid http/https URL, @handle, or WhatsApp number is required." });
+      return;
+    }
+    target.platform = platform;
+    target.url = safeUrl;
+    if (typeof req.body?.label === "string") {
+      target.label = req.body.label.trim().slice(0, 40) || DEFAULT_PLATFORM_LABELS[platform] || platform;
+    }
+    recordAudit(req.authUser, "SOCIAL_LINK_UPDATED", target.label, `${target.platform}: ${target.url}`);
+    store.save();
+    io.emit("store:updated", { storeSettings: store.db.storeSettings });
+    res.json({
+      socialLink: target,
+      socialLinks: store.db.storeSettings.socialLinks,
+      storeSettings: store.db.storeSettings
+    });
+  });
+  app.delete("/api/admin/social-links/:id", requireAuth, requireAdmin, (req, res) => {
+    const list = Array.isArray(store.db.storeSettings.socialLinks) ? store.db.storeSettings.socialLinks : [];
+    const idx = list.findIndex((item) => item.id === req.params.id);
+    if (idx === -1) {
+      res.status(404).json({ error: "Social link not found." });
+      return;
+    }
+    const [removed] = list.splice(idx, 1);
+    store.db.storeSettings.socialLinks = list;
+    recordAudit(req.authUser, "SOCIAL_LINK_DELETED", removed?.label || req.params.id, removed?.url || "");
+    store.save();
+    io.emit("store:updated", { storeSettings: store.db.storeSettings });
+    res.json({
+      deletedId: req.params.id,
+      socialLinks: store.db.storeSettings.socialLinks,
+      storeSettings: store.db.storeSettings
+    });
+  });
   app.patch("/api/admin/store-settings", requireAuth, requireAdmin, (req, res) => {
     const s = store.db.storeSettings;
     if (typeof req.body?.isKitchenOpen === "boolean") s.isKitchenOpen = req.body.isKitchenOpen;
@@ -1987,10 +2106,13 @@ async function startServer() {
         if (!item || typeof item !== "object") continue;
         const platformRaw = String(item.platform || "website").trim().toLowerCase();
         const platform = ALLOWED_SOCIAL_PLATFORMS.has(platformRaw) ? platformRaw : "website";
-        const safeUrl = sanitizeSocialLinkUrl(item.url);
-        if (!safeUrl) continue;
-        const label = String(item.label || platform).trim().slice(0, 40) || platform;
-        const id = String(item.id || `soc_${crypto.randomUUID().slice(0, 6)}`).trim().slice(0, 32);
+        const safeUrl = sanitizeSocialLinkUrl(item.url, platform);
+        if (!safeUrl) {
+          res.status(400).json({ error: `Invalid social URL for "${item.label || platform}": ${item.url || "(empty)"}` });
+          return;
+        }
+        const label = String(item.label || DEFAULT_PLATFORM_LABELS[platform] || platform).trim().slice(0, 40) || platform;
+        const id = String(item.id || `soc_${crypto.randomUUID().slice(0, 8)}`).trim().slice(0, 32);
         cleaned.push({ id, platform, label, url: safeUrl });
       }
       s.socialLinks = cleaned;
