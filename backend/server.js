@@ -9,6 +9,8 @@ import { getMongoStatus } from "./config/db.js";
 import {
   AGREEMENT_TEMPLATE_SECTIONS,
   FESTIVAL_PRESETS,
+  deriveCardExpiry,
+  generateUniqueLoyaltyCardNumber,
   hashPassword,
   isAdminRole,
   PROFESSIONAL_FIELDS,
@@ -99,13 +101,47 @@ function clearSessionCookie(res) {
   ];
   res.setHeader("Set-Cookie", attrs.join("; "));
 }
+function hashSessionToken(token) {
+  return crypto.createHash("sha256").update(String(token || "")).digest("hex");
+}
+function issuePersistentSession(userId) {
+  const token = signToken(userId);
+  const now = Date.now();
+  const expiresAt = now + 30 * 24 * 60 * 60 * 1e3;
+  if (!Array.isArray(store.db.sessions)) store.db.sessions = [];
+  store.db.sessions = store.db.sessions.filter((s) => Number(s.expiresAt) > now).slice(0, 499);
+  store.db.sessions.unshift({
+    id: `sess_${crypto.randomUUID().slice(0, 10)}`,
+    tokenHash: hashSessionToken(token),
+    userId,
+    expiresAt,
+    createdAt: new Date(now).toISOString()
+  });
+  return token;
+}
 function attachUser(req, _res, next) {
   const token = extractToken(req);
-  const payload = verifyToken(token);
-  if (payload) {
-    const found = store.db.users.find((u) => u.id === payload.uid);
-    if (found) {
-      req.authUser = found;
+  if (token) {
+    const payload = verifyToken(token);
+    if (payload) {
+      const found = store.db.users.find((u) => u.id === payload.uid);
+      if (found && !found.isBlocked) {
+        req.authUser = found;
+        req.authToken = token;
+      }
+    } else if (Array.isArray(store.db.sessions)) {
+      const tokenDigest = hashSessionToken(token);
+      const sess = store.db.sessions.find(
+        (s) => s.tokenHash === tokenDigest && Number(s.expiresAt) > Date.now()
+      );
+      if (sess) {
+        const found = store.db.users.find((u) => u.id === sess.userId);
+        if (found && !found.isBlocked) {
+          req.authUser = found;
+          req.authToken = token;
+          req.sessionRecovered = true;
+        }
+      }
     }
   }
   next();
@@ -397,6 +433,9 @@ async function startServer() {
       res.json({ user: null });
       return;
     }
+    if (req.sessionRecovered && req.authToken) {
+      setSessionCookie(res, req.authToken);
+    }
     res.json({ user: sanitizeUser(req.authUser) });
   });
   app.post("/api/auth/register", (req, res) => {
@@ -441,6 +480,15 @@ async function startServer() {
     const newUserId = `usr_${crypto.randomUUID().slice(0, 8)}`;
     const otp = generateWhatsAppOtp();
     const suspicious = isSuspiciousPhone(cleanPhone);
+    const createdIso = (/* @__PURE__ */ new Date()).toISOString();
+    const existingCardNumbers = new Set(
+      store.db.users.map((u) => u.loyaltyCardNumber).filter(Boolean)
+    );
+    const loyaltyCardNumber = generateUniqueLoyaltyCardNumber(
+      existingCardNumbers,
+      `${newUserId}|${cleanUsername}|${cleanPhone}|${createdIso}`
+    );
+    const loyaltyCardExpiry = deriveCardExpiry(createdIso);
     const newUser = {
       id: newUserId,
       fullName: fullName.trim(),
@@ -470,6 +518,8 @@ async function startServer() {
       walletDiscount: 0,
       walletCoins: 0,
       walletUpiId: `${cleanUsername}.wallet@chaipecharcha.in`,
+      loyaltyCardNumber,
+      loyaltyCardExpiry,
       walletHistory: [],
       phoneVerified: false,
       penaltyPoints: 0,
@@ -480,7 +530,7 @@ async function startServer() {
       isRestricted: false,
       seenStoryIds: [],
       whatsappVerifyCode: otp,
-      createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+      createdAt: createdIso,
       passwordHash,
       salt
     };
@@ -533,9 +583,9 @@ async function startServer() {
       "USER_REGISTERED",
       `Registered ${newUser.email} (${suspicious ? "flagged fake mobile -1 penalty" : "awaiting WhatsApp verification"})`
     );
+    const token = issuePersistentSession(newUser.id);
     store.save();
     broadcastUserStats();
-    const token = signToken(newUser.id);
     setSessionCookie(res, token);
     const waLink = `https://wa.me/91${cleanPhone}?text=${encodeURIComponent(
       `Chai Pe Charcha Verification Code: ${otp} for ${generatedEmail}`
@@ -645,13 +695,31 @@ async function startServer() {
       res.status(403).json({ error: "This account has been blocked by the Admin team." });
       return;
     }
-    const token = signToken(user.id);
+    if (!user.loyaltyCardNumber) {
+      const existingCardNumbers = new Set(
+        store.db.users.map((u) => u.loyaltyCardNumber).filter(Boolean)
+      );
+      user.loyaltyCardNumber = generateUniqueLoyaltyCardNumber(
+        existingCardNumbers,
+        `${user.id}|${user.username}|${user.email}`
+      );
+    }
+    if (!user.loyaltyCardExpiry) {
+      user.loyaltyCardExpiry = deriveCardExpiry(user.createdAt);
+    }
+    const token = issuePersistentSession(user.id);
     setSessionCookie(res, token);
     recordActivity(io, user, "auth", "USER_LOGIN", `${user.email} signed in`);
     store.save();
     res.json({ user: sanitizeUser(user), token });
   });
-  app.post("/api/auth/logout", (_req, res) => {
+  app.post("/api/auth/logout", (req, res) => {
+    const token = extractToken(req);
+    if (token && Array.isArray(store.db.sessions)) {
+      const digest = hashSessionToken(token);
+      store.db.sessions = store.db.sessions.filter((s) => s.tokenHash !== digest);
+      store.save();
+    }
     clearSessionCookie(res);
     res.json({ ok: true });
   });
@@ -1874,6 +1942,33 @@ async function startServer() {
     io.emit("music:updated", { musicLibrary: store.db.musicLibrary });
     res.json({ ok: true });
   });
+  const ALLOWED_SOCIAL_PLATFORMS = /* @__PURE__ */ new Set([
+    "instagram",
+    "facebook",
+    "youtube",
+    "whatsapp",
+    "twitter",
+    "linkedin",
+    "threads",
+    "telegram",
+    "website"
+  ]);
+  const sanitizeSocialLinkUrl = (raw) => {
+    const str = String(raw || "").trim();
+    if (!str) return "";
+    if (/^(javascript|data|vbscript|file):/i.test(str)) return "";
+    const candidate = /^https?:\/\//i.test(str) ? str : str.includes(".") ? `https://${str}` : "";
+    if (!candidate) return "";
+    try {
+      const parsed = new URL(candidate);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        return parsed.toString().slice(0, 500);
+      }
+    } catch {
+      return "";
+    }
+    return "";
+  };
   app.patch("/api/admin/store-settings", requireAuth, requireAdmin, (req, res) => {
     const s = store.db.storeSettings;
     if (typeof req.body?.isKitchenOpen === "boolean") s.isKitchenOpen = req.body.isKitchenOpen;
@@ -1886,7 +1981,21 @@ async function startServer() {
     if (typeof req.body?.freeDeliveryAbove === "number") s.freeDeliveryAbove = Math.max(0, req.body.freeDeliveryAbove);
     if (typeof req.body?.upiVpa === "string") s.upiVpa = req.body.upiVpa.trim();
     if (typeof req.body?.upiPayeeName === "string") s.upiPayeeName = req.body.upiPayeeName.trim();
-    recordAudit(req.authUser, "STORE_SETTINGS_UPDATED", "Kitchen Hub", `Open=${s.isKitchenOpen}, Paused=${s.isPaused}`);
+    if (Array.isArray(req.body?.socialLinks)) {
+      const cleaned = [];
+      for (const item of req.body.socialLinks) {
+        if (!item || typeof item !== "object") continue;
+        const platformRaw = String(item.platform || "website").trim().toLowerCase();
+        const platform = ALLOWED_SOCIAL_PLATFORMS.has(platformRaw) ? platformRaw : "website";
+        const safeUrl = sanitizeSocialLinkUrl(item.url);
+        if (!safeUrl) continue;
+        const label = String(item.label || platform).trim().slice(0, 40) || platform;
+        const id = String(item.id || `soc_${crypto.randomUUID().slice(0, 6)}`).trim().slice(0, 32);
+        cleaned.push({ id, platform, label, url: safeUrl });
+      }
+      s.socialLinks = cleaned;
+    }
+    recordAudit(req.authUser, "STORE_SETTINGS_UPDATED", "Kitchen Hub", `Open=${s.isKitchenOpen}, Paused=${s.isPaused}, SocialLinks=${(s.socialLinks || []).length}`);
     store.save();
     io.emit("store:updated", { storeSettings: s });
     res.json({ storeSettings: s });

@@ -70,7 +70,8 @@ const DEFAULT_SETTINGS = {
   upiVpa: "indori.teanight@upi",
   upiPayeeName: "Chai Pe Charcha ITN",
   serviceAreas: ["Vijay Nagar", "Bhawarkuan", "Sarafa", "Palasia", "LIG", "Geeta Bhawan"],
-  slots: ["22:00 - 23:00", "23:00 - 00:00", "00:00 - 01:00", "01:00 - 02:00", "02:00 - 03:00", "03:00 - 04:00"]
+  slots: ["22:00 - 23:00", "23:00 - 00:00", "00:00 - 01:00", "01:00 - 02:00", "02:00 - 03:00", "03:00 - 04:00"],
+  socialLinks: []
 };
 const DEFAULT_THEME = {
   presetKey: "default",
