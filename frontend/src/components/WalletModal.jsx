@@ -4,6 +4,8 @@ import {
   AlertTriangle,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Coins,
   Copy,
   CreditCard,
@@ -25,6 +27,7 @@ function WalletModal({ open, onClose, onOpenAuth }) {
   const [copiedUpi, setCopiedUpi] = useState(false);
   const [copiedCard, setCopiedCard] = useState(false);
   const [maskCardNumber, setMaskCardNumber] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
   const [waPhone, setWaPhone] = useState("");
   const [waLink, setWaLink] = useState("");
   const [waCode, setWaCode] = useState("");
@@ -32,6 +35,11 @@ function WalletModal({ open, onClose, onOpenAuth }) {
   const [waBusy, setWaBusy] = useState(false);
   const [waMsg, setWaMsg] = useState("");
   const [waError, setWaError] = useState("");
+  useEffect(() => {
+    if (!open) {
+      setShowDetails(false);
+    }
+  }, [open]);
   useEffect(() => {
     if (user?.phone) setWaPhone(user.phone);
   }, [user?.phone]);
@@ -109,22 +117,26 @@ function WalletModal({ open, onClose, onOpenAuth }) {
   };
   const isNegative = (user?.walletCoins ?? 0) < 0;
   const remainingUpiToUnlock = Math.max(0, 2 - (user?.prepaidOrdersSinceCodBlock || 0));
-  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/60 p-2.5 backdrop-blur-sm sm:p-4">
-      <div className="relative flex max-h-[94dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-stone-200 bg-[#FAF7F2] shadow-2xl sm:max-h-[92vh] sm:rounded-3xl dark:border-stone-800 dark:bg-stone-900">
-        <div className="flex items-center justify-between border-b border-stone-200 bg-gradient-to-r from-amber-800 via-amber-700 to-stone-900 px-4 py-3 text-white sm:px-5 sm:py-4 dark:border-stone-800">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15">
-              <Wallet className="h-5 w-5 text-amber-200" />
+  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/65 p-3 backdrop-blur-sm sm:p-4">
+      <div
+        className={`relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-2xl border border-stone-200 bg-[#FAF7F2] shadow-2xl transition-all duration-200 sm:rounded-3xl dark:border-stone-800 dark:bg-stone-900 ${showDetails || !user ? "max-w-lg" : "max-w-[440px] sm:max-w-[480px]"}`}
+      >
+        <div className="flex items-center justify-between border-b border-stone-200 bg-gradient-to-r from-amber-800 via-amber-700 to-stone-900 px-3.5 py-2.5 text-white sm:px-5 sm:py-3.5 dark:border-stone-800">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/15 sm:h-9 sm:w-9">
+              <Wallet className="h-4 w-4 text-amber-200 sm:h-5 sm:w-5" />
             </div>
             <div className="min-w-0">
-              <h2 className="truncate font-display text-base font-bold sm:text-lg">Tapri Real-Time Wallet</h2>
-              <p className="truncate text-[10px] text-amber-100 sm:text-[11px]">1 Coin = ₹1 · Max 50 Coins redeemable per order</p>
+              <h2 className="truncate font-display text-sm font-bold sm:text-lg">Tapri Real-Time Wallet</h2>
+              <p className="truncate text-[10px] text-amber-100 sm:text-[11px]">
+                {showDetails ? "1 Coin = ₹1 · Max 50 Coins redeemable per order" : "Tap card to view balance & wallet details"}
+              </p>
             </div>
           </div>
           <button
     type="button"
     onClick={onClose}
-    className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-white/85 hover:bg-white/15"
+    className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl text-white/85 hover:bg-white/15 sm:min-h-[44px] sm:min-w-[44px]"
     aria-label="Close Wallet"
   >
             <X className="h-5 w-5" />
@@ -147,12 +159,25 @@ function WalletModal({ open, onClose, onOpenAuth }) {
   >
               Sign In / Create @chaipecharcha.in ID
             </button>
-          </div> : <div className="flex-1 space-y-3.5 overflow-y-auto p-3.5 sm:space-y-4 sm:p-5">
+          </div> : <div className="flex-1 space-y-3.5 overflow-x-hidden overflow-y-auto p-3 sm:space-y-4 sm:p-5">
             {
-    /* Website Loyalty Debit Card — Translucent Frosted Gold Glass + Sculpted Kulhad Chai */
+    /* Website Loyalty Debit Card — Clickable Card-First View */
   }
-            <div className="space-y-2">
-              <div className="relative aspect-[1.586/1] min-h-[206px] w-full overflow-hidden rounded-2xl border border-[#D4AF37]/65 bg-gradient-to-br from-[#141820] via-[#0D1118] to-[#07090E] text-white shadow-[0_22px_48px_-14px_rgba(12,10,9,0.8)] select-none sm:min-h-[260px] sm:rounded-[20px]">
+            <div className="space-y-2.5">
+              <div
+                role="button"
+                tabIndex={0}
+                aria-expanded={showDetails}
+                aria-label={showDetails ? "Hide wallet details" : "Show wallet details"}
+                onClick={() => setShowDetails((v) => !v)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setShowDetails((v) => !v);
+                  }
+                }}
+                className="group relative aspect-[1.586/1] min-h-[196px] w-full cursor-pointer overflow-hidden rounded-2xl border border-[#D4AF37]/70 bg-gradient-to-br from-[#141820] via-[#0D1118] to-[#07090E] text-white shadow-[0_22px_48px_-14px_rgba(12,10,9,0.8)] transition-transform duration-200 select-none hover:border-[#F2CE6B] active:scale-[0.985] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 sm:min-h-[252px] sm:rounded-[20px]"
+              >
                 {/* Ambient warm golden glow localized on the right behind Rajwada & cup */}
                 <div
     className="pointer-events-none absolute inset-0"
@@ -337,11 +362,11 @@ function WalletModal({ open, onClose, onOpenAuth }) {
                       </div>
                     </div>
 
-                    {/* Embossed 16-digit Unique Card Number — always single-line even on 360px phones */}
+                    {/* Embossed 16-digit Unique Card Number — always single-line even on 320px phones */}
                     <div className="flex items-center">
                       <p
     data-testid="loyalty-card-number"
-    className="font-mono text-[13.5px] font-bold tracking-[0.11em] whitespace-nowrap text-stone-100 tabular-nums drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] sm:text-xl sm:tracking-[0.16em]"
+    className="font-mono text-[12px] font-bold tracking-[0.08em] whitespace-nowrap text-stone-100 tabular-nums drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] min-[375px]:text-[13.5px] min-[375px]:tracking-[0.11em] sm:text-xl sm:tracking-[0.16em]"
   >
                         {maskCardNumber ? maskedCardDisplay : formattedCardNumber}
                       </p>
@@ -389,52 +414,71 @@ function WalletModal({ open, onClose, onOpenAuth }) {
                 </div>
               </div>
 
-              {/* Card quick actions bar — mobile-friendly touch buttons */}
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200/80 bg-white px-3 py-2 text-[11px] dark:border-stone-800 dark:bg-stone-950">
-                <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-stone-600 dark:text-stone-400">
-                  <CreditCard className="h-3.5 w-3.5 shrink-0 text-amber-700" />
-                  <span className="truncate">
-                    Issued to <strong className="text-stone-900 dark:text-stone-100">{user.fullName}</strong>
-                  </span>
-                </span>
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <button
-    type="button"
-    onClick={() => setMaskCardNumber((v) => !v)}
-    className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1 text-[11px] font-semibold text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:text-stone-300 dark:hover:bg-stone-800"
-  >
-                    {maskCardNumber ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-                    {maskCardNumber ? "Show" : "Hide"}
-                  </button>
-                  <button
-    type="button"
-    onClick={copyCardNumber}
-    className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-900 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
-  >
-                    {copiedCard ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
-                    {copiedCard ? "Copied" : "Copy Card #"}
-                  </button>
-                </div>
-              </div>
+              {/* Subtle tap cue right below card */}
+              <button
+                type="button"
+                onClick={() => setShowDetails((v) => !v)}
+                className="flex w-full items-center justify-center gap-1.5 py-0.5 text-[11px] font-semibold text-stone-500 transition-colors hover:text-amber-800 dark:text-stone-400 dark:hover:text-amber-300"
+              >
+                {showDetails ? (
+                  <>
+                    <span>Tap card to hide wallet details</span>
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  </>
+                ) : (
+                  <>
+                    <span>Tap card to view balance, UPI QR &amp; history</span>
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  </>
+                )}
+              </button>
             </div>
 
-            {
-    /* Balance Card */
-  }
-            <div
-    className={`rounded-2xl border-2 p-4 shadow-sm ${isNegative ? "border-red-300 bg-gradient-to-br from-red-50 to-white dark:border-red-900 dark:from-red-950/40 dark:to-stone-950" : "border-amber-300 bg-gradient-to-br from-amber-50 to-white dark:border-amber-800 dark:from-amber-950/40 dark:to-stone-950"}`}
-  >
-              <div className="flex items-center justify-between gap-2">
-                <div>
+            {showDetails && (
+              <div className="space-y-3.5 sm:space-y-4">
+                {/* Card quick actions bar — mobile-friendly touch buttons */}
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200/80 bg-white px-3 py-2 text-[11px] dark:border-stone-800 dark:bg-stone-950">
+                  <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-stone-600 dark:text-stone-400">
+                    <CreditCard className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+                    <span className="truncate">
+                      Issued to <strong className="text-stone-900 dark:text-stone-100">{user.fullName}</strong>
+                    </span>
+                  </span>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+      type="button"
+      onClick={() => setMaskCardNumber((v) => !v)}
+      className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1 text-[11px] font-semibold text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:text-stone-300 dark:hover:bg-stone-800"
+    >
+                      {maskCardNumber ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                      {maskCardNumber ? "Show" : "Hide"}
+                    </button>
+                    <button
+      type="button"
+      onClick={copyCardNumber}
+      className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-900 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+    >
+                      {copiedCard ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                      {copiedCard ? "Copied" : "Copy Card #"}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Balance Card */}
+                <div
+      className={`rounded-2xl border-2 p-3.5 shadow-sm sm:p-4 ${isNegative ? "border-red-300 bg-gradient-to-br from-red-50 to-white dark:border-red-900 dark:from-red-950/40 dark:to-stone-950" : "border-amber-300 bg-gradient-to-br from-amber-50 to-white dark:border-amber-800 dark:from-amber-950/40 dark:to-stone-950"}`}
+    >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-800 dark:text-amber-300">
                     Available Wallet Balance
                   </p>
                   <p
-    className={`mt-1 flex items-center gap-2 font-mono text-3xl font-bold tabular-nums ${isNegative ? "text-red-700 dark:text-red-400" : "text-stone-900 dark:text-white"}`}
+    className={`mt-1 flex flex-wrap items-center gap-1.5 font-mono text-2xl font-bold tabular-nums sm:gap-2 sm:text-3xl ${isNegative ? "text-red-700 dark:text-red-400" : "text-stone-900 dark:text-white"}`}
   >
-                    <Coins className={`h-6 w-6 ${isNegative ? "text-red-600" : "text-amber-600"}`} />
-                    {user.walletCoins}{" "}
-                    <span className="text-sm font-semibold text-stone-500">
+                    <Coins className={`h-5 w-5 shrink-0 sm:h-6 sm:w-6 ${isNegative ? "text-red-600" : "text-amber-600"}`} />
+                    <span>{user.walletCoins}</span>
+                    <span className="text-xs font-semibold text-stone-500 sm:text-sm">
                       Coins ({isNegative ? `-\u20B9${Math.abs(user.walletCoins)}` : `\u20B9${user.walletCoins}`})
                     </span>
                   </p>
@@ -478,10 +522,10 @@ function WalletModal({ open, onClose, onOpenAuth }) {
             {
     /* WhatsApp Verification Card if not verified */
   }
-            {!user.phoneVerified && <div className="rounded-2xl border border-emerald-300 bg-emerald-50/70 p-4 dark:border-emerald-900 dark:bg-emerald-950/30">
+            {!user.phoneVerified && <div className="rounded-2xl border border-emerald-300 bg-emerald-50/70 p-3.5 sm:p-4 dark:border-emerald-900 dark:bg-emerald-950/30">
                 <div className="flex items-center gap-2 text-xs font-bold text-emerald-900 dark:text-emerald-200">
-                  <MessageCircle className="h-4 w-4 text-emerald-700" />
-                  Verify Mobile on WhatsApp &amp; Claim +10 Coins
+                  <MessageCircle className="h-4 w-4 shrink-0 text-emerald-700" />
+                  <span>Verify Mobile on WhatsApp &amp; Claim +10 Coins</span>
                 </div>
                 <p className="mt-1 text-[11px] text-emerald-800/90 dark:text-emerald-300">
                   Fake or invalid phone numbers incur a -1 Coin wallet penalty.
@@ -490,19 +534,19 @@ function WalletModal({ open, onClose, onOpenAuth }) {
                 {waError && <p className="mt-2 text-[11px] font-semibold text-red-700">{waError}</p>}
                 {waMsg && <p className="mt-2 text-[11px] font-semibold text-emerald-800">{waMsg}</p>}
 
-                <div className="mt-2.5 flex gap-2">
+                <div className="mt-2.5 flex flex-col gap-2 sm:flex-row">
                   <input
     type="tel"
     value={waPhone}
     onChange={(e) => setWaPhone(e.target.value)}
     placeholder="10-digit WhatsApp mobile"
-    className="flex-1 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs dark:border-emerald-800 dark:bg-stone-950"
+    className="min-h-[40px] flex-1 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs dark:border-emerald-800 dark:bg-stone-950"
   />
                   <button
     type="button"
     disabled={waBusy}
     onClick={handleRequestWhatsapp}
-    className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+    className="min-h-[40px] shrink-0 rounded-lg bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
   >
                     {waLink ? "Refresh" : "Send Code"}
                   </button>
@@ -513,7 +557,7 @@ function WalletModal({ open, onClose, onOpenAuth }) {
     href={waLink}
     target="_blank"
     rel="noopener noreferrer"
-    className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-emerald-500 bg-white px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-50 dark:bg-stone-900 dark:text-emerald-300"
+    className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-lg border border-emerald-500 bg-white px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-50 dark:bg-stone-900 dark:text-emerald-300"
   >
                       Open WhatsApp Ping
                       <ExternalLink className="h-3.5 w-3.5" />
@@ -521,20 +565,20 @@ function WalletModal({ open, onClose, onOpenAuth }) {
                     {devCodePreview && <p className="font-mono text-[11px] text-emerald-900 dark:text-emerald-200">
                         Code: <strong>{devCodePreview}</strong>
                       </p>}
-                    <div className="flex gap-2">
+                    <div className="flex flex-col gap-2 sm:flex-row">
                       <input
     type="text"
     maxLength={6}
     value={waCode}
     onChange={(e) => setWaCode(e.target.value.replace(/\D/g, ""))}
     placeholder="6-digit OTP"
-    className="flex-1 rounded-lg border border-stone-300 bg-white px-3 py-1.5 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="min-h-[40px] flex-1 rounded-lg border border-stone-300 bg-white px-3 py-1.5 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
   />
                       <button
     type="button"
     disabled={waBusy}
     onClick={handleVerifyWhatsapp}
-    className="inline-flex items-center gap-1 rounded-lg bg-amber-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-800 disabled:opacity-50"
+    className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1 rounded-lg bg-amber-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-amber-800 disabled:opacity-50"
   >
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         Verify
@@ -546,26 +590,26 @@ function WalletModal({ open, onClose, onOpenAuth }) {
             {
     /* Unique Wallet UPI & QR */
   }
-            <div className="rounded-2xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-950">
-              <div className="flex items-center justify-between gap-2">
+            <div className="rounded-2xl border border-stone-200 bg-white p-3.5 sm:p-4 dark:border-stone-800 dark:bg-stone-950">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold text-stone-800 dark:text-stone-200">
-                  <QrCode className="h-4 w-4 text-amber-700" />
+                  <QrCode className="h-4 w-4 shrink-0 text-amber-700" />
                   Your Unique Wallet UPI ID
                 </span>
                 <button
     type="button"
     onClick={copyWalletUpi}
-    className="inline-flex items-center gap-1 rounded-lg border border-stone-300 px-2.5 py-1 text-[11px] font-semibold hover:bg-stone-100 dark:border-stone-700 dark:hover:bg-stone-800"
+    className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-stone-300 px-2.5 py-1 text-[11px] font-semibold hover:bg-stone-100 dark:border-stone-700 dark:hover:bg-stone-800"
   >
                   {copiedUpi ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
                   {copiedUpi ? "Copied" : "Copy UPI"}
                 </button>
               </div>
-              <p className="mt-1.5 rounded-lg bg-stone-100 px-3 py-2 font-mono text-xs font-bold text-amber-900 dark:bg-stone-900 dark:text-amber-300">
+              <p className="mt-1.5 truncate rounded-lg bg-stone-100 px-3 py-2 font-mono text-xs font-bold text-amber-900 dark:bg-stone-900 dark:text-amber-300">
                 {user.walletUpiId}
               </p>
-              {qrUrl && <div className="mt-3 flex items-center gap-3">
-                  <img src={qrUrl} alt="Wallet UPI QR" className="h-24 w-24 rounded-xl border border-stone-200 p-1" />
+              {qrUrl && <div className="mt-3 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
+                  <img src={qrUrl} alt="Wallet UPI QR" className="h-24 w-24 shrink-0 rounded-xl border border-stone-200 bg-white p-1" />
                   <p className="text-[11px] leading-relaxed text-stone-500">
                     Share this personal Tapri Wallet UPI QR or ID for instant wallet top-ups, team settlements, and cashback credits.
                   </p>
@@ -585,7 +629,7 @@ function WalletModal({ open, onClose, onOpenAuth }) {
                     No transactions yet. Verify WhatsApp (+10), refer 2 friends (+40), or apply a CASHBACK coupon!
                   </p> : user.walletHistory.slice(0, 12).map((tx) => <div
     key={tx.id}
-    className="flex items-center justify-between rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-xs dark:border-stone-800 dark:bg-stone-950"
+    className="flex items-center justify-between gap-2 rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-xs dark:border-stone-800 dark:bg-stone-950"
   >
                       <div className="min-w-0 pr-2">
                         <p className="truncate font-semibold text-stone-800 dark:text-stone-200">{tx.reason}</p>
@@ -601,6 +645,8 @@ function WalletModal({ open, onClose, onOpenAuth }) {
                     </div>)}
               </div>
             </div>
+              </div>
+            )}
           </div>}
       </div>
     </div>;
