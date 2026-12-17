@@ -125,6 +125,9 @@ function AdminDashboardPanel() {
   const [musicArtist, setMusicArtist] = useState("");
   const [musicCategory, setMusicCategory] = useState("Bollywood");
   const [musicDataUrl, setMusicDataUrl] = useState("");
+  const [musicFileName, setMusicFileName] = useState("");
+  const [musicReading, setMusicReading] = useState(false);
+  const [musicUploading, setMusicUploading] = useState(false);
   const [playingTrackId, setPlayingTrackId] = useState(null);
   const audioFileRef = useRef(null);
   const [newExpTitle, setNewExpTitle] = useState("");
@@ -468,17 +471,32 @@ function AdminDashboardPanel() {
     if (!file) return;
     if (file.size > 6 * 1024 * 1024) {
       notify("Audio file must be under 6 MB");
+      e.target.value = "";
       return;
     }
+    setMusicReading(true);
+    setMusicFileName(file.name);
     const reader = new FileReader();
     reader.onload = () => {
-      if (typeof reader.result === "string") {
+      setMusicReading(false);
+      if (typeof reader.result === "string" && reader.result.startsWith("data:")) {
         setMusicDataUrl(reader.result);
-        if (!musicTitle) setMusicTitle(file.name.replace(/\.[^.]+$/, ""));
-        notify("Audio file loaded \u2014 click Save Track to publish");
+        setMusicTitle((prev) => prev.trim() ? prev : file.name.replace(/\.[^.]+$/, ""));
+        notify(`Loaded "${file.name}" \u2014 click Save Song to Library`);
+      } else {
+        setMusicDataUrl("");
+        setMusicFileName("");
+        notify("Could not read selected audio file");
       }
     };
+    reader.onerror = () => {
+      setMusicReading(false);
+      setMusicDataUrl("");
+      setMusicFileName("");
+      notify("Failed to read audio file");
+    };
     reader.readAsDataURL(file);
+    e.target.value = "";
   };
   const formatVariantsText = (variants) =>
     Array.isArray(variants) && variants.length > 0
@@ -2169,21 +2187,42 @@ function AdminDashboardPanel() {
               <form
     onSubmit={async (e) => {
       e.preventDefault();
-      await apiRequest("/api/admin/music", {
-        method: "POST",
-        body: JSON.stringify({
-          title: musicTitle,
-          artist: musicArtist || "Admin Upload",
-          category: musicCategory,
-          audioDataUrl: musicDataUrl || void 0,
-          durationSec: 60
-        })
-      });
-      setMusicTitle("");
-      setMusicArtist("");
-      setMusicDataUrl("");
-      await Promise.all([loadOverview(), reloadBootstrap()]);
-      notify("Track added to Story Music Library!");
+      if (musicReading) {
+        notify("Audio file is still loading, please wait a second...");
+        return;
+      }
+      if (!musicTitle.trim()) {
+        notify("Please enter a song title");
+        return;
+      }
+      if (!musicDataUrl.trim()) {
+        notify("Please select an audio file (.mp3 / .wav) from your device first");
+        audioFileRef.current?.click();
+        return;
+      }
+      setMusicUploading(true);
+      try {
+        await apiRequest("/api/admin/music", {
+          method: "POST",
+          body: JSON.stringify({
+            title: musicTitle.trim(),
+            artist: musicArtist.trim() || "Admin Upload",
+            category: musicCategory,
+            audioDataUrl: musicDataUrl,
+            durationSec: 60
+          })
+        });
+        setMusicTitle("");
+        setMusicArtist("");
+        setMusicDataUrl("");
+        setMusicFileName("");
+        await Promise.all([loadOverview(), reloadBootstrap()]);
+        notify("Track added to Story Music Library!");
+      } catch (err) {
+        notify(err instanceof Error ? err.message : "Failed to save song");
+      } finally {
+        setMusicUploading(false);
+      }
     }}
     className="space-y-3 rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900"
   >
@@ -2225,14 +2264,33 @@ function AdminDashboardPanel() {
   />
                   <button
     type="button"
+    disabled={musicReading || musicUploading}
     onClick={() => audioFileRef.current?.click()}
-    className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 px-3 py-2 text-xs font-semibold dark:border-stone-700"
+    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold disabled:opacity-50 ${musicDataUrl ? "border-emerald-400 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300" : "border-stone-300 dark:border-stone-700"}`}
   >
                     <Upload className="h-3.5 w-3.5" />
-                    {musicDataUrl ? "Audio File Ready" : "Select Audio File from Downloads"}
+                    {musicReading
+                      ? "Reading Audio..."
+                      : musicDataUrl
+                        ? `Audio Ready${musicFileName ? `: ${musicFileName}` : ""}`
+                        : "Select Audio File from Downloads"}
                   </button>
-                  <button type="submit" className="ml-auto rounded-xl bg-amber-700 px-5 py-2 text-xs font-bold text-white">
-                    Save Song to Library
+                  {musicDataUrl && <button
+    type="button"
+    onClick={() => {
+      setMusicDataUrl("");
+      setMusicFileName("");
+    }}
+    className="rounded-xl border border-stone-200 px-2.5 py-2 text-[11px] font-semibold text-stone-600 hover:bg-stone-100 dark:border-stone-700 dark:text-stone-300"
+  >
+                      Clear File
+                    </button>}
+                  <button
+    type="submit"
+    disabled={musicReading || musicUploading}
+    className="ml-auto rounded-xl bg-amber-700 px-5 py-2 text-xs font-bold text-white hover:bg-amber-800 disabled:opacity-50"
+  >
+                    {musicUploading ? "Uploading..." : "Save Song to Library"}
                   </button>
                 </div>
               </form>
@@ -2271,8 +2329,13 @@ function AdminDashboardPanel() {
                         <button
       type="button"
       onClick={async () => {
-        await apiRequest(`/api/admin/music/${track.id}`, { method: "DELETE" });
-        await Promise.all([loadOverview(), reloadBootstrap()]);
+        try {
+          await apiRequest(`/api/admin/music/${track.id}`, { method: "DELETE" });
+          await Promise.all([loadOverview(), reloadBootstrap()]);
+          notify("Track deleted");
+        } catch (err) {
+          notify(err instanceof Error ? err.message : "Unable to delete track");
+        }
       }}
       className="rounded-lg border border-red-200 p-2 text-red-600 hover:bg-red-50"
     >

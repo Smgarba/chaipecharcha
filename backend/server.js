@@ -1915,17 +1915,33 @@ async function startServer() {
     res.json({ ok: true });
   });
   app.post("/api/admin/music", requireAuth, requireAdmin, (req, res) => {
-    const { title, artist = "Uploaded Audio", category = "Admin Upload", audioDataUrl, durationSec = 45 } = req.body || {};
-    if (!title || !audioDataUrl) {
+    const { title, artist = "Uploaded Audio", category = "Admin Upload", audioDataUrl, audioUrl, durationSec = 45 } = req.body || {};
+    const cleanTitle = String(title || "").trim();
+    const rawAudio = String(audioDataUrl || audioUrl || "").trim();
+    if (!cleanTitle || !rawAudio) {
       res.status(400).json({ error: "Track title and audio file are required." });
+      return;
+    }
+    const isSafeDataAudio = /^data:(audio|video)\/[a-z0-9.+-]+;base64,/i.test(rawAudio);
+    let isSafeHttpAudio = false;
+    if (/^https?:\/\//i.test(rawAudio)) {
+      try {
+        const parsed = new URL(rawAudio);
+        isSafeHttpAudio = parsed.protocol === "http:" || parsed.protocol === "https:";
+      } catch {
+        isSafeHttpAudio = false;
+      }
+    }
+    if (!isSafeDataAudio && !isSafeHttpAudio) {
+      res.status(400).json({ error: "Please upload a valid audio file (.mp3 / .wav) or http/https audio URL." });
       return;
     }
     const track = {
       id: `trk_${crypto.randomUUID().slice(0, 6)}`,
-      title: String(title).trim(),
-      artist: String(artist).trim(),
+      title: cleanTitle,
+      artist: String(artist || "Admin Upload").trim() || "Admin Upload",
       category,
-      audioDataUrl: String(audioDataUrl),
+      audioDataUrl: rawAudio,
       durationSec: Number(durationSec) || 45,
       uploadedBy: req.authUser.email,
       createdAt: (/* @__PURE__ */ new Date()).toISOString()
