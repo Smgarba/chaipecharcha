@@ -469,8 +469,8 @@ function AdminDashboardPanel() {
   const handleAudioUploadRead = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 6 * 1024 * 1024) {
-      notify("Audio file must be under 6 MB");
+    if (file.size > 10 * 1024 * 1024) {
+      notify("Audio file must be under 10 MB");
       e.target.value = "";
       return;
     }
@@ -2226,7 +2226,7 @@ function AdminDashboardPanel() {
     }}
     className="space-y-3 rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900"
   >
-                <p className="text-xs font-bold uppercase text-stone-500">Upload Song from Computer / Downloads Folder (.mp3 / .wav)</p>
+                <p className="text-xs font-bold uppercase text-stone-500">Upload Song from Computer / Downloads Folder (.mp3 / .wav, max 10 MB)</p>
                 <div className="grid gap-3 sm:grid-cols-3">
                   <input
     type="text"

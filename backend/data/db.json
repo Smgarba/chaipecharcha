@@ -2107,6 +2107,16 @@
   ],
   "auditLogs": [
     {
+      "id": "aud_a097b37e",
+      "actorId": "usr_admin_1",
+      "actorName": "Aarav Joshi",
+      "actorRole": "admin",
+      "action": "MUSIC_UPLOADED",
+      "target": "9.5MB Song Test",
+      "timestamp": "2026-12-17T18:27:30.749Z",
+      "details": "Tapri Lo-Fi"
+    },
+    {
       "id": "aud_2a0a7656",
       "actorId": "usr_admin_1",
       "actorName": "Aarav Joshi",
@@ -2976,6 +2986,16 @@
   ],
   "activities": [
     {
+      "id": "act_25e37501",
+      "userId": "usr_admin_1",
+      "actorName": "Aarav Joshi",
+      "actorHandle": "admin@chaipecharcha.in",
+      "area": "auth",
+      "action": "USER_LOGIN",
+      "summary": "admin@chaipecharcha.in signed in",
+      "at": "2026-12-17T18:27:30.375Z"
+    },
+    {
       "id": "act_ae739da2",
       "userId": "usr_admin_1",
       "actorName": "Aarav Joshi",
@@ -3327,6 +3347,13 @@
     }
   ],
   "sessions": [
+    {
+      "id": "sess_04dff994-a",
+      "tokenHash": "e9a14770afbcb7403ad54ea47942655178c112a8d47a5572f98ba5f6bfcc7baf",
+      "userId": "usr_admin_1",
+      "expiresAt": 1800124050373,
+      "createdAt": "2026-12-17T18:27:30.373Z"
+    },
     {
       "id": "sess_2de14139-0",
       "tokenHash": "76cb414dc6e699e1a62281d9c8efb525d4fbc735ab3ec3e133805f05361afe57",
