@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import {
   ArrowRight,
   Check,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -371,14 +372,15 @@ function CustomerStorefront({
     setCart([]);
     setAppliedCoupon(null);
     setCouponCode("");
-    setUpiModalOpen(false);
     setCartOpen(false);
     setEditingAddress(false);
-    await Promise.all([user ? refreshMe() : Promise.resolve(), reloadBootstrap()]);
-    onOpenOrderSidebar?.();
+    Promise.all([user ? refreshMe() : Promise.resolve(), reloadBootstrap()]).catch(() => void 0);
     showToast(
-      res.order.cashbackEarned ? `Order ${res.order.orderNumber} placed! +${res.order.cashbackEarned} Cashback Coins added` : `Order ${res.order.orderNumber} placed!`
+      res.order.cashbackEarned
+        ? `Order placed successfully! (${res.order.orderNumber}) · +${res.order.cashbackEarned} Coins added`
+        : `Order placed successfully! (${res.order.orderNumber})`
     );
+    return res.order;
   };
   const cartCount = useMemo(() => cart.reduce((acc, item) => acc + item.qty, 0), [cart]);
   const currentSlide = activeSlides[slideIdx] || activeSlides[0];
@@ -399,9 +401,20 @@ function CustomerStorefront({
       areaServed: storeSettings.serviceAreas
     }}
   />
-      {toastMsg && <div className="fixed top-20 right-4 z-50 rounded-xl bg-stone-900 px-4 py-2.5 text-xs font-semibold text-white shadow-lg dark:bg-amber-500 dark:text-stone-950">
-          {toastMsg}
-        </div>}
+      {toastMsg && (
+        <div
+          className={`fixed top-20 right-4 z-[60] flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold text-white shadow-lg ${
+            toastMsg.toLowerCase().includes("order placed successfully")
+              ? "bg-emerald-600"
+              : "bg-stone-900 dark:bg-amber-500 dark:text-stone-950"
+          }`}
+        >
+          {toastMsg.toLowerCase().includes("order placed successfully") && (
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />
+          )}
+          <span>{toastMsg}</span>
+        </div>
+      )}
 
       {festivalTheme.presetKey !== "default" && (
         <div className={`px-4 py-2 text-center text-xs font-medium ${festivalStyles.bannerBar}`}>
@@ -1234,6 +1247,10 @@ function CustomerStorefront({
     prepaidOrdersSinceCodBlock={user?.prepaidOrdersSinceCodBlock || 0}
     pendingPenalty={pendingPenalty}
     onClose={() => setUpiModalOpen(false)}
+    onOrderSuccessDone={() => {
+      setUpiModalOpen(false);
+      onOpenOrderSidebar?.();
+    }}
     onSubmitUtr={(utr) => submitOrder("UPI", utr)}
     onSwitchCod={() => submitOrder("COD")}
   />

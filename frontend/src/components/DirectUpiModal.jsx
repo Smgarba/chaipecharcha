@@ -20,6 +20,7 @@ function DirectUpiModal({
   prepaidOrdersSinceCodBlock = 0,
   pendingPenalty = 0,
   onClose,
+  onOrderSuccessDone,
   onSubmitUtr,
   onSwitchCod
 }) {
@@ -29,6 +30,7 @@ function DirectUpiModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [showQrOnMobile, setShowQrOnMobile] = useState(false);
+  const [placedOrder, setPlacedOrder] = useState(null);
   const safeVpa = useMemo(() => {
     const raw = (storeSettings.upiVpa || "").trim();
     return /^[\w.\-]+@[\w.\-]+$/.test(raw) ? raw : "indori.teanight@upi";
@@ -79,10 +81,31 @@ function DirectUpiModal({
     [upiParams, upiUri]
   );
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setPlacedOrder(null);
+      setError("");
+      setUtr("");
+      return;
+    }
     QRCode.toDataURL(upiUri, { width: 220, margin: 2 }).then(setQrDataUrl).catch(() => setQrDataUrl(""));
   }, [open, upiUri]);
+  useEffect(() => {
+    if (!placedOrder) return;
+    const timer = setTimeout(() => {
+      setPlacedOrder(null);
+      onOrderSuccessDone?.();
+    }, 2200);
+    return () => clearTimeout(timer);
+  }, [placedOrder, onOrderSuccessDone]);
   if (!open) return null;
+  const finishSuccess = (order, method) => {
+    setPlacedOrder({
+      orderNumber: order?.orderNumber || "",
+      totalAmount: order?.totalAmount ?? amount,
+      cashbackEarned: order?.cashbackEarned || 0,
+      paymentMethod: order?.paymentMethod || method
+    });
+  };
   const handleConfirmUpi = async () => {
     setError("");
     if (utr.trim().length < 6) {
@@ -91,7 +114,8 @@ function DirectUpiModal({
     }
     setBusy(true);
     try {
-      await onSubmitUtr(utr.trim());
+      const order = await onSubmitUtr(utr.trim());
+      finishSuccess(order, "UPI");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to place UPI order");
     } finally {
@@ -103,7 +127,8 @@ function DirectUpiModal({
     setError("");
     setBusy(true);
     try {
-      await onSwitchCod();
+      const order = await onSwitchCod();
+      finishSuccess(order, "COD");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to place COD order");
     } finally {
@@ -111,6 +136,41 @@ function DirectUpiModal({
     }
   };
   const remainingPrepaidToUnlock = Math.max(0, 2 - prepaidOrdersSinceCodBlock);
+  if (placedOrder) {
+    return <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/65 p-4 backdrop-blur-xs">
+      <div className="relative w-full max-w-sm rounded-2xl border border-emerald-300 bg-white p-6 text-center shadow-2xl dark:border-emerald-700 dark:bg-stone-900">
+        <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 shadow-inner dark:bg-emerald-950/70 dark:text-emerald-400">
+          <CheckCircle2 className="h-12 w-12" />
+        </div>
+        <h3 className="mt-4 font-display text-2xl font-bold text-emerald-700 dark:text-emerald-400">
+          Order placed successfully!
+        </h3>
+        <p className="mt-1.5 text-sm font-medium text-stone-700 dark:text-stone-300">
+          {placedOrder.orderNumber ? `Order #${placedOrder.orderNumber}` : "Your order"} · ₹{placedOrder.totalAmount}
+          {" "}({placedOrder.paymentMethod === "COD" ? "Pay Later" : "UPI"})
+        </p>
+        {placedOrder.cashbackEarned > 0 && (
+          <p className="mt-2 inline-block rounded-lg bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+            +{placedOrder.cashbackEarned} Cashback Coins added!
+          </p>
+        )}
+        <p className="mt-2 text-xs text-stone-500 dark:text-stone-400">
+          Kitchen ko order mil gaya hai — live status abhi khul raha hai...
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            setPlacedOrder(null);
+            onOrderSuccessDone?.();
+          }}
+          className="mt-5 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white shadow-md hover:bg-emerald-700"
+        >
+          <CheckCircle2 className="h-4 w-4" />
+          Track Order Live
+        </button>
+      </div>
+    </div>;
+  }
   return <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/65 p-3 sm:p-4 backdrop-blur-xs">
       <div className="relative max-h-[92vh] w-full max-w-md overflow-y-auto rounded-2xl border border-stone-200 bg-[#FAF7F2] p-5 shadow-2xl sm:p-6 dark:border-stone-800 dark:bg-stone-900">
         <button
