@@ -14,7 +14,7 @@ function StoreFooter({ onOpenReferralModal }) {
           <p className="font-mono text-[11px] uppercase tracking-widest text-amber-400">
             Powered by ITN (Indori Tea Night)
           </p>
-          <p className="max-w-sm text-xs leading-relaxed text-stone-400">
+          <p className="max-w-sm text-xs leading-relaxed text-stone-300">
             Sirf Charcha Nahi, Ab Kuch Karna Hai! Late-night kulhad chai &amp; snacks across Indore (10 PM – 4 AM) + Open Idea-to-Execution Hub.
           </p>
           {onOpenReferralModal && <button
@@ -30,7 +30,7 @@ function StoreFooter({ onOpenReferralModal }) {
 
         <div className="col-span-1">
           <h4 className="text-xs font-semibold uppercase tracking-wider text-white">Indore Zones</h4>
-          <ul className="mt-2.5 space-y-1 text-xs text-stone-400">
+          <ul className="mt-2.5 space-y-1 text-xs text-stone-300">
             <li><Link to="/indore/vijay-nagar" className="inline-flex min-h-[36px] items-center py-1 hover:text-amber-400">Vijay Nagar &amp; Scheme 54</Link></li>
             <li><Link to="/indore/bhawarkuan" className="inline-flex min-h-[36px] items-center py-1 hover:text-amber-400">Bhawarkuan &amp; Hostels</Link></li>
             <li><Link to="/indore/sarafa" className="inline-flex min-h-[36px] items-center py-1 hover:text-amber-400">Sarafa &amp; Old Palasia</Link></li>
@@ -39,7 +39,7 @@ function StoreFooter({ onOpenReferralModal }) {
 
         <div className="col-span-1">
           <h4 className="text-xs font-semibold uppercase tracking-wider text-white">Charcha Hub</h4>
-          <ul className="mt-2.5 space-y-1 text-xs text-stone-400">
+          <ul className="mt-2.5 space-y-1 text-xs text-stone-300">
             <li><Link to="/community" className="inline-flex min-h-[36px] items-center py-1 hover:text-amber-400">Open Community Feed</Link></li>
             <li><Link to="/community?tab=ideas" className="inline-flex min-h-[36px] items-center py-1 hover:text-amber-400">Idea Arena (300-Char)</Link></li>
             <li><Link to="/community?tab=projects" className="inline-flex min-h-[36px] items-center py-1 hover:text-amber-400">Open Loops &amp; Projects</Link></li>
@@ -49,7 +49,7 @@ function StoreFooter({ onOpenReferralModal }) {
 
         <div className="col-span-2 border-t border-stone-900 pt-5 md:col-span-1 md:border-t-0 md:pt-0">
           <h4 className="text-xs font-semibold uppercase tracking-wider text-white">Orders &amp; Operations</h4>
-          <ul className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-stone-400 md:grid-cols-1">
+          <ul className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-stone-300 md:grid-cols-1">
             <li><Link to="/orders" className="inline-flex min-h-[36px] items-center py-1 hover:text-amber-400">Track &amp; Repeat Orders</Link></li>
             <li><Link to="/delivery-partner" className="inline-flex min-h-[36px] items-center py-1 hover:text-amber-400">Delivery Partner Portal</Link></li>
             <li><Link to="/refund-policy" className="inline-flex min-h-[36px] items-center py-1 hover:text-amber-400">Refund &amp; Cancellation</Link></li>
@@ -57,7 +57,7 @@ function StoreFooter({ onOpenReferralModal }) {
           </ul>
         </div>
       </div>
-      <div className="border-t border-stone-800 px-4 pt-4 pb-24 text-center text-[11px] leading-relaxed text-stone-500 lg:pb-5">
+      <div className="border-t border-stone-800 px-4 pt-4 pb-24 text-center text-[11px] leading-relaxed text-stone-300 lg:pb-5">
         © {(/* @__PURE__ */ new Date()).getFullYear()} CHAI PE CHARCHA — POWERED BY ITN · @chaipecharcha.in · Indore, MP
       </div>
     </footer>;

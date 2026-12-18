@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useStoreBootstrap } from "../context/ThemeContext.jsx";
 import { apiRequest } from "../services/api.js";
+import { OrderPlacedScreen } from "./OrderPlacedScreen.jsx";
 
 function RetryOrderPaymentModal({ order, user, onClose, onSuccess }) {
   const { storeSettings } = useStoreBootstrap();
@@ -22,6 +23,7 @@ function RetryOrderPaymentModal({ order, user, onClose, onSuccess }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [showQrOnMobile, setShowQrOnMobile] = useState(false);
+  const [placedOrder, setPlacedOrder] = useState(null);
 
   const safeVpa = useMemo(() => {
     const raw = (storeSettings.upiVpa || "").trim();
@@ -91,7 +93,23 @@ function RetryOrderPaymentModal({ order, user, onClose, onSuccess }) {
       .catch(() => setQrDataUrl(""));
   }, [order, upiUri]);
 
-  if (!order) return null;
+  if (!order && !placedOrder) return null;
+
+  if (placedOrder) {
+    return (
+      <OrderPlacedScreen
+        order={placedOrder}
+        onTrackLive={() => {
+          setPlacedOrder(null);
+          onClose();
+        }}
+        onClose={() => {
+          setPlacedOrder(null);
+          onClose();
+        }}
+      />
+    );
+  }
 
   const codBlocked = Boolean(user?.codBlocked);
   const remainingPrepaidToUnlock = Math.max(0, 2 - (user?.prepaidOrdersSinceCodBlock || 0));
@@ -110,7 +128,13 @@ function RetryOrderPaymentModal({ order, user, onClose, onSuccess }) {
         body: JSON.stringify({ mode: "UPI", utrNumber: cleaned })
       });
       onSuccess?.(res.order, `New UTR ${cleaned} submitted for ${order.orderNumber}!`);
-      onClose();
+      setPlacedOrder({
+        orderNumber: res.order?.orderNumber || order.orderNumber,
+        utrNumber: res.order?.utrNumber || cleaned,
+        totalAmount: res.order?.totalAmount ?? order.totalAmount,
+        cashbackEarned: 0,
+        paymentMethod: "UPI"
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to update UTR");
     } finally {
@@ -128,7 +152,13 @@ function RetryOrderPaymentModal({ order, user, onClose, onSuccess }) {
         body: JSON.stringify({ mode: "COD" })
       });
       onSuccess?.(res.order, `${order.orderNumber} switched to Cash on Delivery (COD).`);
-      onClose();
+      setPlacedOrder({
+        orderNumber: res.order?.orderNumber || order.orderNumber,
+        utrNumber: "",
+        totalAmount: res.order?.totalAmount ?? order.totalAmount,
+        cashbackEarned: 0,
+        paymentMethod: "COD"
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to switch to COD");
     } finally {

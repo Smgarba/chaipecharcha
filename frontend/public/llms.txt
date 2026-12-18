@@ -1,0 +1,20 @@
+# Chai Pe Charcha — Powered by ITN
+
+> Indore's late-night kulhad chai & snacks delivery platform (10:00 PM – 4:00 AM IST) paired with Charcha Hub, an open idea-to-execution community for students, builders, and founders. Sirf Charcha Nahi, Ab Kuch Karna Hai!
+
+## Core Pages
+- [Storefront & Menu](https://chaipecharcha-kappa.vercel.app/): Browse and order late-night kulhad chai, snacks, combos, and beverages across Indore.
+- [My Orders & Invoices](https://chaipecharcha-kappa.vercel.app/orders): Live order tracking, rider contact details, and itemized GST invoices for signed-in customers.
+- [Charcha Hub (Community, Ideas & Projects)](https://chaipecharcha-kappa.vercel.app/community): Share tapri stories, pitch 300-character ideas, and collaborate on active open-loop projects.
+- [Refund & Cancellation Policy](https://chaipecharcha-kappa.vercel.app/refund-policy): Details on UPI refunds, COD cancellation rules, and wallet credit handling.
+
+## Indore Delivery Zones
+- [Vijay Nagar & Scheme 54](https://chaipecharcha-kappa.vercel.app/indore/vijay-nagar)
+- [Bhawarkuan & Hostels](https://chaipecharcha-kappa.vercel.app/indore/bhawarkuan)
+- [Sarafa & Old Palasia](https://chaipecharcha-kappa.vercel.app/indore/sarafa)
+
+## Key Facts
+- Cuisine: Pure Veg Indian Tea, Indori Street Food, Late-Night Snacks
+- Operating Hours: 10:00 PM – 4:00 AM (daily)
+- Location: Scheme No. 54, Vijay Nagar, Indore, MP 452010, India
+- Contact Handle: @chaipecharcha.in

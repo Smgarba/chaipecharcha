@@ -787,7 +787,7 @@ function CommunityAndIdeasHub({
           {
     /* Center Main Workspace */
   }
-          <main className={`min-w-0 ${isThreeColWorkspace ? "lg:col-span-6" : "lg:col-span-9"}`}>
+          <div className={`min-w-0 ${isThreeColWorkspace ? "lg:col-span-6" : "lg:col-span-9"}`}>
             {loading ? <div className="rounded-2xl border border-stone-200 bg-white p-10 text-center text-sm text-stone-500 dark:border-stone-800 dark:bg-stone-900">
                 Loading Chai Pe Charcha Workspace...
               </div> : <>
@@ -2339,7 +2339,7 @@ function CommunityAndIdeasHub({
                       </div>}
                   </div>}
               </>}
-          </main>
+          </div>
 
           {
     /* Right Rail (Desktop 3-Column Context for Open Loops & Feed) */

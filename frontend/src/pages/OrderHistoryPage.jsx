@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  Bike,
   Lock,
   MessageSquareText,
-  Phone,
   Printer,
   RotateCcw,
   Search,
   X
 } from "lucide-react";
+import { DeliveryPartnerCard } from "../components/DeliveryPartnerCard.jsx";
 import { RejectedPaymentActionBox } from "../components/RejectedPaymentActionBox.jsx";
 import { RetryOrderPaymentModal } from "../components/RetryOrderPaymentModal.jsx";
 import { StoreFooter } from "../components/StoreFooter.jsx";
@@ -411,42 +410,9 @@ function OrderHistoryPage({ onRepeatOrder, onOpenAuth }) {
                         </div>
                       ))}
 
-                      {ord.deliveryPartnerName && (() => {
-                        const cleanPhone = String(ord.deliveryPartnerPhone || "").replace(/\D/g, "");
-                        const canCall = cleanPhone.length >= 10 && !["Delivered", "Cancelled", "Rejected"].includes(ord.status);
-                        return (
-                          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/80 p-3 text-xs dark:border-emerald-900 dark:bg-emerald-950/35">
-                            <div className="min-w-0 space-y-0.5">
-                              <p className="flex items-center gap-1.5 font-bold text-emerald-900 dark:text-emerald-200">
-                                <Bike className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
-                                <span>Delivery Partner: {ord.deliveryPartnerName}</span>
-                                <span className="rounded bg-emerald-200/70 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-900 dark:bg-emerald-900/70 dark:text-emerald-200">
-                                  {ord.deliveryStage || "Assigned"}
-                                </span>
-                              </p>
-                              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-emerald-800 dark:text-emerald-300">
-                                {ord.deliveryPartnerVehicleNumber && (
-                                  <span className="font-mono font-semibold uppercase">
-                                    Vehicle: {ord.deliveryPartnerVehicleNumber}
-                                  </span>
-                                )}
-                                {cleanPhone.length >= 10 && (
-                                  <span className="font-mono">+91 {cleanPhone.slice(-10)}</span>
-                                )}
-                              </div>
-                            </div>
-                            {canCall && (
-                              <a
-                                href={`tel:${cleanPhone.length === 10 ? `+91${cleanPhone}` : cleanPhone}`}
-                                className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-lg bg-[#007537] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#00612d]"
-                              >
-                                <Phone className="h-3.5 w-3.5" />
-                                Call Delivery Partner
-                              </a>
-                            )}
-                          </div>
-                        );
-                      })()}
+                      <div className="mt-2.5">
+                        <DeliveryPartnerCard order={ord} />
+                      </div>
 
                       {ord.cancelReason && (
                         <div className="mt-2.5 rounded-xl border border-stone-200 bg-stone-50 p-2.5 text-xs text-stone-700 dark:border-stone-800 dark:bg-stone-950 dark:text-stone-300">
@@ -584,6 +550,11 @@ function OrderHistoryPage({ onRepeatOrder, onOpenAuth }) {
             <p className="text-xs text-stone-500">
               {invoiceOrder.address}, {invoiceOrder.area}, Indore
             </p>
+            {(invoiceOrder.deliveryPartnerName || invoiceOrder.deliveryPartnerId) && (
+              <div className="mt-3">
+                <DeliveryPartnerCard order={invoiceOrder} compact />
+              </div>
+            )}
 
             <div className="mt-4 border-y border-stone-200 py-3 text-xs">
               {invoiceOrder.items.map((item, idx) => (

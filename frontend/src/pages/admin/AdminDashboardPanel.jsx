@@ -534,6 +534,8 @@ function AdminDashboardPanel() {
       ...o,
       deliveryPartnerId: partnerId,
       deliveryPartnerName: partner?.name || o.deliveryPartnerName,
+      deliveryPartnerPhone: partner?.phone || o.deliveryPartnerPhone,
+      deliveryPartnerVehicleNumber: partner?.vehicleNumber || o.deliveryPartnerVehicleNumber,
       deliveryStage: "Assigned",
       updatedAt: new Date().toISOString()
     }));
@@ -902,7 +904,7 @@ function AdminDashboardPanel() {
         {
     /* Main Operations Workspace */
   }
-        <main className="lg:col-span-10">
+        <div className="lg:col-span-10">
           {error && <div className="mb-4 flex items-center gap-2 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-xs text-red-800">
               <AlertCircle className="h-4 w-4" />
               {error}
@@ -1217,6 +1219,7 @@ function AdminDashboardPanel() {
                       {ord.deliveryPartnerName && (
                         <span className="font-mono text-stone-500">
                           Rider: {ord.deliveryPartnerName}
+                          {ord.deliveryPartnerVehicleNumber ? ` · ${ord.deliveryPartnerVehicleNumber}` : ""}
                         </span>
                       )}
                     </div>
@@ -1307,7 +1310,7 @@ function AdminDashboardPanel() {
                             {stats.onlineRiders === 0 ? "No Online Riders Available" : "Assign Online Rider..."}
                           </option>
                           {data.deliveryPartners.map((p) => <option key={p.id} value={p.id} disabled={!p.isOnline}>
-                              {p.name} ({p.isOnline ? "Online" : "Offline \u2014 Unavailable"})
+                              {p.name}{p.vehicleNumber ? ` · ${p.vehicleNumber}` : ""} ({p.isOnline ? "Online" : "Offline \u2014 Unavailable"})
                             </option>)}
                         </select>
                       </div>
@@ -4035,7 +4038,7 @@ function AdminDashboardPanel() {
                   </div>}
               </div>
             </div>}
-        </main>
+        </div>
       </div>
 
       {

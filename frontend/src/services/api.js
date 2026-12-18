@@ -61,19 +61,25 @@ function getSocket() {
     sharedSocket = io(API_BASE || undefined, {
       withCredentials: true,
       auth: token ? { token } : {},
-      transports: ["polling", "websocket"],
+      transports: ["websocket", "polling"],
+      timeout: 10000,
       reconnection: true,
-      reconnectionAttempts: Infinity,
-      reconnectionDelay: 1500,
-      reconnectionDelayMax: 10000,
+      reconnectionAttempts: 8,
+      reconnectionDelay: 2000,
+      reconnectionDelayMax: 15000,
       autoConnect: false,
     });
     if (canConnectSocket() && typeof window !== "undefined") {
-      setTimeout(() => {
+      const startConnect = () => {
         if (sharedSocket && !sharedSocket.connected) {
           sharedSocket.connect();
         }
-      }, 1200);
+      };
+      if (typeof window.requestIdleCallback === "function") {
+        window.requestIdleCallback(startConnect, { timeout: 3000 });
+      } else {
+        setTimeout(startConnect, 2500);
+      }
     }
   }
   return sharedSocket;

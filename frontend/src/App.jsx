@@ -105,6 +105,7 @@ function AppShell() {
     onOpenReferral={() => setReferralModalOpen(true)}
   />
 
+      <main id="main-content">
       <Routes>
         <Route path="/" element={storefrontElement} />
         <Route path="/menu" element={storefrontElement} />
@@ -133,6 +134,7 @@ function AppShell() {
         <Route path="/refund-policy" element={<RefundPolicyPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </main>
 
       <OrderStatusSidebar
     open={orderSidebarOpen}

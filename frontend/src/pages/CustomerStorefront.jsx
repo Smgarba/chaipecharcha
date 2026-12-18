@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { DirectUpiModal } from "../components/DirectUpiModal.jsx";
 import { FoodVisual } from "../components/FoodVisual.jsx";
+import { OrderPlacedScreen } from "../components/OrderPlacedScreen.jsx";
 import { SeoHead } from "../components/SeoHead.jsx";
 import { SocialMediaIconsBar } from "../components/SocialMediaIconsBar.jsx";
 import { StoreFooter } from "../components/StoreFooter.jsx";
@@ -64,6 +65,12 @@ function useAnimatedCount(targetValue, initialDisplay = 0, durationMs = 750) {
     return () => cancelAnimationFrame(rafId);
   }, [targetValue, durationMs]);
   return displayValue;
+}
+function withMediaSize(url, maxWidth, quality = 78) {
+  if (!url || typeof url !== "string") return url;
+  if (!/\/api\/media\/(slide|menu|story)\//.test(url)) return url;
+  if (/[?&]w=/.test(url)) return url;
+  return `${url}${url.includes("?") ? "&" : "?"}w=${maxWidth}&q=${quality}`;
 }
 function CustomerStorefront({
   cart,
@@ -143,6 +150,7 @@ function CustomerStorefront({
   const [couponError, setCouponError] = useState("");
   const [applyWalletCredit, setApplyWalletCredit] = useState(false);
   const [upiModalOpen, setUpiModalOpen] = useState(false);
+  const [placedSuccessOrder, setPlacedSuccessOrder] = useState(null);
   const [checkoutError, setCheckoutError] = useState("");
   const [editingAddress, setEditingAddress] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
@@ -180,8 +188,9 @@ function CustomerStorefront({
   useEffect(() => {
     if (activeSlides.length <= 1) return;
     const t = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
       setSlideIdx((prev) => (prev + 1) % activeSlides.length);
-    }, 5500);
+    }, 7500);
     return () => clearInterval(t);
   }, [activeSlides.length]);
   useEffect(() => {
@@ -431,12 +440,17 @@ function CustomerStorefront({
             <div className="order-first lg:order-last lg:col-span-5">
               <div className="relative aspect-[16/9] w-full overflow-hidden rounded-2xl border border-white/20 bg-stone-950/40 shadow-2xl">
                 <img
-                  src={currentSlidePhoto}
+                  src={withMediaSize(currentSlidePhoto, 960, 78)}
                   alt={currentSlide.title}
+                  width={640}
+                  height={360}
+                  loading="eager"
+                  fetchPriority="high"
+                  decoding="async"
                   referrerPolicy="no-referrer"
                   className="h-full w-full object-cover object-center transition-transform duration-500"
                 />
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
                 <div className="absolute right-3 bottom-3 left-3 flex items-center justify-between gap-2 text-[11px] font-semibold text-white">
                   <span className="truncate font-medium text-amber-200">
                     {currentSlide.badgeText}
@@ -524,7 +538,7 @@ function CustomerStorefront({
           </div>
 
           {/* Large Live Active Users Showcase Inside Hero Slider */}
-          <div className="mx-4 mb-4 rounded-2xl border border-white/20 bg-black/35 px-4 py-3.5 text-white backdrop-blur-md sm:mx-8 sm:mb-5 sm:px-6 sm:py-4 lg:mx-10">
+          <div className="mx-4 mb-4 min-h-[82px] rounded-2xl border border-white/20 bg-black/45 px-4 py-3.5 text-white backdrop-blur-md sm:mx-8 sm:mb-5 sm:min-h-[88px] sm:px-6 sm:py-4 lg:mx-10">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div className="flex flex-wrap items-center gap-5 sm:gap-8">
                 <div className="flex items-center gap-3.5">
@@ -608,7 +622,7 @@ function CustomerStorefront({
       <section id="menu-catalog" className="mx-auto max-w-7xl px-3.5 py-8 sm:px-6 sm:py-10">
         <div className="flex flex-col justify-between gap-4 border-b border-stone-200 pb-5 md:flex-row md:items-end dark:border-stone-800">
           <div>
-            <p className="text-xs font-medium text-stone-500 dark:text-stone-400">
+            <p className="text-xs font-medium text-stone-600 dark:text-stone-300">
               {festivalTheme.name} · Pure Veg Kitchen
             </p>
             <h2 className="mt-1 font-display text-2xl font-bold text-stone-900 sm:text-3xl dark:text-stone-100">
@@ -618,9 +632,10 @@ function CustomerStorefront({
 
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
             <div className="relative w-full sm:w-56">
-              <Search className="pointer-events-none absolute top-3 left-3 h-4 w-4 text-stone-400" />
+              <Search className="pointer-events-none absolute top-3 left-3 h-4 w-4 text-stone-500" />
               <input
                 type="search"
+                aria-label="Search menu items"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search chai, poha, maggi..."
@@ -630,6 +645,7 @@ function CustomerStorefront({
 
             <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
               <select
+                aria-label="Filter menu by night delivery slot"
                 value={selectedSlotFilter}
                 onChange={(e) => setSelectedSlotFilter(e.target.value)}
                 className="min-h-[40px] rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-medium dark:border-stone-700 dark:bg-stone-900"
@@ -680,7 +696,7 @@ function CustomerStorefront({
       className={`flex flex-col overflow-hidden transition duration-200 ${festivalStyles.dishSurface}`}
     >
                 <div className="relative h-44 w-full overflow-hidden">
-                  {item.imageUrl ? <img src={item.imageUrl} alt={item.name} referrerPolicy="no-referrer" className="h-full w-full object-cover" /> : <FoodVisual visualKey={item.visualKey} className="h-full w-full" />}
+                  {item.imageUrl ? <img src={withMediaSize(item.imageUrl, 680, 78)} alt={item.name} width={400} height={176} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-cover" /> : <FoodVisual visualKey={item.visualKey} className="h-full w-full" />}
                   <div className="absolute top-3 left-3 flex items-center gap-1.5">
                     {
       /* Indian Veg / Non-Veg square-dot badge */
@@ -745,7 +761,7 @@ function CustomerStorefront({
                   )}
 
                   <div className="mt-4 flex items-center justify-between border-t border-stone-100 pt-3 dark:border-stone-800">
-                    <span className="text-[11px] font-medium text-stone-500">
+                    <span className="text-[11px] font-medium text-stone-600 dark:text-stone-300">
                       {!item.isAvailable || item.stockQty <= 0 ? "Sold Out" : `${item.stockQty} left tonight`}
                     </span>
 
@@ -1247,13 +1263,27 @@ function CustomerStorefront({
     prepaidOrdersSinceCodBlock={user?.prepaidOrdersSinceCodBlock || 0}
     pendingPenalty={pendingPenalty}
     onClose={() => setUpiModalOpen(false)}
+    onOrderSuccess={(placedOrder) => {
+      setUpiModalOpen(false);
+      setPlacedSuccessOrder(placedOrder);
+    }}
     onOrderSuccessDone={() => {
       setUpiModalOpen(false);
+      setPlacedSuccessOrder(null);
       onOpenOrderSidebar?.();
     }}
     onSubmitUtr={(utr) => submitOrder("UPI", utr)}
     onSwitchCod={() => submitOrder("COD")}
   />
+
+      <OrderPlacedScreen
+        order={placedSuccessOrder}
+        onTrackLive={() => {
+          setPlacedSuccessOrder(null);
+          onOpenOrderSidebar?.();
+        }}
+        onClose={() => setPlacedSuccessOrder(null)}
+      />
     </div>;
 }
 export {

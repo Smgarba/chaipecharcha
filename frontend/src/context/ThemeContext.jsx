@@ -140,7 +140,7 @@ function ThemeProvider({ children }) {
     if (isInitial) {
       reloadBootstrap(true);
     } else if (userChanged && user?.id) {
-      reloadBootstrap(true);
+      reloadBootstrap(false);
     }
   }, [user?.id, reloadBootstrap]);
   useEffect(() => {
@@ -186,13 +186,13 @@ function ThemeProvider({ children }) {
       socket.on("stats:users", onUserStats);
       socket.on("connect", onConnect);
     };
-    const socketTimer = setTimeout(initSocket, 1200);
+    const socketTimer = setTimeout(initSocket, 2500);
     let lastFocusSync = Date.now();
     const onFocusOrVisible = () => {
       if (document.visibilityState && document.visibilityState !== "visible") return;
-      if (Date.now() - lastFocusSync < 1e4) return;
+      if (Date.now() - lastFocusSync < 15e3) return;
       lastFocusSync = Date.now();
-      reloadBootstrap(true);
+      reloadBootstrap(false);
     };
     window.addEventListener("focus", onFocusOrVisible);
     document.addEventListener("visibilitychange", onFocusOrVisible);

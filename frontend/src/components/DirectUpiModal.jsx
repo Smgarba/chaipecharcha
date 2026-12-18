@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
 import {
-  ArrowLeft,
-  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -14,6 +12,7 @@ import {
   X
 } from "lucide-react";
 import { useStoreBootstrap } from "../context/ThemeContext.jsx";
+import { OrderPlacedScreen } from "./OrderPlacedScreen.jsx";
 function DirectUpiModal({
   open,
   amount,
@@ -22,6 +21,7 @@ function DirectUpiModal({
   prepaidOrdersSinceCodBlock = 0,
   pendingPenalty = 0,
   onClose,
+  onOrderSuccess,
   onOrderSuccessDone,
   onSubmitUtr,
   onSwitchCod
@@ -93,13 +93,20 @@ function DirectUpiModal({
   }, [open, upiUri]);
   if (!open) return null;
   const finishSuccess = (order, method, submittedUtr) => {
-    setPlacedOrder({
+    const normalized = {
       orderNumber: order?.orderNumber || "",
       utrNumber: order?.utrNumber || submittedUtr || "",
       totalAmount: order?.totalAmount ?? amount,
       cashbackEarned: order?.cashbackEarned || 0,
       paymentMethod: order?.paymentMethod || method
-    });
+    };
+    if (onOrderSuccess) {
+      setError("");
+      setUtr("");
+      onOrderSuccess(normalized);
+      return;
+    }
+    setPlacedOrder(normalized);
   };
   const handleConfirmUpi = async () => {
     setError("");
@@ -132,84 +139,18 @@ function DirectUpiModal({
   };
   const remainingPrepaidToUnlock = Math.max(0, 2 - prepaidOrdersSinceCodBlock);
   if (placedOrder) {
-    const isUpi = placedOrder.paymentMethod === "UPI";
-    const refLabel = isUpi && placedOrder.utrNumber
-      ? `Your Transaction ID ${placedOrder.utrNumber}`
-      : `Your Order ID ${placedOrder.orderNumber || "Confirmed"}`;
-    const handleTrackLive = () => {
-      setPlacedOrder(null);
-      onOrderSuccessDone?.();
-    };
-    const handleBackToMenu = () => {
-      setPlacedOrder(null);
-      onClose?.();
-    };
     return (
-      <div className="fixed inset-0 z-[70] flex flex-col bg-white text-stone-900 dark:bg-stone-950 dark:text-stone-100">
-        <header className="flex items-center justify-between border-b border-stone-200 bg-white px-4 py-3.5 shadow-xs dark:border-stone-800 dark:bg-stone-900">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={handleBackToMenu}
-              aria-label="Back to menu"
-              className="flex h-9 w-9 items-center justify-center rounded-full text-stone-800 hover:bg-stone-100 dark:text-stone-100 dark:hover:bg-stone-800"
-            >
-              <ArrowLeft className="h-5 w-5" />
-            </button>
-            <h2 className="text-base font-bold text-[#007537] dark:text-emerald-400">
-              {isUpi ? "Payment Successful" : "Order Successful"}
-            </h2>
-          </div>
-          {placedOrder.orderNumber && (
-            <span className="font-mono text-xs font-semibold text-stone-500 dark:text-stone-400">
-              #{placedOrder.orderNumber}
-            </span>
-          )}
-        </header>
-
-        <div className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
-          <div className="flex h-40 w-40 items-center justify-center rounded-full bg-[#007537] shadow-lg sm:h-44 sm:w-44">
-            <Check className="h-24 w-24 text-white" strokeWidth={3.5} />
-          </div>
-
-          <h3 className="mt-8 text-2xl font-extrabold tracking-wide text-[#007537] uppercase sm:text-3xl dark:text-emerald-400">
-            ORDERED SUCCESSFULLY
-          </h3>
-
-          <p className="mt-2.5 text-sm font-medium text-stone-500 sm:text-base dark:text-stone-400">
-            {refLabel}
-          </p>
-
-          <p className="mt-1.5 text-xs font-medium text-stone-500 dark:text-stone-400">
-            {placedOrder.orderNumber ? `Order #${placedOrder.orderNumber} · ` : ""}
-            ₹{placedOrder.totalAmount} · {isUpi ? "UPI (Pending Verification)" : "Pay Later (Cash / Rider UPI)"}
-          </p>
-
-          {placedOrder.cashbackEarned > 0 && (
-            <p className="mt-3 rounded-lg bg-emerald-50 px-3.5 py-1.5 text-xs font-bold text-[#007537] dark:bg-emerald-950/60 dark:text-emerald-300">
-              +{placedOrder.cashbackEarned} Cashback Coins added!
-            </p>
-          )}
-        </div>
-
-        <div className="mx-auto flex w-full max-w-sm flex-col gap-2.5 px-6 pb-8">
-          <button
-            type="button"
-            onClick={handleTrackLive}
-            className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#007537] px-5 py-3 text-sm font-bold text-white shadow-md transition hover:bg-[#00612d]"
-          >
-            <CheckCircle2 className="h-4 w-4" />
-            Track Order Live
-          </button>
-          <button
-            type="button"
-            onClick={handleBackToMenu}
-            className="min-h-[44px] w-full rounded-xl border border-stone-300 bg-white px-5 py-2.5 text-sm font-semibold text-stone-700 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"
-          >
-            Back to Menu
-          </button>
-        </div>
-      </div>
+      <OrderPlacedScreen
+        order={placedOrder}
+        onTrackLive={() => {
+          setPlacedOrder(null);
+          onOrderSuccessDone?.();
+        }}
+        onClose={() => {
+          setPlacedOrder(null);
+          onClose?.();
+        }}
+      />
     );
   }
   return <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/65 p-3 sm:p-4 backdrop-blur-xs">

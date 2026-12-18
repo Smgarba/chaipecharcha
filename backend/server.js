@@ -4,6 +4,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import express from "express";
+import sharp from "sharp";
 import { Server as SocketIOServer } from "socket.io";
 import { getMongoStatus } from "./config/db.js";
 import {
@@ -429,24 +430,31 @@ async function startServer() {
   };
   const isDataUri = (val) => typeof val === "string" && val.startsWith("data:");
   const isSelfMediaUrl = (val) => typeof val === "string" && /\/api\/media\/(slide|menu|music|story)\//.test(val);
+  const mediaVersionTag = (val) => {
+    if (!val || typeof val !== "string") return "";
+    return crypto.createHash("sha1").update(val.slice(0, 256)).update(String(val.length)).digest("hex").slice(0, 10);
+  };
   const toClientSlide = (slide, baseUrl) => {
     if (!slide) return slide;
     if (isDataUri(slide.imageUrl)) {
-      return { ...slide, imageUrl: `${baseUrl}/api/media/slide/${encodeURIComponent(slide.id)}` };
+      const v = mediaVersionTag(slide.imageUrl);
+      return { ...slide, imageUrl: `${baseUrl}/api/media/slide/${encodeURIComponent(slide.id)}?v=${v}` };
     }
     return slide;
   };
   const toClientMenuItem = (item, baseUrl) => {
     if (!item) return item;
     if (isDataUri(item.imageUrl)) {
-      return { ...item, imageUrl: `${baseUrl}/api/media/menu/${encodeURIComponent(item.id)}` };
+      const v = mediaVersionTag(item.imageUrl);
+      return { ...item, imageUrl: `${baseUrl}/api/media/menu/${encodeURIComponent(item.id)}?v=${v}` };
     }
     return item;
   };
   const toClientTrack = (track, baseUrl) => {
     if (!track) return track;
     if (isDataUri(track.audioDataUrl)) {
-      return { ...track, audioDataUrl: `${baseUrl}/api/media/music/${encodeURIComponent(track.id)}` };
+      const v = mediaVersionTag(track.audioDataUrl);
+      return { ...track, audioDataUrl: `${baseUrl}/api/media/music/${encodeURIComponent(track.id)}?v=${v}` };
     }
     return track;
   };
@@ -454,15 +462,27 @@ async function startServer() {
     if (!story) return story;
     let out = story;
     if (isDataUri(story.imageUrl)) {
-      out = { ...out, imageUrl: `${baseUrl}/api/media/story/${encodeURIComponent(story.id)}` };
+      const v = mediaVersionTag(story.imageUrl);
+      out = { ...out, imageUrl: `${baseUrl}/api/media/story/${encodeURIComponent(story.id)}?v=${v}` };
     }
     if (isDataUri(story.audioDataUrl)) {
-      out = { ...out, audioDataUrl: `${baseUrl}/api/media/story/${encodeURIComponent(story.id)}/audio` };
+      const v = mediaVersionTag(story.audioDataUrl);
+      out = { ...out, audioDataUrl: `${baseUrl}/api/media/story/${encodeURIComponent(story.id)}/audio?v=${v}` };
     }
     return out;
   };
+  const optimizedMediaCache = new Map();
+  const MAX_OPTIMIZED_CACHE_ENTRIES = 120;
+  const setOptimizedCache = (key, entry) => {
+    if (optimizedMediaCache.has(key)) optimizedMediaCache.delete(key);
+    optimizedMediaCache.set(key, entry);
+    if (optimizedMediaCache.size > MAX_OPTIMIZED_CACHE_ENTRIES) {
+      const oldestKey = optimizedMediaCache.keys().next().value;
+      if (oldestKey) optimizedMediaCache.delete(oldestKey);
+    }
+  };
   const ALLOWED_SERVE_MEDIA_MIME = /^(image\/(png|jpeg|jpg|webp|gif|avif)|audio\/[a-z0-9.+-]+|video\/[a-z0-9.+-]+)$/i;
-  const sendStoredMedia = (req, res, rawUrl, allowRange = false) => {
+  const sendStoredMedia = async (req, res, rawUrl, allowRange = false, defaultMaxWidth = 0) => {
     if (!rawUrl || typeof rawUrl !== "string") {
       res.status(404).json({ error: "Media not found." });
       return;
@@ -489,48 +509,90 @@ async function startServer() {
       res.status(415).json({ error: "Unsupported media MIME type." });
       return;
     }
-    const buf = Buffer.from(match[2], "base64");
-    res.setHeader("Content-Type", mimeType === "image/jpg" ? "image/jpeg" : mimeType);
-    res.setHeader("Cache-Control", "public, max-age=86400");
+    const isImage = mimeType.startsWith("image/") && mimeType !== "image/gif";
+    const reqWidth = Number.parseInt(String(req.query.w || ""), 10);
+    const targetWidth = isImage
+      ? (Number.isFinite(reqWidth) && reqWidth >= 64 && reqWidth <= 1920 ? reqWidth : defaultMaxWidth)
+      : 0;
+    const reqQuality = Number.parseInt(String(req.query.q || ""), 10);
+    const targetQuality = Number.isFinite(reqQuality) && reqQuality >= 40 && reqQuality <= 95 ? reqQuality : 78;
+    const ver = mediaVersionTag(rawUrl);
+    const cacheKey = `${ver}|${targetWidth}|${targetQuality}|${isImage ? "webp" : "raw"}`;
+    const hasVersionParam = typeof req.query.v === "string" && req.query.v.length > 0;
+    const cacheControl = hasVersionParam
+      ? "public, max-age=31536000, immutable"
+      : "public, max-age=2592000, stale-while-revalidate=86400";
+    const etag = `"${crypto.createHash("sha1").update(cacheKey).digest("hex").slice(0, 16)}"`;
+    res.setHeader("Cache-Control", cacheControl);
+    res.setHeader("ETag", etag);
     res.setHeader("X-Content-Type-Options", "nosniff");
+    if (!allowRange && req.headers["if-none-match"] === etag) {
+      res.status(304).end();
+      return;
+    }
+    let outBuf = null;
+    let outMime = mimeType === "image/jpg" ? "image/jpeg" : mimeType;
+    if (isImage && !allowRange && optimizedMediaCache.has(cacheKey)) {
+      const cached = optimizedMediaCache.get(cacheKey);
+      outBuf = cached.buf;
+      outMime = cached.mime;
+    } else {
+      const rawBuf = Buffer.from(match[2], "base64");
+      if (isImage && !allowRange && (targetWidth > 0 || rawBuf.length > 40_000)) {
+        try {
+          let pipeline = sharp(rawBuf, { failOn: "none" }).rotate();
+          if (targetWidth > 0) {
+            pipeline = pipeline.resize({ width: targetWidth, withoutEnlargement: true });
+          }
+          outBuf = await pipeline.webp({ quality: targetQuality, effort: 4 }).toBuffer();
+          outMime = "image/webp";
+          setOptimizedCache(cacheKey, { buf: outBuf, mime: outMime });
+        } catch {
+          outBuf = rawBuf;
+        }
+      } else {
+        outBuf = rawBuf;
+      }
+    }
+    res.setHeader("Content-Type", outMime);
     if (allowRange) {
       res.setHeader("Accept-Ranges", "bytes");
       const range = req.headers.range;
       if (range && /^bytes=\d*-\d*$/.test(range)) {
         const [startStr, endStr] = range.replace("bytes=", "").split("-");
         const start = startStr ? Number.parseInt(startStr, 10) : 0;
-        const end = endStr ? Number.parseInt(endStr, 10) : buf.length - 1;
-        if (Number.isFinite(start) && Number.isFinite(end) && start >= 0 && end >= start && end < buf.length) {
+        const end = endStr ? Number.parseInt(endStr, 10) : outBuf.length - 1;
+        if (Number.isFinite(start) && Number.isFinite(end) && start >= 0 && end >= start && end < outBuf.length) {
           res.status(206);
-          res.setHeader("Content-Range", `bytes ${start}-${end}/${buf.length}`);
+          res.setHeader("Content-Range", `bytes ${start}-${end}/${outBuf.length}`);
           res.setHeader("Content-Length", String(end - start + 1));
-          res.end(buf.subarray(start, end + 1));
+          res.end(outBuf.subarray(start, end + 1));
           return;
         }
       }
     }
-    res.setHeader("Content-Length", String(buf.length));
-    res.end(buf);
+    res.setHeader("Content-Length", String(outBuf.length));
+    res.end(outBuf);
   };
   app.get("/api/media/slide/:id", (req, res) => {
     const slide = store.db.heroSlides.find((s) => s.id === req.params.id);
-    sendStoredMedia(req, res, slide?.imageUrl, false);
+    void sendStoredMedia(req, res, slide?.imageUrl, false, 960);
   });
   app.get("/api/media/menu/:id", (req, res) => {
     const item = store.db.menuItems.find((m) => m.id === req.params.id);
-    sendStoredMedia(req, res, item?.imageUrl, false);
+    void sendStoredMedia(req, res, item?.imageUrl, false, 680);
   });
   app.get("/api/media/music/:id", (req, res) => {
     const track = store.db.musicLibrary.find((t) => t.id === req.params.id);
-    sendStoredMedia(req, res, track?.audioDataUrl, true);
+    void sendStoredMedia(req, res, track?.audioDataUrl, true, 0);
   });
   app.get("/api/media/story/:id", (req, res) => {
     const story = store.db.stories.find((s) => s.id === req.params.id);
-    sendStoredMedia(req, res, story?.imageUrl, false);
+    void sendStoredMedia(req, res, story?.imageUrl, false, 720);
   });
   app.get("/api/media/story/:id/audio", (req, res) => {
     const story = store.db.stories.find((s) => s.id === req.params.id);
-    sendStoredMedia(req, res, story?.audioDataUrl, true);
+    void sendStoredMedia(req, res, story?.audioDataUrl, true, 0);
   });
   app.use((req, _res, next) => {
     getMediaBaseUrl(req);
@@ -629,11 +691,18 @@ async function startServer() {
   };
   const enrichOrderWithPartner = (order) => {
     if (!order) return order;
-    if (!order.deliveryPartnerId) return order;
-    const partner = store.db.deliveryPartners.find((p) => p.id === order.deliveryPartnerId);
+    let partner = null;
+    if (order.deliveryPartnerId) {
+      partner = store.db.deliveryPartners.find((p) => p.id === order.deliveryPartnerId);
+    }
+    if (!partner && order.deliveryPartnerName) {
+      const targetName = String(order.deliveryPartnerName).trim().toLowerCase();
+      partner = store.db.deliveryPartners.find((p) => String(p.name || "").trim().toLowerCase() === targetName);
+    }
     if (!partner) return order;
     return {
       ...order,
+      deliveryPartnerId: order.deliveryPartnerId || partner.id,
       deliveryPartnerName: order.deliveryPartnerName || partner.name,
       deliveryPartnerPhone: partner.phone || order.deliveryPartnerPhone,
       deliveryPartnerVehicleNumber: partner.vehicleNumber || order.deliveryPartnerVehicleNumber
@@ -1523,7 +1592,7 @@ async function startServer() {
       );
       store.save({ collections: ORDER_HOT_COLLECTIONS });
       emitOrderEvent("order:updated", order);
-      return void res.json({ order, user: targetUser ? sanitizeUser(targetUser) : void 0 });
+      return void res.json({ order: enrichOrderWithPartner(order), user: targetUser ? sanitizeUser(targetUser) : void 0 });
     }
     const cleanUtr = String(req.body?.utrNumber || "").trim();
     if (!/^[A-Za-z0-9\-]{6,40}$/.test(cleanUtr)) {
@@ -1564,7 +1633,7 @@ async function startServer() {
     );
     store.save({ collections: ORDER_HOT_COLLECTIONS });
     emitOrderEvent("order:updated", order);
-    res.json({ order, user: targetUser ? sanitizeUser(targetUser) : void 0 });
+    res.json({ order: enrichOrderWithPartner(order), user: targetUser ? sanitizeUser(targetUser) : void 0 });
   });
   app.post("/api/stories", requireAuth, (req, res) => {
     const {
@@ -1975,7 +2044,7 @@ async function startServer() {
     store.save({ collections: ["orders", "deliveryPartners", "notifications", "auditLogs"] });
     io.emit("delivery:partners_updated", { partners: store.db.deliveryPartners });
     emitOrderEvent("order:updated", order, true);
-    res.json({ order, partner });
+    res.json({ order: enrichOrderWithPartner(order), partner });
   });
   app.get("/api/admin/overview", requireAuth, requireAdmin, (req, res) => {
     const baseUrl = getMediaBaseUrl(req);
@@ -1986,7 +2055,7 @@ async function startServer() {
       heroSlides: store.db.heroSlides.slice().sort((a, b) => a.sortOrder - b.sortOrder).map((s) => toClientSlide(s, baseUrl)),
       musicLibrary: store.db.musicLibrary.map((t) => toClientTrack(t, baseUrl)),
       integrations: store.db.integrations,
-      orders: store.db.orders,
+      orders: store.db.orders.map(enrichOrderWithPartner),
       menuItems: store.db.menuItems.map((m) => toClientMenuItem(m, baseUrl)),
       ingredients: store.db.ingredients,
       recipes: store.db.recipes,
@@ -2441,7 +2510,7 @@ async function startServer() {
     recordAudit(req.authUser, "UPI_PAYMENT_CHECK", order.orderNumber, `Marked UTR ${order.utrNumber || ""} as ${status}`);
     store.save({ collections: ORDER_HOT_COLLECTIONS });
     emitOrderEvent("order:updated", order);
-    res.json({ order, coinsReturned });
+    res.json({ order: enrichOrderWithPartner(order), coinsReturned });
   });
   app.post("/api/admin/orders/:id/status", requireAuth, requireAdmin, (req, res) => {
     const order = store.db.orders.find((o) => o.id === req.params.id);
@@ -2539,7 +2608,7 @@ async function startServer() {
     recordAudit(req.authUser, "ORDER_STATUS_CHANGED", order.orderNumber, `Status=${order.status}`);
     store.save({ collections: ORDER_HOT_COLLECTIONS });
     emitOrderEvent("order:updated", order, true);
-    res.json({ order });
+    res.json({ order: enrichOrderWithPartner(order) });
   });
   app.post("/api/admin/orders/:id/dispatch", requireAuth, requireAdmin, (req, res) => {
     const order = store.db.orders.find((o) => o.id === req.params.id);
@@ -2572,7 +2641,7 @@ async function startServer() {
     recordAudit(req.authUser, "ORDER_DISPATCHED", order.orderNumber, "Kitchen dispatched order for rider pickup");
     store.save({ collections: ORDER_HOT_COLLECTIONS });
     emitOrderEvent("order:updated", order, true);
-    res.json({ order });
+    res.json({ order: enrichOrderWithPartner(order) });
   });
   const handleAssignRider = (req, res) => {
     const order = store.db.orders.find((o) => o.id === req.params.id);
