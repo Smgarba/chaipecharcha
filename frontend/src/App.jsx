@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { Analytics } from "@vercel/analytics/react";
 import { AuthModal } from "./components/AuthModal.jsx";
 import { BrandedLoader } from "./components/BrandLogo.jsx";
 import { FloatingSupportChat } from "./components/FloatingSupportChat.jsx";
@@ -172,6 +173,7 @@ function App() {
           <AppShell />
         </ThemeProvider>
       </AuthProvider>
+      <Analytics />
     </BrowserRouter>;
 }
 export {
