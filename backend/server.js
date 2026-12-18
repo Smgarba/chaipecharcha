@@ -324,13 +324,19 @@ async function startServer() {
     }
     return "";
   };
+  const DEFAULT_FRONTEND_ORIGINS = [
+    "https://chaipecharcha-kappa.vercel.app"
+  ];
   const configuredOrigins = Array.from(
     new Set(
       [
+        ...DEFAULT_FRONTEND_ORIGINS,
         process.env.FRONTEND_URL || "",
         process.env.CORS_ORIGINS || "",
         process.env.ALLOWED_ORIGINS || "",
-        process.env.APP_URL || ""
+        process.env.APP_URL || "",
+        process.env.VITE_FRONTEND_URL || "",
+        process.env.VITE_SITE_URL || ""
       ]
         .flatMap((val) => val.split(","))
         .map(normalizeOriginValue)
@@ -346,7 +352,16 @@ async function startServer() {
     const normalizedOrigin = normalizeOriginValue(reqOrigin);
     if (!normalizedOrigin) return false;
     const isLocalOrigin = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(normalizedOrigin);
-    const isSameHost = Boolean(reqHost) && normalizedOrigin.endsWith(`://${reqHost}`);
+    let isSameHost = false;
+    if (reqHost && typeof reqHost === "string") {
+      try {
+        const cleanHost = reqHost.split(",")[0].trim().toLowerCase();
+        const originHost = new URL(normalizedOrigin).host.toLowerCase();
+        isSameHost = Boolean(cleanHost) && originHost === cleanHost;
+      } catch {
+        isSameHost = false;
+      }
+    }
     return configuredOrigins.includes(normalizedOrigin) || isLocalOrigin || isSameHost;
   };
   app.use((req, res, next) => {
@@ -358,7 +373,7 @@ async function startServer() {
         res.setHeader("Access-Control-Allow-Origin", reqOrigin);
         res.setHeader("Access-Control-Allow-Credentials", "true");
         res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
-        res.setHeader("Access-Control-Allow-Headers", "Content-Type,Authorization");
+        res.setHeader("Access-Control-Allow-Headers", "Content-Type,Authorization,Accept,X-Requested-With");
         res.setHeader("Access-Control-Max-Age", "86400");
       } else if (!blockedOriginLogged.has(reqOrigin)) {
         blockedOriginLogged.add(reqOrigin);
@@ -366,10 +381,22 @@ async function startServer() {
       }
     }
     if (req.method === "OPTIONS") {
+      if (reqOrigin && !isOriginAllowed(reqOrigin, reqHost)) {
+        res.status(403).json({ error: "Origin not allowed by CORS policy." });
+        return;
+      }
       res.status(204).end();
       return;
     }
     next();
+  });
+  app.get("/api/health", (_req, res) => {
+    res.json({
+      ok: true,
+      service: "chai-pe-charcha-itn-api",
+      db: getMongoStatus(),
+      uptimeSec: Math.round(process.uptime())
+    });
   });
   app.use(express.json({ limit: "16mb" }));
   app.use(attachUser);
@@ -380,9 +407,15 @@ async function startServer() {
         if (!origin || isOriginAllowed(origin, null)) {
           callback(null, true);
         } else {
+          if (!blockedOriginLogged.has(`ws:${origin}`)) {
+            blockedOriginLogged.add(`ws:${origin}`);
+            console.warn(`[CORS] Blocked Socket.IO origin "${origin}". Add it to FRONTEND_URL in your backend environment.`);
+          }
           callback(new Error(`CORS blocked Socket.IO origin: ${origin}`));
         }
       },
+      methods: ["GET", "POST"],
+      allowedHeaders: ["Content-Type", "Authorization"],
       credentials: true
     }
   });
@@ -1952,13 +1985,13 @@ async function startServer() {
     };
     store.db.musicLibrary.unshift(track);
     recordAudit(req.authUser, "MUSIC_UPLOADED", track.title, `${track.category}`);
-    store.save();
+    store.save({ syncMusic: true });
     io.emit("music:updated", { musicLibrary: store.db.musicLibrary });
     res.status(201).json({ track });
   });
   app.delete("/api/admin/music/:id", requireAuth, requireAdmin, (req, res) => {
     store.db.musicLibrary = store.db.musicLibrary.filter((t) => t.id !== req.params.id);
-    store.save();
+    store.save({ syncMusic: true });
     io.emit("music:updated", { musicLibrary: store.db.musicLibrary });
     res.json({ ok: true });
   });
@@ -3492,12 +3525,29 @@ ${urls.map(
     app.use(express.static(distDir));
     app.get("*", (_req, res) => res.sendFile(path.join(distDir, "index.html")));
   }
+  app.use((err, _req, res, _next) => {
+    if (err && (err.type === "entity.too.large" || err.status === 413)) {
+      res.status(413).json({ error: "Payload too large. Please upload an audio file under 10 MB." });
+      return;
+    }
+    if (err && err instanceof SyntaxError && "body" in err) {
+      res.status(400).json({ error: "Invalid JSON request body." });
+      return;
+    }
+    console.error("[API Error]", err instanceof Error ? err.message : err);
+    if (!res.headersSent) {
+      res.status(500).json({ error: "Internal server error." });
+    }
+  });
   server.listen(PORT, "0.0.0.0", () => {
     console.log(
       `Chai Pe Charcha \u2014 Powered by ITN ${BACKEND_ONLY ? "API backend" : "server"} listening on http://0.0.0.0:${PORT}`
     );
   });
 }
+process.on("unhandledRejection", (reason) => {
+  console.error("[UnhandledRejection]", reason instanceof Error ? reason.message : reason);
+});
 startServer().catch((err) => {
   console.error("Fatal server startup error:", err);
   process.exit(1);

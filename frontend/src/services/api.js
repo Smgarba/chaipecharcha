@@ -48,7 +48,10 @@ function getSocket() {
     sharedSocket = io(API_BASE || undefined, {
       withCredentials: true,
       auth: getAuthToken() ? { token: getAuthToken() } : {},
-      transports: ["websocket", "polling"],
+      transports: ["polling", "websocket"],
+      reconnectionAttempts: 8,
+      reconnectionDelay: 2000,
+      reconnectionDelayMax: 15000,
       autoConnect: !isVercelWithoutApiUrl,
     });
   }
