@@ -307,7 +307,7 @@ function computeCouponDiscount(coupon, items, subtotal, userId, phone) {
   return { valid: true, discount: Math.min(coupon.value, subtotal), cashbackCoins: 0 };
 }
 async function startServer() {
-  await store.initDatabase();
+  let dbReady = false;
   const app = express();
   app.set("trust proxy", 1);
   const normalizeOriginValue = (raw) => {
@@ -394,6 +394,7 @@ async function startServer() {
     res.json({
       ok: true,
       service: "chai-pe-charcha-itn-api",
+      dbReady,
       db: getMongoStatus(),
       uptimeSec: Math.round(process.uptime())
     });
@@ -3543,6 +3544,15 @@ ${urls.map(
     console.log(
       `Chai Pe Charcha \u2014 Powered by ITN ${BACKEND_ONLY ? "API backend" : "server"} listening on http://0.0.0.0:${PORT}`
     );
+    store
+      .initDatabase()
+      .then((mode) => {
+        dbReady = true;
+        console.log(`[MERN DB] Ready (mode: ${mode}).`);
+      })
+      .catch((err) => {
+        console.warn("[MERN DB] Background init warning:", err instanceof Error ? err.message : err);
+      });
   });
 }
 process.on("unhandledRejection", (reason) => {

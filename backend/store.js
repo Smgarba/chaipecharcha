@@ -1975,7 +1975,7 @@ class StoreManager {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
     const tmpPath = `${DB_FILE}.tmp`;
-    fs.writeFileSync(tmpPath, JSON.stringify(state, null, 2), "utf-8");
+    fs.writeFileSync(tmpPath, JSON.stringify(state), "utf-8");
     fs.renameSync(tmpPath, DB_FILE);
   }
 }
