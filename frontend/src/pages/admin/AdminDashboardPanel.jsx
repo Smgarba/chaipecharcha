@@ -503,7 +503,9 @@ function AdminDashboardPanel() {
       notify(status ? `Order moved to ${status}` : note ? "Message sent to customer" : "Prep timer adjusted");
     } catch (err) {
       rollbackOrder(prevOrder);
-      notify(err instanceof Error ? err.message : "Unable to update status");
+      const msg = err instanceof Error ? err.message : "Unable to update status";
+      if (/not found/i.test(msg)) loadOverview();
+      notify(msg);
     }
   };
   const dispatchOrder = async (orderId) => {
