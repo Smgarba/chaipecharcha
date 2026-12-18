@@ -52,8 +52,15 @@ function getSocket() {
       reconnectionAttempts: 8,
       reconnectionDelay: 2000,
       reconnectionDelayMax: 15000,
-      autoConnect: !isVercelWithoutApiUrl,
+      autoConnect: false,
     });
+    if (!isVercelWithoutApiUrl && typeof window !== "undefined") {
+      setTimeout(() => {
+        if (sharedSocket && !sharedSocket.connected) {
+          sharedSocket.connect();
+        }
+      }, 1200);
+    }
   }
   return sharedSocket;
 }

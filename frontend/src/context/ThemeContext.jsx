@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { apiRequest, getSocket } from "../services/api.js";
 import { useAuth } from "./AuthContext.jsx";
 function getFestivalStyleTokens(theme) {
@@ -98,31 +98,54 @@ function ThemeProvider({ children }) {
   const [publicCoupons, setPublicCoupons] = useState([]);
   const [professionalFields, setProfessionalFields] = useState([]);
   const [userStats, setUserStats] = useState({ totalUsers: 0, activeUsersNow: 1 });
-  const reloadBootstrap = useCallback(async () => {
-    try {
-      const data = await apiRequest("/api/bootstrap");
-      if (data?.storeSettings) setStoreSettings(data.storeSettings);
-      if (data?.festivalTheme) setFestivalTheme(data.festivalTheme);
-      if (Array.isArray(data?.festivalPresets)) setFestivalPresets(data.festivalPresets);
-      if (Array.isArray(data?.menuItems)) setMenuItems(data.menuItems);
-      if (Array.isArray(data?.stories)) setStories(data.stories);
-      if (Array.isArray(data?.heroSlides)) setHeroSlides(data.heroSlides);
-      if (Array.isArray(data?.musicLibrary)) setMusicLibrary(data.musicLibrary);
-      if (Array.isArray(data?.banners)) setBanners(data.banners);
-      if (Array.isArray(data?.publicCoupons)) setPublicCoupons(data.publicCoupons);
-      if (Array.isArray(data?.professionalFields)) setProfessionalFields(data.professionalFields);
-      if (data?.userStats) setUserStats(data.userStats);
-    } catch (err) {
-      console.warn("Store bootstrap skipped/failed:", err instanceof Error ? err.message : err);
-    } finally {
-      setLoading(false);
+  const bootstrapInFlightRef = useRef(null);
+  const lastBootstrapAtRef = useRef(0);
+  const lastUserIdRef = useRef(undefined);
+  const reloadBootstrap = useCallback(async (force = false) => {
+    if (bootstrapInFlightRef.current) {
+      return bootstrapInFlightRef.current;
     }
+    if (!force && lastBootstrapAtRef.current > 0 && Date.now() - lastBootstrapAtRef.current < 8e3) {
+      return;
+    }
+    const reqPromise = (async () => {
+      try {
+        const data = await apiRequest("/api/bootstrap");
+        lastBootstrapAtRef.current = Date.now();
+        if (data?.storeSettings) setStoreSettings(data.storeSettings);
+        if (data?.festivalTheme) setFestivalTheme(data.festivalTheme);
+        if (Array.isArray(data?.festivalPresets)) setFestivalPresets(data.festivalPresets);
+        if (Array.isArray(data?.menuItems)) setMenuItems(data.menuItems);
+        if (Array.isArray(data?.stories)) setStories(data.stories);
+        if (Array.isArray(data?.heroSlides)) setHeroSlides(data.heroSlides);
+        if (Array.isArray(data?.musicLibrary)) setMusicLibrary(data.musicLibrary);
+        if (Array.isArray(data?.banners)) setBanners(data.banners);
+        if (Array.isArray(data?.publicCoupons)) setPublicCoupons(data.publicCoupons);
+        if (Array.isArray(data?.professionalFields)) setProfessionalFields(data.professionalFields);
+        if (data?.userStats) setUserStats(data.userStats);
+      } catch (err) {
+        console.warn("Store bootstrap skipped/failed:", err instanceof Error ? err.message : err);
+      } finally {
+        bootstrapInFlightRef.current = null;
+        setLoading(false);
+      }
+    })();
+    bootstrapInFlightRef.current = reqPromise;
+    return reqPromise;
   }, []);
   useEffect(() => {
-    reloadBootstrap();
+    const isInitial = lastUserIdRef.current === undefined;
+    const userChanged = lastUserIdRef.current !== user?.id;
+    lastUserIdRef.current = user?.id;
+    if (isInitial) {
+      reloadBootstrap(true);
+    } else if (userChanged && user?.id) {
+      reloadBootstrap(true);
+    }
   }, [user?.id, reloadBootstrap]);
   useEffect(() => {
-    const socket = getSocket();
+    let disposed = false;
+    let socket = null;
     const onTheme = (payload) => {
       if (payload?.festivalTheme) setFestivalTheme(payload.festivalTheme);
     };
@@ -146,32 +169,46 @@ function ThemeProvider({ children }) {
         setUserStats(payload);
       }
     };
-    socket.on("theme:updated", onTheme);
-    socket.on("store:updated", onStore);
-    socket.on("menu:updated", onMenu);
-    socket.on("stories:updated", onStories);
-    socket.on("slides:updated", onSlides);
-    socket.on("music:updated", onMusic);
-    socket.on("stats:users", onUserStats);
-    socket.on("connect", reloadBootstrap);
+    const onConnect = () => {
+      if (Date.now() - lastBootstrapAtRef.current > 15e3) {
+        reloadBootstrap(true);
+      }
+    };
+    const initSocket = () => {
+      if (disposed) return;
+      socket = getSocket();
+      socket.on("theme:updated", onTheme);
+      socket.on("store:updated", onStore);
+      socket.on("menu:updated", onMenu);
+      socket.on("stories:updated", onStories);
+      socket.on("slides:updated", onSlides);
+      socket.on("music:updated", onMusic);
+      socket.on("stats:users", onUserStats);
+      socket.on("connect", onConnect);
+    };
+    const socketTimer = setTimeout(initSocket, 1200);
     let lastFocusSync = Date.now();
     const onFocusOrVisible = () => {
       if (document.visibilityState && document.visibilityState !== "visible") return;
-      if (Date.now() - lastFocusSync < 5e3) return;
+      if (Date.now() - lastFocusSync < 1e4) return;
       lastFocusSync = Date.now();
-      reloadBootstrap();
+      reloadBootstrap(true);
     };
     window.addEventListener("focus", onFocusOrVisible);
     document.addEventListener("visibilitychange", onFocusOrVisible);
     return () => {
-      socket.off("theme:updated", onTheme);
-      socket.off("store:updated", onStore);
-      socket.off("menu:updated", onMenu);
-      socket.off("stories:updated", onStories);
-      socket.off("slides:updated", onSlides);
-      socket.off("music:updated", onMusic);
-      socket.off("stats:users", onUserStats);
-      socket.off("connect", reloadBootstrap);
+      disposed = true;
+      clearTimeout(socketTimer);
+      if (socket) {
+        socket.off("theme:updated", onTheme);
+        socket.off("store:updated", onStore);
+        socket.off("menu:updated", onMenu);
+        socket.off("stories:updated", onStories);
+        socket.off("slides:updated", onSlides);
+        socket.off("music:updated", onMusic);
+        socket.off("stats:users", onUserStats);
+        socket.off("connect", onConnect);
+      }
       window.removeEventListener("focus", onFocusOrVisible);
       document.removeEventListener("visibilitychange", onFocusOrVisible);
     };
