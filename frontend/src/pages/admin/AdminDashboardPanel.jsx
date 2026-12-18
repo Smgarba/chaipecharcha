@@ -1960,23 +1960,27 @@ function AdminDashboardPanel() {
               <form
     onSubmit={async (e) => {
       e.preventDefault();
-      await apiRequest("/api/admin/slides", {
-        method: "POST",
-        body: JSON.stringify({
-          title: slideTitle,
-          subtitle: slideSubtitle,
-          badgeText: slideBadge,
-          ctaLabel: slideCtaLabel,
-          ctaRoute: slideCtaRoute,
-          imageUrl: slideImageUrl || void 0,
-          visualTheme: slideVisualTheme
-        })
-      });
-      setSlideTitle("");
-      setSlideSubtitle("");
-      setSlideImageUrl("");
-      await Promise.all([loadOverview(), reloadBootstrap()]);
-      notify("Hero slide published!");
+      try {
+        await apiRequest("/api/admin/slides", {
+          method: "POST",
+          body: JSON.stringify({
+            title: slideTitle,
+            subtitle: slideSubtitle,
+            badgeText: slideBadge,
+            ctaLabel: slideCtaLabel,
+            ctaRoute: slideCtaRoute,
+            imageUrl: slideImageUrl || void 0,
+            visualTheme: slideVisualTheme
+          })
+        });
+        setSlideTitle("");
+        setSlideSubtitle("");
+        setSlideImageUrl("");
+        await Promise.all([loadOverview(), reloadBootstrap()]);
+        notify("Hero slide published!");
+      } catch (err) {
+        notify(err instanceof Error ? err.message : "Failed to publish slide");
+      }
     }}
     className="space-y-3 rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900"
   >
@@ -2070,11 +2074,17 @@ function AdminDashboardPanel() {
                       <button
     type="button"
     onClick={async () => {
-      await apiRequest(`/api/admin/slides/${s.id}`, {
-        method: "PATCH",
-        body: JSON.stringify({ active: !s.active })
-      });
-      await Promise.all([loadOverview(), reloadBootstrap()]);
+      try {
+        await apiRequest(`/api/admin/slides/${s.id}`, {
+          method: "PATCH",
+          body: JSON.stringify({ active: !s.active })
+        });
+        await Promise.all([loadOverview(), reloadBootstrap()]);
+        notify(s.active ? "Slide hidden" : "Slide activated");
+      } catch (err) {
+        await Promise.all([loadOverview(), reloadBootstrap()]);
+        notify(err instanceof Error ? err.message : "Slide could not be updated");
+      }
     }}
     className="rounded-lg border border-stone-300 px-3 py-1.5 font-semibold"
   >
@@ -2083,9 +2093,14 @@ function AdminDashboardPanel() {
                       <button
     type="button"
     onClick={async () => {
-      await apiRequest(`/api/admin/slides/${s.id}`, { method: "DELETE" });
-      await Promise.all([loadOverview(), reloadBootstrap()]);
-      notify("Slide deleted");
+      try {
+        await apiRequest(`/api/admin/slides/${s.id}`, { method: "DELETE" });
+        await Promise.all([loadOverview(), reloadBootstrap()]);
+        notify("Slide deleted");
+      } catch (err) {
+        await Promise.all([loadOverview(), reloadBootstrap()]);
+        notify(err instanceof Error ? err.message : "Slide could not be deleted");
+      }
     }}
     className="inline-flex items-center gap-1 rounded-lg bg-red-600 px-3 py-1.5 font-semibold text-white"
   >
