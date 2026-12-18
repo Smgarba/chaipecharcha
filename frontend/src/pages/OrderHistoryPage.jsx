@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Lock,
@@ -14,7 +14,40 @@ import { StoreFooter } from "../components/StoreFooter.jsx";
 import { SeoHead } from "../components/SeoHead.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useStoreBootstrap } from "../context/ThemeContext.jsx";
-import { apiRequest, getSocket } from "../services/api.js";
+import { apiRequest, ensureSocketConnected, getAuthToken } from "../services/api.js";
+
+function orderBelongsToUser(order, user) {
+  if (!order || !user) return false;
+  if (order.userId && order.userId === user.id) return true;
+  if (!order.userId) {
+    const myPhone = String(user.phone || "").replace(/\D/g, "");
+    const ordPhone = String(order.customerPhone || "").replace(/\D/g, "");
+    return myPhone.length >= 10 && ordPhone === myPhone;
+  }
+  return false;
+}
+
+function mergeOrderIntoList(prevList, incomingOrder, query) {
+  const q = String(query || "").trim().toUpperCase();
+  if (q && !String(incomingOrder.orderNumber || "").toUpperCase().includes(q)) {
+    return prevList;
+  }
+  const incomingTs = new Date(incomingOrder.updatedAt || incomingOrder.createdAt || 0).getTime();
+  const idx = prevList.findIndex((o) => o.id === incomingOrder.id);
+  if (idx === -1) {
+    return [incomingOrder, ...prevList].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+  }
+  const existing = prevList[idx];
+  const existingTs = new Date(existing.updatedAt || existing.createdAt || 0).getTime();
+  if (Number.isFinite(incomingTs) && Number.isFinite(existingTs) && incomingTs < existingTs) {
+    return prevList;
+  }
+  const next = prevList.slice();
+  next[idx] = incomingOrder;
+  return next;
+}
 
 function OrderHistoryPage({ onRepeatOrder, onOpenAuth }) {
   const { user, refreshMe } = useAuth();
@@ -30,39 +63,107 @@ function OrderHistoryPage({ onRepeatOrder, onOpenAuth }) {
   const [retryOrderTarget, setRetryOrderTarget] = useState(null);
   const [toastMsg, setToastMsg] = useState("");
   const [loading, setLoading] = useState(false);
+  const requestSeqRef = useRef(0);
+  const lastDirectUpdateRef = useRef({});
+  const userRef = useRef(user);
+  const appliedSearchRef = useRef(appliedSearch);
+  const ordersRef = useRef(orders);
 
-  const fetchOrders = async (orderNumberOverride) => {
-    if (!user) {
+  userRef.current = user;
+  appliedSearchRef.current = appliedSearch;
+  ordersRef.current = orders;
+
+  const fetchOrders = useCallback(async (orderNumberOverride, opts = {}) => {
+    const activeUser = userRef.current;
+    if (!activeUser) {
       setOrders([]);
       return;
     }
-    setLoading(true);
+    const seq = ++requestSeqRef.current;
+    if (!opts.silent) setLoading(true);
     try {
-      const qVal = typeof orderNumberOverride === "string" ? orderNumberOverride : appliedSearch;
+      const qVal = typeof orderNumberOverride === "string" ? orderNumberOverride : appliedSearchRef.current;
       const qs = qVal.trim() ? `?orderNumber=${encodeURIComponent(qVal.trim())}` : "";
       const res = await apiRequest(`/api/orders/mine${qs}`);
+      if (seq !== requestSeqRef.current) return;
       setOrders(Array.isArray(res.orders) ? res.orders : []);
     } catch {
-      setOrders([]);
+      // Preserve existing orders on transient network hiccups
     } finally {
-      setLoading(false);
+      if (!opts.silent && seq === requestSeqRef.current) setLoading(false);
     }
-  };
+  }, []);
+
+  const userId = user?.id || null;
 
   useEffect(() => {
-    fetchOrders(appliedSearch);
-    if (!user) return;
-    const socket = getSocket();
-    const sync = () => fetchOrders(appliedSearch);
-    socket.on("order:created", sync);
-    socket.on("order:updated", sync);
-    socket.on("orders:updated", sync);
-    return () => {
-      socket.off("order:created", sync);
-      socket.off("order:updated", sync);
-      socket.off("orders:updated", sync);
+    if (!userId) {
+      setOrders([]);
+      return;
+    }
+    fetchOrders(appliedSearch, { silent: ordersRef.current.length > 0 });
+    const socket = ensureSocketConnected();
+    const joinUserRoom = () => {
+      socket.emit("join:user", { token: getAuthToken() || undefined });
     };
-  }, [user, appliedSearch]);
+    if (socket.connected) joinUserRoom();
+
+    const handleConnect = () => {
+      joinUserRoom();
+      fetchOrders(appliedSearchRef.current, { silent: true });
+    };
+    const handleOrderPayload = (payload) => {
+      const ord = payload?.order;
+      if (ord && orderBelongsToUser(ord, userRef.current)) {
+        lastDirectUpdateRef.current[ord.id] = Date.now();
+        setOrders((prev) => mergeOrderIntoList(prev, ord, appliedSearchRef.current));
+        setInvoiceOrder((prev) => (prev && prev.id === ord.id ? ord : prev));
+        return;
+      }
+      if (!ord) {
+        fetchOrders(appliedSearchRef.current, { silent: true });
+      }
+    };
+    const handleOrdersPing = (payload) => {
+      const oid = payload?.orderId;
+      if (oid && Date.now() - (lastDirectUpdateRef.current[oid] || 0) < 2000) {
+        return;
+      }
+      if (!oid || ordersRef.current.some((o) => o.id === oid)) {
+        fetchOrders(appliedSearchRef.current, { silent: true });
+      }
+    };
+
+    socket.on("connect", handleConnect);
+    socket.on("order:created", handleOrderPayload);
+    socket.on("order:updated", handleOrderPayload);
+    socket.on("delivery:stage_updated", handleOrderPayload);
+    socket.on("orders:updated", handleOrdersPing);
+
+    const fallbackTimer = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      if (!socket.connected) {
+        fetchOrders(appliedSearchRef.current, { silent: true });
+      }
+    }, 5000);
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        fetchOrders(appliedSearchRef.current, { silent: true });
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      clearInterval(fallbackTimer);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      socket.off("connect", handleConnect);
+      socket.off("order:created", handleOrderPayload);
+      socket.off("order:updated", handleOrderPayload);
+      socket.off("delivery:stage_updated", handleOrderPayload);
+      socket.off("orders:updated", handleOrdersPing);
+    };
+  }, [userId, appliedSearch, fetchOrders]);
 
   const handleRepeat = (order) => {
     const newLines = [];
@@ -227,7 +328,7 @@ function OrderHistoryPage({ onRepeatOrder, onOpenAuth }) {
             </div>
 
             <div className="mt-6 space-y-4">
-              {loading ? (
+              {loading && orders.length === 0 ? (
                 <p className="text-sm text-stone-500">Loading order history...</p>
               ) : filtered.length === 0 ? (
                 <div className="rounded-2xl border border-stone-200 bg-white p-10 text-center text-sm text-stone-500 dark:border-stone-800 dark:bg-stone-900">

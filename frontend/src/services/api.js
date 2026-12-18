@@ -14,6 +14,7 @@ let inMemoryToken = readStoredToken();
 let sharedSocket = null;
 const API_BASE = (import.meta.env?.VITE_API_URL || "").replace(/\/+$/, "");
 
+let lastSocketToken = inMemoryToken || "";
 function setAuthToken(token) {
   inMemoryToken = token || null;
   try {
@@ -27,7 +28,14 @@ function setAuthToken(token) {
   } catch {
   }
   if (sharedSocket) {
-    sharedSocket.auth = token ? { token } : {};
+    const nextToken = token || "";
+    sharedSocket.auth = nextToken ? { token: nextToken } : {};
+    if (nextToken !== lastSocketToken) {
+      lastSocketToken = nextToken;
+      if (sharedSocket.connected) {
+        sharedSocket.disconnect().connect();
+      }
+    }
   }
 }
 
@@ -38,23 +46,29 @@ function getAuthToken() {
   return inMemoryToken;
 }
 
+function canConnectSocket() {
+  return !(
+    !API_BASE &&
+    typeof window !== "undefined" &&
+    window.location.hostname.endsWith(".vercel.app")
+  );
+}
+
 function getSocket() {
   if (!sharedSocket) {
-    const isVercelWithoutApiUrl =
-      !API_BASE &&
-      typeof window !== "undefined" &&
-      window.location.hostname.endsWith(".vercel.app");
-
+    const token = getAuthToken();
+    lastSocketToken = token || "";
     sharedSocket = io(API_BASE || undefined, {
       withCredentials: true,
-      auth: getAuthToken() ? { token: getAuthToken() } : {},
+      auth: token ? { token } : {},
       transports: ["polling", "websocket"],
-      reconnectionAttempts: 8,
-      reconnectionDelay: 2000,
-      reconnectionDelayMax: 15000,
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 1500,
+      reconnectionDelayMax: 10000,
       autoConnect: false,
     });
-    if (!isVercelWithoutApiUrl && typeof window !== "undefined") {
+    if (canConnectSocket() && typeof window !== "undefined") {
       setTimeout(() => {
         if (sharedSocket && !sharedSocket.connected) {
           sharedSocket.connect();
@@ -63,6 +77,14 @@ function getSocket() {
     }
   }
   return sharedSocket;
+}
+
+function ensureSocketConnected() {
+  const socket = getSocket();
+  if (canConnectSocket() && !socket.connected) {
+    socket.connect();
+  }
+  return socket;
 }
 
 async function apiRequest(url, options = {}) {
@@ -105,4 +127,4 @@ async function apiRequest(url, options = {}) {
   return data;
 }
 
-export { apiRequest, getAuthToken, getSocket, setAuthToken };
+export { apiRequest, ensureSocketConnected, getAuthToken, getSocket, setAuthToken };

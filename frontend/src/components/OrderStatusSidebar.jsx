@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   Bike,
@@ -15,13 +15,46 @@ import {
 } from "lucide-react";
 import { RejectedPaymentActionBox } from "./RejectedPaymentActionBox.jsx";
 import { RetryOrderPaymentModal } from "./RetryOrderPaymentModal.jsx";
-import { apiRequest, getSocket } from "../services/api.js";
+import { apiRequest, ensureSocketConnected, getAuthToken } from "../services/api.js";
 
 const ORDER_STEPS = ["New", "Accepted", "Preparing", "Ready", "Out for Delivery", "Delivered"];
 
 function getStepIndex(status) {
   const idx = ORDER_STEPS.indexOf(status);
   return idx >= 0 ? idx : 0;
+}
+
+function orderBelongsToUser(order, user) {
+  if (!order || !user) return false;
+  if (order.userId && order.userId === user.id) return true;
+  if (!order.userId) {
+    const myPhone = String(user.phone || "").replace(/\D/g, "");
+    const ordPhone = String(order.customerPhone || "").replace(/\D/g, "");
+    return myPhone.length >= 10 && ordPhone === myPhone;
+  }
+  return false;
+}
+
+function mergeOrderIntoList(prevList, incomingOrder, query) {
+  const q = String(query || "").trim().toUpperCase();
+  if (q && !String(incomingOrder.orderNumber || "").toUpperCase().includes(q)) {
+    return prevList;
+  }
+  const incomingTs = new Date(incomingOrder.updatedAt || incomingOrder.createdAt || 0).getTime();
+  const idx = prevList.findIndex((o) => o.id === incomingOrder.id);
+  if (idx === -1) {
+    return [incomingOrder, ...prevList].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+  }
+  const existing = prevList[idx];
+  const existingTs = new Date(existing.updatedAt || existing.createdAt || 0).getTime();
+  if (Number.isFinite(incomingTs) && Number.isFinite(existingTs) && incomingTs < existingTs) {
+    return prevList;
+  }
+  const next = prevList.slice();
+  next[idx] = incomingOrder;
+  return next;
 }
 
 function OrderStatusSidebar({
@@ -41,48 +74,121 @@ function OrderStatusSidebar({
   const [cancelReason, setCancelReason] = useState("Ordered by mistake / plan changed");
   const [retryOrderTarget, setRetryOrderTarget] = useState(null);
   const [actionMsg, setActionMsg] = useState("");
+  const requestSeqRef = useRef(0);
+  const lastDirectUpdateRef = useRef({});
+  const userRef = useRef(user);
+  const activeQueryRef = useRef(activeQuery);
+  const ordersRef = useRef(orders);
+
+  userRef.current = user;
+  activeQueryRef.current = activeQuery;
+  ordersRef.current = orders;
 
   const isStaffRoute =
     location.pathname.startsWith("/admin") ||
     location.pathname.startsWith("/delivery-partner");
 
-  const fetchMyOrders = async (orderNumberOverride) => {
-    if (!user) {
+  const fetchMyOrders = useCallback(async (orderNumberOverride, opts = {}) => {
+    const activeUser = userRef.current;
+    if (!activeUser) {
       setOrders([]);
       return;
     }
-    setLoading(true);
+    const seq = ++requestSeqRef.current;
+    if (!opts.silent) setLoading(true);
     try {
-      const qVal = typeof orderNumberOverride === "string" ? orderNumberOverride : activeQuery;
+      const qVal = typeof orderNumberOverride === "string" ? orderNumberOverride : activeQueryRef.current;
       const qs = qVal.trim() ? `?orderNumber=${encodeURIComponent(qVal.trim())}` : "";
       const res = await apiRequest(`/api/orders/mine${qs}`);
+      if (seq !== requestSeqRef.current) return;
       setOrders(Array.isArray(res.orders) ? res.orders : []);
     } catch {
-      setOrders([]);
+      // Preserve existing orders on transient network hiccups
     } finally {
-      setLoading(false);
+      if (!opts.silent && seq === requestSeqRef.current) setLoading(false);
     }
-  };
+  }, []);
+
+  const userId = user?.id || null;
 
   useEffect(() => {
-    if (!user) {
+    if (!userId) {
       setOrders([]);
       return;
     }
-    fetchMyOrders(activeQuery);
-    const socket = getSocket();
-    const handleSync = () => fetchMyOrders(activeQuery);
-    socket.on("order:created", handleSync);
-    socket.on("order:updated", handleSync);
-    socket.on("orders:updated", handleSync);
-    socket.on("delivery:stage_updated", handleSync);
-    return () => {
-      socket.off("order:created", handleSync);
-      socket.off("order:updated", handleSync);
-      socket.off("orders:updated", handleSync);
-      socket.off("delivery:stage_updated", handleSync);
+    fetchMyOrders(activeQuery, { silent: ordersRef.current.length > 0 });
+    const socket = ensureSocketConnected();
+    const joinUserRoom = () => {
+      socket.emit("join:user", { token: getAuthToken() || undefined });
     };
-  }, [user, activeQuery]);
+    if (socket.connected) joinUserRoom();
+
+    const handleConnect = () => {
+      joinUserRoom();
+      fetchMyOrders(activeQueryRef.current, { silent: true });
+    };
+    const handleOrderPayload = (payload) => {
+      const ord = payload?.order;
+      if (ord && orderBelongsToUser(ord, userRef.current)) {
+        lastDirectUpdateRef.current[ord.id] = Date.now();
+        setOrders((prev) => mergeOrderIntoList(prev, ord, activeQueryRef.current));
+        return;
+      }
+      if (!ord) {
+        fetchMyOrders(activeQueryRef.current, { silent: true });
+      }
+    };
+    const handleOrdersPing = (payload) => {
+      const oid = payload?.orderId;
+      if (oid && Date.now() - (lastDirectUpdateRef.current[oid] || 0) < 2000) {
+        return;
+      }
+      if (!oid || ordersRef.current.some((o) => o.id === oid)) {
+        fetchMyOrders(activeQueryRef.current, { silent: true });
+      }
+    };
+
+    socket.on("connect", handleConnect);
+    socket.on("order:created", handleOrderPayload);
+    socket.on("order:updated", handleOrderPayload);
+    socket.on("delivery:stage_updated", handleOrderPayload);
+    socket.on("orders:updated", handleOrdersPing);
+
+    // Fallback poll ONLY while socket is disconnected and tab is visible
+    const fallbackTimer = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      const hasActive = ordersRef.current.some((o) =>
+        ["New", "Accepted", "Preparing", "Ready", "Out for Delivery"].includes(o.status) ||
+        (o.paymentStatus === "Rejected" && o.status !== "Cancelled" && o.status !== "Delivered")
+      );
+      if (!socket.connected && (hasActive || open)) {
+        fetchMyOrders(activeQueryRef.current, { silent: true });
+      }
+    }, 5000);
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        fetchMyOrders(activeQueryRef.current, { silent: true });
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      clearInterval(fallbackTimer);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      socket.off("connect", handleConnect);
+      socket.off("order:created", handleOrderPayload);
+      socket.off("order:updated", handleOrderPayload);
+      socket.off("delivery:stage_updated", handleOrderPayload);
+      socket.off("orders:updated", handleOrdersPing);
+    };
+  }, [userId, activeQuery, open, fetchMyOrders]);
+
+  useEffect(() => {
+    if (open && userId) {
+      fetchMyOrders(activeQueryRef.current, { silent: ordersRef.current.length > 0 });
+    }
+  }, [open, userId, fetchMyOrders]);
 
   const activeOrders = orders.filter(
     (o) =>

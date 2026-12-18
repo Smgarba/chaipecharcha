@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { SeoHead } from "../components/SeoHead.jsx";
 import { StoreFooter } from "../components/StoreFooter.jsx";
-import { apiRequest, getSocket } from "../services/api.js";
+import { apiRequest, ensureSocketConnected } from "../services/api.js";
 import { playOrderChime } from "../utils/soundAlert.js";
 function DeliveryPartnerDashboard() {
   const [phoneInput, setPhoneInput] = useState("9981001122");
@@ -50,17 +50,26 @@ function DeliveryPartnerDashboard() {
   };
   useEffect(() => {
     if (!partner) return;
-    const socket = getSocket();
-    socket.emit("join:partner", partner.id);
+    const socket = ensureSocketConnected();
+    const joinPartner = () => socket.emit("join:partner", partner.id);
+    if (socket.connected) joinPartner();
+    const onConnect = () => {
+      joinPartner();
+      loadPartnerData(partner.id).catch(() => void 0);
+    };
     const onUpdate = () => {
       loadPartnerData(partner.id).catch(() => void 0);
       if (soundEnabled) playOrderChime(true);
     };
+    socket.on("connect", onConnect);
+    socket.on("order:updated", onUpdate);
     socket.on("delivery:stage_updated", onUpdate);
     socket.on("delivery:partners_updated", onUpdate);
     socket.on("delivery:notices_updated", onUpdate);
     socket.on("orders:updated", onUpdate);
     return () => {
+      socket.off("connect", onConnect);
+      socket.off("order:updated", onUpdate);
       socket.off("delivery:stage_updated", onUpdate);
       socket.off("delivery:partners_updated", onUpdate);
       socket.off("delivery:notices_updated", onUpdate);

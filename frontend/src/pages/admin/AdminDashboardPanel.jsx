@@ -55,7 +55,7 @@ import { SeoHead } from "../../components/SeoHead.jsx";
 import { SocialPlatformIcon, safeExternalUrl } from "../../components/SocialMediaIconsBar.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { useStoreBootstrap } from "../../context/ThemeContext.jsx";
-import { apiRequest, getSocket } from "../../services/api.js";
+import { apiRequest, ensureSocketConnected, getAuthToken } from "../../services/api.js";
 import { downloadCsv } from "../../utils/exportReports.js";
 import { playMusicPreview, playOrderChime, stopMusicPreview } from "../../utils/soundAlert.js";
 function AdminDashboardPanel() {
@@ -210,19 +210,74 @@ function AdminDashboardPanel() {
     )}&am=150.00&cu=INR&tn=${encodeURIComponent("Chai Pe Charcha Order")}`;
     QRCode.toDataURL(uri, { width: 170, margin: 2 }).then(setOutletQrPreview).catch(() => setOutletQrPreview(""));
   }, [outletUpiVpa, outletUpiPayee]);
+  const lastDirectOrderPatchRef = useRef({});
+  const patchOrderInState = (incomingOrder) => {
+    if (!incomingOrder?.id) return;
+    lastDirectOrderPatchRef.current[incomingOrder.id] = Date.now();
+    setData((prev) => {
+      if (!prev || !Array.isArray(prev.orders)) return prev;
+      const idx = prev.orders.findIndex((o) => o.id === incomingOrder.id);
+      if (idx === -1) {
+        return {
+          ...prev,
+          orders: [incomingOrder, ...prev.orders]
+        };
+      }
+      const existing = prev.orders[idx];
+      const existingTs = new Date(existing.updatedAt || existing.createdAt || 0).getTime();
+      const incomingTs = new Date(incomingOrder.updatedAt || incomingOrder.createdAt || 0).getTime();
+      if (Number.isFinite(existingTs) && Number.isFinite(incomingTs) && incomingTs < existingTs) {
+        return prev;
+      }
+      const nextOrders = prev.orders.slice();
+      nextOrders[idx] = incomingOrder;
+      return {
+        ...prev,
+        orders: nextOrders
+      };
+    });
+  };
   useEffect(() => {
     if (!isAdmin) return;
     loadOverview();
-    const socket = getSocket();
-    socket.emit("join:admin");
-    const onNewOrder = () => {
+    const socket = ensureSocketConnected();
+    const joinAdminRoom = () => {
+      socket.emit("join:admin", { token: getAuthToken() || undefined });
+    };
+    if (socket.connected) joinAdminRoom();
+    const onConnect = () => {
+      joinAdminRoom();
       loadOverview();
     };
+    const onOrderEvent = (payload) => {
+      if (payload?.order?.id) {
+        patchOrderInState(payload.order);
+      } else {
+        loadOverview();
+      }
+    };
+    const onOrdersPing = (payload) => {
+      const oid = payload?.orderId;
+      if (oid && Date.now() - (lastDirectOrderPatchRef.current[oid] || 0) < 2000) {
+        return;
+      }
+      loadOverview();
+    };
+    const onPartnersUpdated = (payload) => {
+      if (Array.isArray(payload?.partners)) {
+        setData((prev) => (prev ? { ...prev, deliveryPartners: payload.partners } : prev));
+      } else {
+        loadOverview();
+      }
+    };
     const onRefresh = () => loadOverview();
-    socket.on("order:created", onNewOrder);
-    socket.on("orders:updated", onRefresh);
+    socket.on("connect", onConnect);
+    socket.on("order:created", onOrderEvent);
+    socket.on("order:updated", onOrderEvent);
+    socket.on("delivery:stage_updated", onOrderEvent);
+    socket.on("orders:updated", onOrdersPing);
     socket.on("store:updated", onRefresh);
-    socket.on("delivery:partners_updated", onRefresh);
+    socket.on("delivery:partners_updated", onPartnersUpdated);
     socket.on("support:message", onRefresh);
     socket.on("support:ticket_created", onRefresh);
     socket.on("slides:updated", onRefresh);
@@ -233,10 +288,13 @@ function AdminDashboardPanel() {
     socket.on("project:updated", onRefresh);
     socket.on("challenge:updated", onRefresh);
     return () => {
-      socket.off("order:created", onNewOrder);
-      socket.off("orders:updated", onRefresh);
+      socket.off("connect", onConnect);
+      socket.off("order:created", onOrderEvent);
+      socket.off("order:updated", onOrderEvent);
+      socket.off("delivery:stage_updated", onOrderEvent);
+      socket.off("orders:updated", onOrdersPing);
       socket.off("store:updated", onRefresh);
-      socket.off("delivery:partners_updated", onRefresh);
+      socket.off("delivery:partners_updated", onPartnersUpdated);
       socket.off("support:message", onRefresh);
       socket.off("support:ticket_created", onRefresh);
       socket.off("slides:updated", onRefresh);
@@ -364,58 +422,128 @@ function AdminDashboardPanel() {
     setAcknowledgedOrderIds((prev) => Array.from(new Set([...prev, ...ids])));
     notify("Order alert silenced");
   };
+  const applyOptimisticOrderPatch = (orderId, updater) => {
+    const prevOrder = data?.orders?.find((o) => o.id === orderId) || null;
+    if (prevOrder) {
+      const nextOrder = updater(prevOrder);
+      lastDirectOrderPatchRef.current[orderId] = Date.now();
+      setData((prev) => {
+        if (!prev || !Array.isArray(prev.orders)) return prev;
+        return {
+          ...prev,
+          orders: prev.orders.map((o) => (o.id === orderId ? nextOrder : o))
+        };
+      });
+    }
+    return prevOrder;
+  };
+  const rollbackOrder = (prevOrder) => {
+    if (!prevOrder) return;
+    setData((prev) => {
+      if (!prev || !Array.isArray(prev.orders)) return prev;
+      return {
+        ...prev,
+        orders: prev.orders.map((o) => (o.id === prevOrder.id ? prevOrder : o))
+      };
+    });
+  };
   const verifyUpi = async (orderId, status) => {
     acknowledgeOrder(orderId);
+    const prevOrder = applyOptimisticOrderPatch(orderId, (o) => ({
+      ...o,
+      paymentStatus: status,
+      updatedAt: new Date().toISOString()
+    }));
     try {
       const res = await apiRequest(`/api/admin/orders/${orderId}/verify-payment`, {
         method: "POST",
         body: JSON.stringify({ status })
       });
+      if (res?.order) patchOrderInState(res.order);
       notify(
         status === "Rejected" && res?.coinsReturned > 0
           ? `UPI Payment Rejected (${res.coinsReturned} Wallet Coins refunded to user)`
           : `UPI Payment ${status}`
       );
-      await loadOverview();
     } catch (err) {
+      rollbackOrder(prevOrder);
       notify(err instanceof Error ? err.message : "Unable to update UPI payment status");
     }
   };
   const updateOrderStatus = async (orderId, status, prepExtraMins, note, source = "admin") => {
     acknowledgeOrder(orderId);
+    const prevOrder = applyOptimisticOrderPatch(orderId, (o) => {
+      const next = { ...o, updatedAt: new Date().toISOString() };
+      if (status) {
+        next.status = status;
+        if (status === "Ready" || status === "Out for Delivery") {
+          next.kitchenDispatched = true;
+        }
+      }
+      if (typeof prepExtraMins === "number") {
+        next.prepExtraMins = Math.max(-10, Math.min(60, (o.prepExtraMins || 0) + prepExtraMins));
+        next.etaMins = Math.max(5, (o.etaMins || 15) + prepExtraMins);
+      }
+      if (note) {
+        const prevMsgs = Array.isArray(o.adminMessages) ? o.adminMessages : [];
+        next.adminMessages = [
+          ...prevMsgs,
+          { id: `temp_${Date.now()}`, text: note, senderName: user?.fullName || "Admin", source, at: next.updatedAt }
+        ];
+        next.adminReply = note;
+      }
+      return next;
+    });
     try {
-      await apiRequest(`/api/admin/orders/${orderId}/status`, {
+      const res = await apiRequest(`/api/admin/orders/${orderId}/status`, {
         method: "POST",
         body: JSON.stringify({ status, prepExtraMins, note, source })
       });
+      if (res?.order) patchOrderInState(res.order);
       notify(status ? `Order moved to ${status}` : note ? "Message sent to customer" : "Prep timer adjusted");
-      await loadOverview();
     } catch (err) {
+      rollbackOrder(prevOrder);
       notify(err instanceof Error ? err.message : "Unable to update status");
     }
   };
   const dispatchOrder = async (orderId) => {
     acknowledgeOrder(orderId);
+    const prevOrder = applyOptimisticOrderPatch(orderId, (o) => ({
+      ...o,
+      kitchenDispatched: true,
+      status: ["New", "Accepted", "Preparing"].includes(o.status) ? "Ready" : o.status,
+      updatedAt: new Date().toISOString()
+    }));
     try {
-      await apiRequest(`/api/admin/orders/${orderId}/dispatch`, {
+      const res = await apiRequest(`/api/admin/orders/${orderId}/dispatch`, {
         method: "POST"
       });
+      if (res?.order) patchOrderInState(res.order);
       notify("Order dispatched from kitchen \u2014 Rider Accept unlocked!");
-      await loadOverview();
     } catch (err) {
+      rollbackOrder(prevOrder);
       notify(err instanceof Error ? err.message : "Unable to dispatch order");
     }
   };
   const assignRider = async (orderId, partnerId) => {
     if (!partnerId) return;
+    const partner = data?.deliveryPartners?.find((p) => p.id === partnerId);
+    const prevOrder = applyOptimisticOrderPatch(orderId, (o) => ({
+      ...o,
+      deliveryPartnerId: partnerId,
+      deliveryPartnerName: partner?.name || o.deliveryPartnerName,
+      deliveryStage: "Assigned",
+      updatedAt: new Date().toISOString()
+    }));
     try {
-      await apiRequest(`/api/admin/orders/${orderId}/assign-rider`, {
+      const res = await apiRequest(`/api/admin/orders/${orderId}/assign-rider`, {
         method: "POST",
         body: JSON.stringify({ partnerId })
       });
+      if (res?.order) patchOrderInState(res.order);
       notify("Delivery Partner assigned!");
-      await loadOverview();
     } catch (err) {
+      rollbackOrder(prevOrder);
       notify(err instanceof Error ? err.message : "Unable to assign rider");
     }
   };
