@@ -18,7 +18,14 @@ import {
   store,
   verifyPassword
 } from "./store.js";
-const BACKEND_ONLY = process.argv.includes("--backend-only") || process.env.BACKEND_ONLY === "true";
+const BACKEND_ONLY = Boolean(
+  process.argv.includes("--backend-only") ||
+  process.env.BACKEND_ONLY === "true" ||
+  process.env.RENDER ||
+  process.env.RENDER_SERVICE_ID ||
+  process.env.RAILWAY_ENVIRONMENT ||
+  process.env.FLY_APP_NAME
+);
 const PORT = Number(process.env.PORT) || (BACKEND_ONLY ? 4e3 : 3e3);
 const SESSION_COOKIE_NAME = "itn_session";
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString("hex");
@@ -394,9 +401,12 @@ async function startServer() {
     res.json({
       ok: true,
       service: "chai-pe-charcha-itn-api",
+      stack: "MERN",
+      mode: BACKEND_ONLY ? "backend-only" : process.env.NODE_ENV || "development",
       dbReady,
       db: getMongoStatus(),
-      uptimeSec: Math.round(process.uptime())
+      uptimeSec: Math.round(process.uptime()),
+      time: (/* @__PURE__ */ new Date()).toISOString()
     });
   });
   app.use(express.json({ limit: "16mb" }));
@@ -453,15 +463,6 @@ async function startServer() {
   const emitOrdersUpdated = () => {
     io.emit("orders:updated", { at: Date.now() });
   };
-  app.get("/api/health", (_req, res) => {
-    res.json({
-      ok: true,
-      stack: "MERN",
-      service: "chai-pe-charcha-itn",
-      db: getMongoStatus(),
-      time: (/* @__PURE__ */ new Date()).toISOString()
-    });
-  });
   app.get("/api/auth/me", (req, res) => {
     if (!req.authUser) {
       res.json({ user: null });
@@ -3510,6 +3511,7 @@ ${urls.map(
         ok: true,
         mode: "backend-only",
         stack: "MERN",
+        dbReady,
         db: getMongoStatus(),
         service: "chai-pe-charcha-itn-api"
       });
@@ -3518,7 +3520,10 @@ ${urls.map(
     const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       configFile: path.resolve(process.cwd(), "vite.config.js"),
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: process.env.DISABLE_HMR === "true" ? false : { server }
+      },
       appType: "spa"
     });
     app.use(vite.middlewares);
