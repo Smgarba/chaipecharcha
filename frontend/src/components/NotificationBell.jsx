@@ -84,24 +84,31 @@ function NotificationBell({ onOpenAuth }) {
   const [unreadCount, setUnreadCount] = useState(0);
   const [prefs, setPrefs] = useState(null);
   const [permission, setPermission] = useState(() => getBrowserPermission());
+  const endpointUnavailableRef = useRef(false);
 
-  const loadNotifications = useCallback(async () => {
+  const loadNotifications = useCallback(async (forceRetry = false) => {
     if (!user) {
       setItems([]);
       setUnreadCount(0);
+      endpointUnavailableRef.current = false;
       return;
     }
+    if (endpointUnavailableRef.current && !forceRetry) return;
     try {
       const res = await apiRequest(`/api/notifications?category=${encodeURIComponent(category)}&limit=40`);
+      endpointUnavailableRef.current = false;
       setItems(res.notifications || []);
       setUnreadCount(res.unreadCount || 0);
-    } catch {
-      // Keep navbar resilient
+    } catch (err) {
+      const msg = String(err?.message || "");
+      if (msg.includes("404") || /not found|cannot get/i.test(msg)) {
+        endpointUnavailableRef.current = true;
+      }
     }
   }, [user, category]);
 
   const loadPrefs = useCallback(async () => {
-    if (!user) return;
+    if (!user || endpointUnavailableRef.current) return;
     try {
       const res = await apiRequest("/api/notifications/preferences");
       setPrefs(res.preferences || null);
@@ -115,7 +122,7 @@ function NotificationBell({ onOpenAuth }) {
   }, [loadNotifications]);
 
   useEffect(() => {
-    if (user) {
+    if (user && !endpointUnavailableRef.current) {
       const currentPerm = getBrowserPermission();
       setPermission(currentPerm);
       if (currentPerm === "granted" || currentPerm === "denied") {
@@ -193,7 +200,7 @@ function NotificationBell({ onOpenAuth }) {
     setOpen((v) => {
       const next = !v;
       if (next) {
-        loadNotifications();
+        loadNotifications(true);
         loadPrefs();
         setPermission(getBrowserPermission());
       }

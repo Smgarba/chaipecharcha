@@ -41,7 +41,14 @@ function AdminNotificationPanel() {
       const res = await apiRequest("/api/admin/notifications/dashboard");
       setData(res);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load notifications dashboard");
+      const msg = err instanceof Error ? err.message : "Failed to load notifications dashboard";
+      if (msg.includes("404") || /not found|cannot get/i.test(msg)) {
+        setError(
+          "Live backend (Render) par /api/notifications routes abhi deploy nahi hue hain (404). GitHub par latest code push karke Render backend redeploy karein."
+        );
+      } else {
+        setError(msg);
+      }
     } finally {
       setLoading(false);
     }
@@ -74,7 +81,14 @@ function AdminNotificationPanel() {
       setBody("");
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not send notification");
+      const msg = err instanceof Error ? err.message : "Could not send notification";
+      if (msg.includes("404") || /not found|cannot post/i.test(msg)) {
+        setError(
+          "Live backend (Render) par /api/admin/notifications/send route missing hai (404). Latest backend code GitHub par push karke Render redeploy karein."
+        );
+      } else {
+        setError(msg);
+      }
     } finally {
       setSending(false);
     }
