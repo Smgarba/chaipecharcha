@@ -1,5 +1,74 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
+
+const DEFAULT_SEO = {
+  title: "Chai Pe Charcha Indore – Late-Night Kulhad Chai & Hub",
+  description:
+    "Order steaming late-night kulhad chai, bun maska, and Indori poha (10 PM–4 AM) in Indore, or collaborate on ideas at Charcha Hub.",
+  robots: "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+};
+
+const ROUTE_SEO = {
+  "/": DEFAULT_SEO,
+  "/menu": {
+    title: "Late-Night Chai Menu Indore | Chai Pe Charcha",
+    description:
+      "Browse kulhad masala chai, adrak chai, bun maska, maggi, and Indori poha combos delivered hot from 10 PM to 4 AM across Indore.",
+    robots: DEFAULT_SEO.robots
+  },
+  "/community": {
+    title: "Charcha Hub – Stories, Ideas & Projects | Chai Pe Charcha",
+    description:
+      "Share tapri stories, pitch 300-character startup ideas, and team up on open-loop projects with Indore builders at Charcha Hub.",
+    robots: DEFAULT_SEO.robots
+  },
+  "/orders": {
+    title: "My Orders, Live Tracking & Invoices | Chai Pe Charcha",
+    description:
+      "Track your live late-night chai order, call your assigned delivery partner, check Chai Club 50 rewards, and download GST invoices.",
+    robots: DEFAULT_SEO.robots
+  },
+  "/indore/vijay-nagar": {
+    title: "Late-Night Chai Delivery Vijay Nagar | Chai Pe Charcha",
+    description:
+      "Fast late-night kulhad chai, bun maska, and snacks delivered across Vijay Nagar & Scheme 54, Indore from 10 PM to 4 AM.",
+    robots: DEFAULT_SEO.robots
+  },
+  "/indore/bhawarkuan": {
+    title: "Late-Night Chai Delivery Bhawarkuan | Chai Pe Charcha",
+    description:
+      "Midnight kulhad chai, study snacks, and hostel delivery in Bhawarkuan, Indore from 10 PM to 4 AM. Order hot tea online now.",
+    robots: DEFAULT_SEO.robots
+  },
+  "/indore/sarafa": {
+    title: "Late-Night Chai & Poha Sarafa Indore | Chai Pe Charcha",
+    description:
+      "Order steaming kulhad chai, Indori poha, and tapri snacks near Sarafa & Old Palasia late at night (10 PM–4 AM).",
+    robots: DEFAULT_SEO.robots
+  },
+  "/refund-policy": {
+    title: "Refund & Cancellation Policy | Chai Pe Charcha",
+    description:
+      "Read Chai Pe Charcha's transparent policy on UPI refunds, COD order cancellations, wallet credits, and customer protection.",
+    robots: DEFAULT_SEO.robots
+  },
+  "/delivery-partner": {
+    title: "Delivery Partner Portal | Chai Pe Charcha",
+    description: "Manage live late-night chai deliveries, pickup statuses, and rider payouts.",
+    robots: "noindex, nofollow"
+  },
+  "/admin": {
+    title: "Admin Dashboard | Chai Pe Charcha",
+    description: "Internal operations console for Chai Pe Charcha — Powered by ITN.",
+    robots: "noindex, nofollow"
+  },
+  "/admin/login": {
+    title: "Admin Sign In | Chai Pe Charcha",
+    description: "Internal admin sign in for Chai Pe Charcha.",
+    robots: "noindex, nofollow"
+  }
+};
+
 function upsertMeta(attrName, attrValue, content) {
   let el = document.head.querySelector(`meta[${attrName}="${attrValue}"]`);
   if (!el) {
@@ -9,6 +78,7 @@ function upsertMeta(attrName, attrValue, content) {
   }
   el.setAttribute("content", content);
 }
+
 function upsertCanonical(href) {
   let link = document.head.querySelector('link[rel="canonical"]');
   if (!link) {
@@ -18,83 +88,27 @@ function upsertCanonical(href) {
   }
   link.setAttribute("href", href);
 }
-let gaInitializedForId = "";
-function SeoHead({
-  title,
-  description,
-  keywords,
-  canonicalPath,
-  noIndex = false,
-  ogType = "website",
-  schema
-}) {
-  const location = useLocation();
+
+function SeoHead() {
+  const { pathname } = useLocation();
+
   useEffect(() => {
-    const origin = window.location.origin;
-    const path = canonicalPath || location.pathname || "/";
-    const canonicalUrl = `${origin}${path.startsWith("/") ? path : `/${path}`}`;
-    document.title = title;
-    upsertMeta("name", "description", description);
-    if (keywords) {
-      upsertMeta("name", "keywords", keywords);
-    }
-    upsertMeta(
-      "name",
-      "robots",
-      noIndex ? "noindex, nofollow" : "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
-    );
-    upsertCanonical(canonicalUrl);
-    upsertMeta("property", "og:type", ogType);
-    upsertMeta("property", "og:title", title);
-    upsertMeta("property", "og:description", description);
+    const cleanPath = pathname.length > 1 ? pathname.replace(/\/+$/, "") : "/";
+    const meta = ROUTE_SEO[cleanPath] || DEFAULT_SEO;
+    const canonicalUrl = `${window.location.origin}${cleanPath}`;
+
+    document.title = meta.title;
+    upsertMeta("name", "description", meta.description);
+    upsertMeta("name", "robots", meta.robots);
+    upsertMeta("property", "og:title", meta.title);
+    upsertMeta("property", "og:description", meta.description);
     upsertMeta("property", "og:url", canonicalUrl);
-    upsertMeta("property", "og:site_name", "Chai Pe Charcha \u2014 Powered by ITN");
-    upsertMeta("property", "og:locale", "en_IN");
-    upsertMeta("name", "twitter:card", "summary_large_image");
-    upsertMeta("name", "twitter:title", title);
-    upsertMeta("name", "twitter:description", description);
-    upsertMeta("name", "twitter:url", canonicalUrl);
-    const existingScript = document.getElementById("itn-route-jsonld");
-    if (schema) {
-      const script = existingScript || document.createElement("script");
-      script.id = "itn-route-jsonld";
-      script.setAttribute("type", "application/ld+json");
-      script.textContent = JSON.stringify(schema);
-      if (!existingScript) {
-        document.head.appendChild(script);
-      }
-    } else if (existingScript) {
-      existingScript.remove();
-    }
-    const gaId = String(import.meta.env.VITE_GA_MEASUREMENT_ID || "").trim();
-    if (/^G-[A-Z0-9]+$/i.test(gaId)) {
-      if (gaInitializedForId !== gaId) {
-        gaInitializedForId = gaId;
-        window.dataLayer = window.dataLayer || [];
-        window.gtag = function gtag(...args) {
-          window.dataLayer?.push(args);
-        };
-        window.gtag("js", /* @__PURE__ */ new Date());
-        window.gtag("config", gaId, { send_page_view: false });
-        if (!document.getElementById("itn-ga4-script")) {
-          const gaScript = document.createElement("script");
-          gaScript.id = "itn-ga4-script";
-          gaScript.async = true;
-          gaScript.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(gaId)}`;
-          document.head.appendChild(gaScript);
-        }
-      }
-      if (!noIndex && window.gtag) {
-        window.gtag("event", "page_view", {
-          page_title: title,
-          page_location: canonicalUrl,
-          page_path: location.pathname + location.search
-        });
-      }
-    }
-  }, [title, description, keywords, canonicalPath, noIndex, ogType, schema, location.pathname, location.search]);
+    upsertMeta("name", "twitter:title", meta.title);
+    upsertMeta("name", "twitter:description", meta.description);
+    upsertCanonical(canonicalUrl);
+  }, [pathname]);
+
   return null;
 }
-export {
-  SeoHead
-};
+
+export { SeoHead };

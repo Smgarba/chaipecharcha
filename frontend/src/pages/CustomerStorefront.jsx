@@ -1264,7 +1264,7 @@ function CustomerStorefront({
 
       {/* Floating View Cart Trigger (Mobile & Desktop whenever cart has items) */}
       {cartCount > 0 && !cartOpen && (
-        <div className="fixed bottom-18 left-3.5 right-20 z-40 sm:bottom-6 sm:left-6 sm:right-auto">
+        <div className="fixed right-18 bottom-22 left-3.5 z-40 sm:right-auto sm:bottom-6 sm:left-6">
           <button
             type="button"
             onClick={() => setCartOpen(true)}

@@ -174,13 +174,13 @@ function Navbar({
             {/* Live Notifications Bell */}
             <NotificationBell onOpenAuth={onOpenAuth} />
 
-            {/* + Chai Story */}
+            {/* + Chai Story (Desktop header — mobile uses center bottom-nav + Story button) */}
             <button
               type="button"
               onClick={onOpenStoryCreator}
               title="Add Chai Story"
               aria-label="Create Chai Story"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-tr from-amber-600 via-orange-500 to-rose-500 text-white shadow-xs transition active:scale-95"
+              className="hidden h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-tr from-amber-600 via-orange-500 to-rose-500 text-white shadow-xs transition active:scale-95 lg:inline-flex"
             >
               <Plus className="h-4 w-4 stroke-[2.5]" />
             </button>
@@ -299,19 +299,15 @@ function Navbar({
             type="button"
             onClick={() => {
               setMoreSheetOpen(false);
-              handleBagTap();
+              if (onOpenStoryCreator) onOpenStoryCreator();
             }}
-            className="relative flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-stone-700 transition-colors hover:text-amber-800 dark:text-stone-200 dark:hover:text-amber-400"
+            aria-label="Add Chai Story"
+            className="relative flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-amber-800 transition-transform active:scale-95 dark:text-amber-400"
           >
-            <div className="relative">
-              <ShoppingBag className="h-5 w-5" />
-              {cartCount > 0 && (
-                <span className="absolute -top-1.5 -right-2.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-amber-600 px-1 font-mono text-[10px] font-bold text-white">
-                  {cartCount}
-                </span>
-              )}
-            </div>
-            <span>Bag</span>
+            <span className="-mt-4 flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-tr from-amber-600 via-orange-500 to-rose-500 text-white shadow-lg ring-4 ring-[#FAF7F2] dark:ring-stone-950">
+              <Plus className="h-6 w-6 stroke-[2.6]" />
+            </span>
+            <span className="leading-none">Story</span>
           </button>
 
           <Link
@@ -402,6 +398,23 @@ function Navbar({
                     Sign In / Create @chaipecharcha.in ID
                   </span>
                   <ChevronRight className="h-4 w-4" />
+                </button>
+              )}
+
+              {onOpenCart && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMoreSheetOpen(false);
+                    handleBagTap();
+                  }}
+                  className="flex min-h-[48px] w-full items-center justify-between px-4 py-3 text-left text-sm font-medium text-stone-900 dark:text-stone-100"
+                >
+                  <span className="flex items-center gap-3">
+                    <ShoppingBag className="h-4 w-4 text-amber-700 dark:text-amber-400" />
+                    Your Tapri Bag ({cartCount} {cartCount === 1 ? "item" : "items"})
+                  </span>
+                  <ChevronRight className="h-4 w-4 text-stone-400" />
                 </button>
               )}
 

@@ -45,7 +45,7 @@ function PushPermissionPrompt() {
   };
 
   return (
-    <div className="fixed right-3 bottom-24 left-3 z-40 mx-auto max-w-md rounded-2xl border border-amber-300/90 bg-white/95 p-3.5 shadow-2xl backdrop-blur-md sm:right-6 sm:bottom-6 sm:left-auto sm:w-[370px] dark:border-amber-700/70 dark:bg-stone-900/95">
+    <div className="fixed right-3 bottom-22 left-3 z-40 mx-auto max-w-md rounded-2xl border border-amber-300/90 bg-white/95 p-3.5 shadow-2xl backdrop-blur-md sm:right-6 sm:bottom-6 sm:left-auto sm:w-[370px] dark:border-amber-700/70 dark:bg-stone-900/95">
       <div className="flex items-start gap-3">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow">
           <BellRing className="h-5 w-5" />

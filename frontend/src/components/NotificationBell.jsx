@@ -15,7 +15,7 @@ import {
   Wallet
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
-import { apiRequest, getSocket } from "../services/api.js";
+import { apiRequest, ensureSocketConnected, getAuthToken } from "../services/api.js";
 import {
   getBrowserPermission,
   requestNotificationPermission,
@@ -126,7 +126,18 @@ function NotificationBell({ onOpenAuth }) {
 
   useEffect(() => {
     if (!user) return undefined;
-    const socket = getSocket();
+    const socket = ensureSocketConnected();
+    const joinRooms = () => {
+      const token = getAuthToken() || undefined;
+      socket.emit("join:user", { token });
+      if (["admin", "super_admin", "owner", "staff", "manager"].includes(String(user.role || "").toLowerCase())) {
+        socket.emit("join:admin", { token });
+      }
+    };
+    const onConnect = () => {
+      joinRooms();
+      loadNotifications();
+    };
     const onNew = (payload) => {
       const note = payload?.notification;
       if (!note) return;
@@ -149,11 +160,19 @@ function NotificationBell({ onOpenAuth }) {
         });
       }
     };
-    socket.on("notification:new", onNew);
-    return () => {
-      socket.off("notification:new", onNew);
+    const onFocus = () => {
+      loadNotifications();
     };
-  }, [user, category]);
+    if (socket.connected) joinRooms();
+    socket.on("connect", onConnect);
+    socket.on("notification:new", onNew);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      socket.off("connect", onConnect);
+      socket.off("notification:new", onNew);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [user, category, loadNotifications]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -422,7 +441,7 @@ function NotificationBell({ onOpenAuth }) {
                         type="button"
                         onClick={(e) => handleDelete(e, note.id)}
                         aria-label="Delete notification"
-                        className="mt-1 rounded p-1 text-stone-400 opacity-0 transition hover:bg-red-50 hover:text-red-600 group-hover:opacity-100 dark:hover:bg-red-950/40"
+                        className="mt-1 rounded p-1.5 text-stone-400 opacity-100 transition hover:bg-red-50 hover:text-red-600 sm:p-1 sm:opacity-0 sm:group-hover:opacity-100 dark:hover:bg-red-950/40"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>

@@ -7,6 +7,7 @@ import { Navbar } from "./components/Navbar.jsx";
 import { OrderStatusSidebar } from "./components/OrderStatusSidebar.jsx";
 import { PushPermissionPrompt } from "./components/PushPermissionPrompt.jsx";
 import { ReferralModal } from "./components/ReferralModal.jsx";
+import { SeoHead } from "./components/SeoHead.jsx";
 import { StoryCreatorModal } from "./components/StoryCreatorModal.jsx";
 import { WalletModal } from "./components/WalletModal.jsx";
 import { AuthProvider, useAuth } from "./context/AuthContext.jsx";
@@ -102,7 +103,8 @@ function AppShell() {
       onOpenOrderSidebar={() => setOrderSidebarOpen(true)}
     />
   );
-  return <div className="min-h-screen bg-[#FAF7F2] pb-20 lg:pb-0 dark:bg-stone-950">
+  return <div className="min-h-screen bg-[#FAF7F2] pb-24 lg:pb-0 dark:bg-stone-950">
+      <SeoHead />
       <Navbar
     cartCount={cartCount}
     searchQuery={searchQuery}
@@ -128,6 +130,7 @@ function AppShell() {
       onOpenStoryCreator={handleOpenStoryCreator}
     />}
   />
+        <Route path="/charcha" element={<Navigate to="/community" replace />} />
         <Route path="/ideas" element={<Navigate to="/community?tab=ideas" replace />} />
         <Route path="/projects" element={<Navigate to="/community?tab=projects" replace />} />
         <Route
@@ -141,6 +144,7 @@ function AppShell() {
       }}
     />}
   />
+        <Route path="/delivery" element={<Navigate to="/delivery-partner" replace />} />
         <Route path="/delivery-partner" element={<DeliveryPartnerDashboard />} />
         <Route path="/admin/login" element={<AdminLogin />} />
         <Route path="/admin" element={<AdminDashboardPanel />} />
