@@ -19,6 +19,11 @@ import {
   store,
   verifyPassword
 } from "./store.js";
+import {
+  adjustOrderOnReversal,
+  registerChaiClubRoutes,
+  syncOrderToChaiClub
+} from "./chaiClub.js";
 const BACKEND_ONLY = Boolean(
   process.argv.includes("--backend-only") ||
   process.env.BACKEND_ONLY === "true" ||
@@ -686,6 +691,14 @@ async function startServer() {
     });
   });
   const ORDER_HOT_COLLECTIONS = ["orders", "auditLogs", "notifications", "activities", "users", "deliveryPartners"];
+  const chaiClubHelpers = {
+    requireAuth,
+    requireAdmin,
+    createNotification,
+    recordAudit,
+    creditWallet
+  };
+  registerChaiClubRoutes(app, io, chaiClubHelpers);
   const emitOrdersUpdated = (orderId) => {
     io.emit("orders:updated", { at: Date.now(), ...(orderId ? { orderId } : {}) });
   };
@@ -1530,6 +1543,7 @@ async function startServer() {
       "ORDER_CANCELLED",
       `Cancelled ${order.orderNumber} (${order.paymentMethod})${penaltyApplied ? ` \xB7 Penalty -${penaltyApplied} Coins` : ""}`
     );
+    adjustOrderOnReversal(order, `Cancelled: ${reason}`, io);
     store.save({ collections: ORDER_HOT_COLLECTIONS });
     emitOrderEvent("order:updated", order, true);
     res.json({ order, penaltyApplied, codBlockedNow, coinsRefunded: refundedOnCancel, user: updatedTargetUser });
@@ -2041,6 +2055,9 @@ async function startServer() {
       order.statusHistory.push({ status: `Rider: ${typedStage}`, at: nowIso });
     }
     order.updatedAt = nowIso;
+    if (typedStage === "Delivered") {
+      syncOrderToChaiClub(order, io, chaiClubHelpers);
+    }
     store.save({ collections: ["orders", "deliveryPartners", "notifications", "auditLogs"] });
     io.emit("delivery:partners_updated", { partners: store.db.deliveryPartners });
     emitOrderEvent("order:updated", order, true);
@@ -2603,8 +2620,16 @@ async function startServer() {
     if (req.body?.refundStatus) {
       order.refundStatus = req.body.refundStatus;
       order.refundAmount = Number(req.body.refundAmount || order.totalAmount);
+      if (["Processed", "Refunded", "Completed"].includes(order.refundStatus)) {
+        adjustOrderOnReversal(order, `Refunded (${order.refundStatus})`, io);
+      }
     }
     order.updatedAt = nowIso;
+    if (nextStatus === "Delivered") {
+      syncOrderToChaiClub(order, io, chaiClubHelpers);
+    } else if (nextStatus === "Rejected" || nextStatus === "Cancelled") {
+      adjustOrderOnReversal(order, `Order ${nextStatus}`, io);
+    }
     recordAudit(req.authUser, "ORDER_STATUS_CHANGED", order.orderNumber, `Status=${order.status}`);
     store.save({ collections: ORDER_HOT_COLLECTIONS });
     emitOrderEvent("order:updated", order, true);

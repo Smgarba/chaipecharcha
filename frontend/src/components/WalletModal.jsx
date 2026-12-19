@@ -12,6 +12,7 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  Gift,
   Lock,
   MessageCircle,
   QrCode,
@@ -21,13 +22,16 @@ import {
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { apiRequest } from "../services/api.js";
-function WalletModal({ open, onClose, onOpenAuth }) {
+import { RewardsTabPanel } from "./RewardsTabPanel.jsx";
+function WalletModal({ open, initialTab = "wallet", onClose, onOpenAuth }) {
   const { user, setUser, refreshMe } = useAuth();
   const [qrUrl, setQrUrl] = useState("");
   const [copiedUpi, setCopiedUpi] = useState(false);
   const [copiedCard, setCopiedCard] = useState(false);
   const [maskCardNumber, setMaskCardNumber] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
+  const [activeTab, setActiveTab] = useState("wallet");
+  const [rewardsBadge, setRewardsBadge] = useState(0);
   const [waPhone, setWaPhone] = useState("");
   const [waLink, setWaLink] = useState("");
   const [waCode, setWaCode] = useState("");
@@ -38,8 +42,20 @@ function WalletModal({ open, onClose, onOpenAuth }) {
   useEffect(() => {
     if (!open) {
       setShowDetails(false);
+      setActiveTab("wallet");
+    } else if (initialTab === "rewards") {
+      setShowDetails(true);
+      setActiveTab("rewards");
+    } else {
+      setActiveTab("wallet");
     }
-  }, [open]);
+  }, [open, initialTab]);
+  useEffect(() => {
+    if (!open || !user) return;
+    apiRequest("/api/campaign/me")
+      .then((res) => setRewardsBadge(res?.badgeCount || 0))
+      .catch(() => void 0);
+  }, [open, user]);
   useEffect(() => {
     if (user?.phone) setWaPhone(user.phone);
   }, [user?.phone]);
@@ -436,6 +452,43 @@ function WalletModal({ open, onClose, onOpenAuth }) {
 
             {showDetails && (
               <div className="space-y-3.5 sm:space-y-4">
+                {/* Wallet / Rewards Tab Switcher */}
+                <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-amber-200 bg-white p-1 dark:border-stone-800 dark:bg-stone-950">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("wallet")}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition ${
+                      activeTab === "wallet"
+                        ? "bg-amber-700 text-white shadow-sm"
+                        : "text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-900"
+                    }`}
+                  >
+                    <Wallet className="h-3.5 w-3.5" />
+                    Wallet
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("rewards")}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition ${
+                      activeTab === "rewards"
+                        ? "bg-gradient-to-r from-amber-600 to-amber-500 text-white shadow-sm"
+                        : "text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-900"
+                    }`}
+                  >
+                    <Gift className="h-3.5 w-3.5" />
+                    Rewards
+                    {rewardsBadge > 0 && (
+                      <span className="rounded-full bg-emerald-600 px-1.5 py-0.5 text-[9px] font-bold text-white">
+                        {rewardsBadge}
+                      </span>
+                    )}
+                  </button>
+                </div>
+
+                {activeTab === "rewards" ? (
+                  <RewardsTabPanel onBadgeChange={setRewardsBadge} />
+                ) : (
+                  <>
                 {/* Card quick actions bar — mobile-friendly touch buttons */}
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200/80 bg-white px-3 py-2 text-[11px] dark:border-stone-800 dark:bg-stone-950">
                   <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-stone-600 dark:text-stone-400">
@@ -645,6 +698,8 @@ function WalletModal({ open, onClose, onOpenAuth }) {
                     </div>)}
               </div>
             </div>
+                  </>
+                )}
               </div>
             )}
           </div>}

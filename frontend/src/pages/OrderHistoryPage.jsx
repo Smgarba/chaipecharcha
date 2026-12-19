@@ -8,6 +8,7 @@ import {
   Search,
   X
 } from "lucide-react";
+import { ChaiProgressBar } from "../components/ChaiProgressBar.jsx";
 import { DeliveryPartnerCard } from "../components/DeliveryPartnerCard.jsx";
 import { RejectedPaymentActionBox } from "../components/RejectedPaymentActionBox.jsx";
 import { RetryOrderPaymentModal } from "../components/RetryOrderPaymentModal.jsx";
@@ -50,7 +51,7 @@ function mergeOrderIntoList(prevList, incomingOrder, query) {
   return next;
 }
 
-function OrderHistoryPage({ onRepeatOrder, onOpenAuth }) {
+function OrderHistoryPage({ onRepeatOrder, onOpenAuth, onOpenRewards }) {
   const { user, refreshMe } = useAuth();
   const { menuItems } = useStoreBootstrap();
   const navigate = useNavigate();
@@ -290,6 +291,15 @@ function OrderHistoryPage({ onRepeatOrder, onOpenAuth }) {
               )}
             </form>
           )}
+        </div>
+
+        {/* Chai Club 50 Section — golden progress bar if joined, benefits + join CTA if not joined */}
+        <div className="mt-6">
+          <ChaiProgressBar
+            showCartPreview={false}
+            onOpenRewards={onOpenRewards}
+            onOpenAuth={onOpenAuth}
+          />
         </div>
 
         {!user ? (

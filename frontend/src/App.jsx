@@ -28,6 +28,7 @@ function AppShell() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [initialReferralCode, setInitialReferralCode] = useState("");
   const [walletOpen, setWalletOpen] = useState(false);
+  const [walletInitialTab, setWalletInitialTab] = useState("wallet");
   const [storyCreatorOpen, setStoryCreatorOpen] = useState(false);
   const [referralModalOpen, setReferralModalOpen] = useState(false);
   useEffect(() => {
@@ -89,7 +90,14 @@ function AppShell() {
       setSearchQuery={setSearchQuery}
       onOpenAuth={() => setAuthModalOpen(true)}
       onOpenReferral={() => setReferralModalOpen(true)}
-      onOpenWallet={() => setWalletOpen(true)}
+      onOpenWallet={() => {
+        setWalletInitialTab("wallet");
+        setWalletOpen(true);
+      }}
+      onOpenRewards={() => {
+        setWalletInitialTab("rewards");
+        setWalletOpen(true);
+      }}
       onOpenOrderSidebar={() => setOrderSidebarOpen(true)}
     />
   );
@@ -100,7 +108,10 @@ function AppShell() {
     onSearchChange={setSearchQuery}
     onOpenCart={() => setCartOpen(true)}
     onOpenAuth={() => setAuthModalOpen(true)}
-    onOpenWallet={() => setWalletOpen(true)}
+    onOpenWallet={() => {
+      setWalletInitialTab("wallet");
+      setWalletOpen(true);
+    }}
     onOpenStoryCreator={handleOpenStoryCreator}
     onOpenReferral={() => setReferralModalOpen(true)}
   />
@@ -123,6 +134,10 @@ function AppShell() {
     element={<OrderHistoryPage
       onRepeatOrder={handleRepeatOrder}
       onOpenAuth={() => setAuthModalOpen(true)}
+      onOpenRewards={() => {
+        setWalletInitialTab("rewards");
+        setWalletOpen(true);
+      }}
     />}
   />
         <Route path="/delivery-partner" element={<DeliveryPartnerDashboard />} />
@@ -141,6 +156,10 @@ function AppShell() {
     onOpenChange={setOrderSidebarOpen}
     user={user}
     onOpenAuth={() => setAuthModalOpen(true)}
+    onOpenRewards={() => {
+      setWalletInitialTab("rewards");
+      setWalletOpen(true);
+    }}
     onRepeatOrder={handleRepeatOrder}
     onOrderUpdated={refreshMe}
   />
@@ -152,6 +171,7 @@ function AppShell() {
   />
       <WalletModal
     open={walletOpen}
+    initialTab={walletInitialTab}
     onClose={() => setWalletOpen(false)}
     onOpenAuth={() => setAuthModalOpen(true)}
   />

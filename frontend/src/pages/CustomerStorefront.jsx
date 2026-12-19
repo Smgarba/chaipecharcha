@@ -20,6 +20,7 @@ import {
   Users,
   X
 } from "lucide-react";
+import { ChaiProgressBar } from "../components/ChaiProgressBar.jsx";
 import { DirectUpiModal } from "../components/DirectUpiModal.jsx";
 import { FoodVisual } from "../components/FoodVisual.jsx";
 import { OrderPlacedScreen } from "../components/OrderPlacedScreen.jsx";
@@ -82,6 +83,7 @@ function CustomerStorefront({
   onOpenAuth,
   onOpenReferral,
   onOpenWallet,
+  onOpenRewards,
   onOpenOrderSidebar
 }) {
   const { user, refreshMe } = useAuth();
@@ -904,9 +906,25 @@ function CustomerStorefront({
             </div>
 
             <div className="flex-1 space-y-5 overflow-y-auto p-5">
-              {cart.length === 0 ? <div className="py-12 text-center text-sm text-stone-500">
-                  Your bag is empty. Add a kulhad chai or roasted bun maska to begin.
-                </div> : <>
+              {cart.length === 0 ? (
+                <div className="space-y-4">
+                  <div className="py-6 text-center text-sm text-stone-500">
+                    Your bag is empty. Add a kulhad chai or roasted bun maska to begin.
+                  </div>
+                  <ChaiProgressBar
+                    cart={cart}
+                    subtotal={0}
+                    onOpenRewards={() => {
+                      setCartOpen(false);
+                      (onOpenRewards || onOpenWallet)?.();
+                    }}
+                    onOpenAuth={() => {
+                      setCartOpen(false);
+                      onOpenAuth?.();
+                    }}
+                  />
+                </div>
+              ) : <>
                   <div className="space-y-3">
                     {cart.map((line) => <div
     key={line.cartKey}
@@ -943,6 +961,20 @@ function CustomerStorefront({
                         </div>
                       </div>)}
                   </div>
+
+                  {/* Golden 50-Chai & Mystery Box Offer Progress Bar */}
+                  <ChaiProgressBar
+                    cart={cart}
+                    subtotal={subtotal}
+                    onOpenRewards={() => {
+                      setCartOpen(false);
+                      (onOpenRewards || onOpenWallet)?.();
+                    }}
+                    onOpenAuth={() => {
+                      setCartOpen(false);
+                      onOpenAuth?.();
+                    }}
+                  />
 
                   {
     /* Coupon & Wallet Section (Mutually Exclusive) */

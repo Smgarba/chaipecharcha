@@ -12,6 +12,7 @@ import {
   ShoppingBag,
   X
 } from "lucide-react";
+import { ChaiProgressBar } from "./ChaiProgressBar.jsx";
 import { DeliveryPartnerCard } from "./DeliveryPartnerCard.jsx";
 import { RejectedPaymentActionBox } from "./RejectedPaymentActionBox.jsx";
 import { RetryOrderPaymentModal } from "./RetryOrderPaymentModal.jsx";
@@ -62,6 +63,7 @@ function OrderStatusSidebar({
   onOpenChange,
   user,
   onOpenAuth,
+  onOpenRewards,
   onRepeatOrder,
   onOrderUpdated
 }) {
@@ -312,6 +314,19 @@ function OrderStatusSidebar({
                   {actionMsg}
                 </div>
               )}
+
+              {/* Chai Club 50 Section — golden progress bar if joined, benefits + join CTA if not joined */}
+              <ChaiProgressBar
+                showCartPreview={false}
+                onOpenRewards={() => {
+                  onOpenChange(false);
+                  onOpenRewards?.();
+                }}
+                onOpenAuth={() => {
+                  onOpenChange(false);
+                  onOpenAuth?.();
+                }}
+              />
 
               {!user ? (
                 <div className="rounded-2xl border border-stone-200 bg-white p-6 text-center shadow-xs dark:border-stone-800 dark:bg-stone-950">

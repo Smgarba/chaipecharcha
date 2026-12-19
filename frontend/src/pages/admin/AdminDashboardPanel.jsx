@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Navigate } from "react-router-dom";
 import QRCode from "qrcode";
+import { AdminCampaignPanel } from "../../components/AdminCampaignPanel.jsx";
 import {
   Activity,
   AlertCircle,
@@ -2082,6 +2083,9 @@ function AdminDashboardPanel() {
                   );
                 })()}
               </div>
+
+              {/* Chai Club 50 & Mystery Box Offer Controls inside Coupons tab */}
+              <AdminCampaignPanel />
             </div>}
 
           {
