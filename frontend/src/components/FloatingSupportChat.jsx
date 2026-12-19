@@ -212,7 +212,7 @@ function FloatingSupportChat() {
     value={faqQuery}
     onChange={(e) => setFaqQuery(e.target.value)}
     placeholder="Search delivery hours, wallet, COD..."
-    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 placeholder:text-stone-400 focus:border-amber-500 focus:outline-none dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100 dark:placeholder:text-stone-400"
   />
               {filteredFaqs.map((f, idx) => <div key={idx} className="rounded-xl border border-stone-200 bg-white p-3 dark:border-stone-800 dark:bg-stone-950">
                   <p className="flex items-start gap-1.5 text-xs font-bold text-stone-900 dark:text-stone-100">
@@ -227,13 +227,13 @@ function FloatingSupportChat() {
               {activeTicket ? <>
                   <div className="mb-2 flex items-center justify-between border-b border-stone-200 pb-2 text-xs dark:border-stone-800">
                     <div>
-                      <span className="font-mono font-semibold">{activeTicket.ticketNumber}</span>
+                      <span className="font-mono font-semibold text-stone-900 dark:text-stone-100">{activeTicket.ticketNumber}</span>
                       <span
-    className={`ml-2 rounded px-1.5 py-0.5 text-[10px] font-bold ${isClosed ? "bg-stone-200 text-stone-700" : "bg-emerald-100 text-emerald-800"}`}
+    className={`ml-2 rounded px-1.5 py-0.5 text-[10px] font-bold ${isClosed ? "bg-stone-200 text-stone-700 dark:bg-stone-800 dark:text-stone-300" : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"}`}
   >
                         {isClosed ? "Closed" : "Open"}
                       </span>
-                      {activeTicket.assignedAgentName && <p className="text-[10px] text-stone-500">Agent: {activeTicket.assignedAgentName}</p>}
+                      {activeTicket.assignedAgentName && <p className="text-[10px] text-stone-500 dark:text-stone-400">Agent: {activeTicket.assignedAgentName}</p>}
                     </div>
                     <button
     type="button"
@@ -280,7 +280,7 @@ function FloatingSupportChat() {
                           value={replyText}
                           onChange={(e) => setReplyText(e.target.value)}
                           placeholder="Write a message..."
-                          className="flex-1 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs dark:border-stone-700 dark:bg-stone-950"
+                          className="flex-1 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs text-stone-900 placeholder:text-stone-400 focus:border-amber-500 focus:outline-none dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100 dark:placeholder:text-stone-400"
                         />
                         <button
                           type="submit"
@@ -299,7 +299,7 @@ function FloatingSupportChat() {
     value={phoneLookup}
     onChange={(e) => setPhoneLookup(e.target.value)}
     placeholder="Your 10-digit phone"
-    className="flex-1 rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="flex-1 rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 placeholder:text-stone-400 focus:border-amber-500 focus:outline-none dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100 dark:placeholder:text-stone-400"
   />
                       <button
     type="button"
@@ -307,7 +307,7 @@ function FloatingSupportChat() {
       loadTickets(phoneLookup);
       loadOrders(phoneLookup);
     }}
-    className="rounded-lg border border-stone-300 px-2.5 text-xs font-semibold"
+    className="rounded-lg border border-stone-300 px-2.5 text-xs font-semibold text-stone-800 hover:bg-stone-100 dark:border-stone-700 dark:text-stone-100 dark:hover:bg-stone-800"
   >
                         Load
                       </button>
@@ -320,7 +320,7 @@ function FloatingSupportChat() {
                       <select
     value={selectedOrderId}
     onChange={(e) => handleOrderSelect(e.target.value)}
-    className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 focus:border-amber-500 focus:outline-none dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100"
   >
                         <option value="">General query (no specific order)</option>
                         {myOrders.map((ord) => <option key={ord.id} value={ord.orderNumber}>
@@ -361,7 +361,7 @@ function FloatingSupportChat() {
     value={subject}
     onChange={(e) => setSubject(e.target.value)}
     placeholder="Topic or Order ID (e.g. #ITN-2041)"
-    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 placeholder:text-stone-400 focus:border-amber-500 focus:outline-none dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100 dark:placeholder:text-stone-400"
   />
                   <textarea
     required
@@ -369,7 +369,7 @@ function FloatingSupportChat() {
     value={firstMessage}
     onChange={(e) => setFirstMessage(e.target.value)}
     placeholder="How can our support agent help you?"
-    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 placeholder:text-stone-400 focus:border-amber-500 focus:outline-none dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100 dark:placeholder:text-stone-400"
   />
                   <button
     type="submit"

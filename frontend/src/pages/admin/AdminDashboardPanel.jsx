@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Navigate } from "react-router-dom";
 import QRCode from "qrcode";
 import { AdminCampaignPanel } from "../../components/AdminCampaignPanel.jsx";
+import { AdminNotificationPanel } from "../../components/AdminNotificationPanel.jsx";
 import {
   Activity,
   AlertCircle,
@@ -808,6 +809,7 @@ function AdminDashboardPanel() {
     { id: "crm-staff", label: "Users & Wallet", icon: Users },
     { id: "charcha-mod", label: "Charcha & Activity", icon: Activity },
     { id: "support", label: "Support Agents", icon: Headphones, badge: stats.openTickets || void 0 },
+    { id: "notifications", label: "Notifications", icon: Bell },
     { id: "night-ops", label: "Outlet Info", icon: Settings }
   ];
   return <div className="min-h-screen bg-[#F5F6F8] text-stone-900 dark:bg-stone-950 dark:text-stone-100">
@@ -2378,7 +2380,7 @@ function AdminDashboardPanel() {
     }}
     className="space-y-3 rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900"
   >
-                <p className="text-xs font-bold uppercase text-stone-500">Upload Song from Computer / Downloads Folder (.mp3 / .wav, max 10 MB)</p>
+                <p className="text-xs font-bold uppercase text-stone-600 dark:text-stone-300">Upload Song from Computer / Downloads Folder (.mp3 / .wav, max 10 MB)</p>
                 <div className="grid gap-3 sm:grid-cols-3">
                   <input
     type="text"
@@ -2386,19 +2388,19 @@ function AdminDashboardPanel() {
     value={musicTitle}
     onChange={(e) => setMusicTitle(e.target.value)}
     placeholder="Song Title (e.g. Kesariya)"
-    className="rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 placeholder:text-stone-400 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100 dark:placeholder:text-stone-400"
   />
                   <input
     type="text"
     value={musicArtist}
     onChange={(e) => setMusicArtist(e.target.value)}
     placeholder="Artist Name"
-    className="rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 placeholder:text-stone-400 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100 dark:placeholder:text-stone-400"
   />
                   <select
     value={musicCategory}
     onChange={(e) => setMusicCategory(e.target.value)}
-    className="rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100"
   >
                     <option value="Bollywood">Bollywood</option>
                     <option value="Hollywood">Hollywood</option>
@@ -2447,55 +2449,92 @@ function AdminDashboardPanel() {
                 </div>
               </form>
 
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {data.musicLibrary.map((track) => {
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-bold text-stone-700 dark:text-stone-200">
+                    Uploaded Songs Shown in Story Creator ({data.musicLibrary.length})
+                  </p>
+                  <span className="text-[11px] text-stone-500 dark:text-stone-400">
+                    All tracks sync live to users' Add Story Music picker
+                  </span>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {data.musicLibrary.map((track) => {
     const playing = playingTrackId === track.id;
-    return <div key={track.id} className="flex items-center justify-between rounded-2xl border border-stone-200 bg-white p-4 text-xs dark:border-stone-800 dark:bg-stone-900">
-                      <div className="min-w-0 pr-2">
-                        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-900">
-                          {track.category}
-                        </span>
-                        <p className="mt-1 truncate font-bold">{track.title}</p>
-                        <p className="text-stone-500">{track.artist}</p>
-                      </div>
-                      <div className="flex shrink-0 gap-1.5">
-                        <button
-      type="button"
-      onClick={() => {
-        if (playing) {
-          stopMusicPreview();
-          setPlayingTrackId(null);
-        } else {
-          setPlayingTrackId(track.id);
-          playMusicPreview({
-            audioDataUrl: track.audioDataUrl,
-            synthNotes: track.synthNotes,
-            durationSec: 10
-          });
-        }
-      }}
-      className="rounded-lg bg-stone-900 p-2 text-amber-400"
-    >
-                          {playing ? <Square className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-                        </button>
-                        <button
-      type="button"
-      onClick={async () => {
-        try {
-          await apiRequest(`/api/admin/music/${track.id}`, { method: "DELETE" });
-          await Promise.all([loadOverview(), reloadBootstrap()]);
-          notify("Track deleted");
-        } catch (err) {
-          notify(err instanceof Error ? err.message : "Unable to delete track");
-        }
-      }}
-      className="rounded-lg border border-red-200 p-2 text-red-600 hover:bg-red-50"
-    >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>;
+    return <div key={track.id} className="flex items-center justify-between rounded-2xl border border-stone-200 bg-white p-4 text-xs text-stone-900 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-100">
+                        <div className="min-w-0 pr-2">
+                          <div className="flex flex-wrap items-center gap-1">
+                            <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-900 dark:bg-amber-950 dark:text-amber-300">
+                              {track.category}
+                            </span>
+                            {track.uploadedBy && <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                                Admin
+                              </span>}
+                            {track.isTrending && <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[9px] font-bold text-rose-700 dark:bg-rose-950 dark:text-rose-300">
+                                Trending
+                              </span>}
+                          </div>
+                          <p className="mt-1 truncate font-bold">{track.title}</p>
+                          <p className="truncate text-stone-500 dark:text-stone-400">{track.artist}</p>
+                        </div>
+                        <div className="flex shrink-0 gap-1.5">
+                          <button
+        type="button"
+        title="Toggle Trending"
+        onClick={async () => {
+          try {
+            await apiRequest(`/api/admin/music/${track.id}`, {
+              method: "PATCH",
+              body: JSON.stringify({ isTrending: !track.isTrending })
+            });
+            await Promise.all([loadOverview(), reloadBootstrap()]);
+            notify(track.isTrending ? "Removed from Trending" : "Marked as Trending!");
+          } catch (err) {
+            notify(err instanceof Error ? err.message : "Unable to update track");
+          }
+        }}
+        className={`rounded-lg border px-2 py-1 text-[10px] font-bold ${track.isTrending ? "border-rose-400 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300" : "border-stone-200 text-stone-500 hover:bg-stone-100 dark:border-stone-700 dark:text-stone-300 dark:hover:bg-stone-800"}`}
+      >
+                            {track.isTrending ? "Hot" : "Pin"}
+                          </button>
+                          <button
+        type="button"
+        onClick={() => {
+          if (playing) {
+            stopMusicPreview();
+            setPlayingTrackId(null);
+          } else {
+            setPlayingTrackId(track.id);
+            playMusicPreview({
+              audioDataUrl: track.audioDataUrl,
+              synthNotes: track.synthNotes,
+              durationSec: 10
+            });
+          }
+        }}
+        className="rounded-lg bg-stone-900 p-2 text-amber-400"
+      >
+                            {playing ? <Square className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                          </button>
+                          <button
+        type="button"
+        onClick={async () => {
+          try {
+            await apiRequest(`/api/admin/music/${track.id}`, { method: "DELETE" });
+            await Promise.all([loadOverview(), reloadBootstrap()]);
+            notify("Track deleted");
+          } catch (err) {
+            notify(err instanceof Error ? err.message : "Unable to delete track");
+          }
+        }}
+        className="rounded-lg border border-red-200 p-2 text-red-600 hover:bg-red-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/40"
+      >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>;
   })}
+                </div>
               </div>
 
               {
@@ -2510,8 +2549,10 @@ function AdminDashboardPanel() {
           title: storyTitle,
           caption: storyCaption,
           visualTheme: storyTheme,
+          musicTrackId: data.musicLibrary[0]?.id || "",
           musicTitle: data.musicLibrary[0]?.title || "Tapri Lo-Fi",
-          musicArtist: data.musicLibrary[0]?.artist || "ITN Studio"
+          musicArtist: data.musicLibrary[0]?.artist || "ITN Studio",
+          audioDataUrl: data.musicLibrary[0]?.audioDataUrl || ""
         })
       });
       setStoryTitle("");
@@ -2521,7 +2562,7 @@ function AdminDashboardPanel() {
     }}
     className="space-y-3 rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900"
   >
-                <p className="text-xs font-bold uppercase text-stone-500">Quick Publish Story</p>
+                <p className="text-xs font-bold uppercase text-stone-600 dark:text-stone-300">Quick Publish Story</p>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <input
     type="text"
@@ -2529,12 +2570,12 @@ function AdminDashboardPanel() {
     value={storyTitle}
     onChange={(e) => setStoryTitle(e.target.value)}
     placeholder="Story Title"
-    className="rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 placeholder:text-stone-400 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100 dark:placeholder:text-stone-400"
   />
                   <select
     value={storyTheme}
     onChange={(e) => setStoryTheme(e.target.value)}
-    className="rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100"
   >
                     <option value="kulhad">Kulhad Visual</option>
                     <option value="bunmaska">Bun Maska Visual</option>
@@ -2548,9 +2589,9 @@ function AdminDashboardPanel() {
     value={storyCaption}
     onChange={(e) => setStoryCaption(e.target.value)}
     placeholder="Story Caption"
-    className="w-full rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 placeholder:text-stone-400 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100 dark:placeholder:text-stone-400"
   />
-                <button type="submit" className="rounded-xl bg-stone-900 px-4 py-2 text-xs font-semibold text-white">
+                <button type="submit" className="rounded-xl bg-stone-900 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700 dark:bg-amber-500 dark:text-stone-950">
                   Publish Story
                 </button>
               </form>
@@ -3682,33 +3723,34 @@ function AdminDashboardPanel() {
           {
     /* 14. NIGHT OPS & OUTLET SETTINGS */
   }
+          {tab === "notifications" && <AdminNotificationPanel />}
           {tab === "night-ops" && <div className="space-y-6">
               <h1 className="font-display text-2xl font-bold">Night Operations &amp; Customer Payment QR Controls</h1>
               <div className="grid gap-4 sm:grid-cols-3">
                 <button
     type="button"
     onClick={() => patchStoreSettings({ isKitchenOpen: true, isPaused: false, pauseReason: "" })}
-    className={`rounded-2xl border p-5 text-left ${data.storeSettings.isKitchenOpen && !data.storeSettings.isPaused ? "border-emerald-600 bg-emerald-50 text-emerald-950" : "border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900"}`}
+    className={`rounded-2xl border p-5 text-left ${data.storeSettings.isKitchenOpen && !data.storeSettings.isPaused ? "border-emerald-600 bg-emerald-50 text-emerald-950 dark:bg-emerald-950/60 dark:text-emerald-100" : "border-stone-200 bg-white text-stone-900 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-100"}`}
   >
-                  <Store className="h-5 w-5 text-emerald-700" />
+                  <Store className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
                   <p className="mt-2 font-bold">Open Live Kitchen</p>
                   <p className="text-xs opacity-75">Immediate delivery active</p>
                 </button>
                 <button
     type="button"
     onClick={() => patchStoreSettings({ isKitchenOpen: true, isPaused: true, pauseReason: "Rain / Peak Rush" })}
-    className={`rounded-2xl border p-5 text-left ${data.storeSettings.isPaused ? "border-amber-600 bg-amber-50 text-amber-950" : "border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900"}`}
+    className={`rounded-2xl border p-5 text-left ${data.storeSettings.isPaused ? "border-amber-600 bg-amber-50 text-amber-950 dark:bg-amber-950/60 dark:text-amber-100" : "border-stone-200 bg-white text-stone-900 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-100"}`}
   >
-                  <Settings className="h-5 w-5 text-amber-700" />
+                  <Settings className="h-5 w-5 text-amber-600 dark:text-amber-400" />
                   <p className="mt-2 font-bold">Pause Rush (Slots Only)</p>
                   <p className="text-xs opacity-75">Require advance slot selection</p>
                 </button>
                 <button
     type="button"
     onClick={() => patchStoreSettings({ isKitchenOpen: false, isPaused: false })}
-    className={`rounded-2xl border p-5 text-left ${!data.storeSettings.isKitchenOpen ? "border-red-600 bg-red-50 text-red-950" : "border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900"}`}
+    className={`rounded-2xl border p-5 text-left ${!data.storeSettings.isKitchenOpen ? "border-red-600 bg-red-50 text-red-950 dark:bg-red-950/60 dark:text-red-100" : "border-stone-200 bg-white text-stone-900 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-100"}`}
   >
-                  <Moon className="h-5 w-5 text-red-700" />
+                  <Moon className="h-5 w-5 text-red-600 dark:text-red-400" />
                   <p className="mt-2 font-bold">Close Shift</p>
                   <p className="text-xs opacity-75">Advance booking only</p>
                 </button>
@@ -3726,39 +3768,39 @@ function AdminDashboardPanel() {
     }}
     className="space-y-4 lg:col-span-8"
   >
-                  <h2 className="font-display text-lg font-bold">Customer Checkout UPI QR &amp; Minimum Order</h2>
+                  <h2 className="font-display text-lg font-bold text-stone-900 dark:text-stone-100">Customer Checkout UPI QR &amp; Minimum Order</h2>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>
-                      <label className="block text-xs font-semibold">Minimum Order Subtotal (₹)</label>
+                      <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300">Minimum Order Subtotal (₹)</label>
                       <input
     type="number"
     min={0}
     value={outletMinSubtotal}
     onChange={(e) => setOutletMinSubtotal(e.target.value)}
-    className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 font-mono text-xs text-stone-900 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100"
   />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold">Merchant Payee Name (Shown on QR)</label>
+                      <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300">Merchant Payee Name (Shown on QR)</label>
                       <input
     type="text"
     required
     value={outletUpiPayee}
     onChange={(e) => setOutletUpiPayee(e.target.value)}
     placeholder="Chai Pe Charcha ITN"
-    className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 placeholder:text-stone-400 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100 dark:placeholder:text-stone-400"
   />
                     </div>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold">Customer Payment QR UPI VPA</label>
+                    <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300">Customer Payment QR UPI VPA</label>
                     <input
     type="text"
     required
     value={outletUpiVpa}
     onChange={(e) => setOutletUpiVpa(e.target.value)}
     placeholder="yourbusiness@upi"
-    className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 font-mono text-xs text-stone-900 placeholder:text-stone-400 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100 dark:placeholder:text-stone-400"
   />
                   </div>
                   <button
@@ -3771,10 +3813,10 @@ function AdminDashboardPanel() {
                 </form>
 
                 <div className="flex flex-col items-center justify-center rounded-2xl border border-stone-200 bg-stone-50 p-4 text-center lg:col-span-4 dark:border-stone-800 dark:bg-stone-950">
-                  <p className="font-mono text-[10px] font-bold uppercase text-emerald-700">Live Customer UPI QR Preview</p>
+                  <p className="font-mono text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-400">Live Customer UPI QR Preview</p>
                   {outletQrPreview ? <img src={outletQrPreview} alt="Customer Checkout UPI QR Preview" className="mt-2 h-36 w-36 rounded-xl border bg-white p-1" /> : <span className="mt-4 text-xs text-stone-400">Enter UPI VPA to preview QR</span>}
-                  <p className="mt-2 font-mono text-[11px] font-bold">{outletUpiPayee || "Chai Pe Charcha ITN"}</p>
-                  <p className="font-mono text-[10px] text-stone-500">{outletUpiVpa}</p>
+                  <p className="mt-2 font-mono text-[11px] font-bold text-stone-900 dark:text-stone-100">{outletUpiPayee || "Chai Pe Charcha ITN"}</p>
+                  <p className="font-mono text-[10px] text-stone-500 dark:text-stone-400">{outletUpiVpa}</p>
                 </div>
               </div>
 

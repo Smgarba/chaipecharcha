@@ -20,6 +20,7 @@ import {
 import { useAuth } from "../context/AuthContext.jsx";
 import { useStoreBootstrap } from "../context/ThemeContext.jsx";
 import { BrandLogo } from "./BrandLogo.jsx";
+import { NotificationBell } from "./NotificationBell.jsx";
 
 function Navbar({
   cartCount = 0,
@@ -169,6 +170,9 @@ function Navbar({
               <Coins className="h-4 w-4 text-amber-600 dark:text-amber-400" />
               <span className="tabular-nums">{user ? user.walletCoins : 0}</span>
             </button>
+
+            {/* Live Notifications Bell */}
+            <NotificationBell onOpenAuth={onOpenAuth} />
 
             {/* + Chai Story */}
             <button

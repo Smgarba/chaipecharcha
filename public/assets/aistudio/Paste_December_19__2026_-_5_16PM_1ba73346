@@ -1,0 +1,1327 @@
+# INDORE CHAI CLUB
+# COMPLETE WEBSITE-WIDE NOTIFICATION SYSTEM
+## Customer + Admin + Kitchen + Rider + Browser Push + Realtime Notifications
+
+---
+
+# 1. PROJECT OBJECTIVE
+
+Mujhe Indore Chai Club website mein ek complete professional notification system develop karwana hai jo poori website ke important events par automatically notifications send kare.
+
+Notification system sirf Stories feature tak limited nahi hona chahiye. Website mein jahan bhi customer, admin, kitchen staff, rider ya kisi doosre authorized user ko notification dena zaroori ho, wahan notification automatically generate aur deliver hona chahiye.
+
+Example:
+
+- Customer ne order place kiya.
+- Customer ko order confirmation notification mila.
+- Admin ko new order notification mila.
+- Kitchen ko new order notification mila.
+- Kitchen ne order accept kiya.
+- Customer ko order accepted notification mila.
+- Rider assign hua.
+- Customer ko rider assigned notification mila.
+- Rider ne order pickup kiya.
+- Customer ko order picked-up notification mila.
+- Order out for delivery hua.
+- Customer ko notification mila.
+- Order delivered hua.
+- Customer ko delivery confirmation notification mila.
+
+Ye sab manually notification bhejne ke bina automatically hona chahiye.
+
+**Main objective:** Ek centralized notification engine develop karna hai jo website ke sabhi modules ke saath integrated ho.
+
+---
+
+# 2. NOTIFICATION DELIVERY CHANNELS
+
+System mein 3 primary notification channels hone chahiye.
+
+## 2.1 In-App Notifications
+
+Website ke andar notification bell icon available ho.
+
+Features:
+
+- Header/navbar mein notification bell.
+- Unread notifications ka red badge.
+- Unread count.
+- Notification dropdown.
+- View All Notifications page.
+- Read/unread status.
+- Mark as Read.
+- Mark All as Read.
+- Delete notification.
+- Clear notifications, subject to retention policy.
+- Notification category.
+- Notification timestamp.
+- Relevant page par redirect karne ka action.
+- Latest notifications automatically show hon.
+
+Example:
+
+Customer ko notification mile:
+
+"Your order #ICC1025 has been accepted by the kitchen."
+
+Notification par click karne se directly Order Tracking page open ho.
+
+## 2.2 Realtime Notifications
+
+Website open hone par notification bina page refresh kiye automatically receive hona chahiye.
+
+Technology:
+
+- Socket.IO / WebSocket.
+- Authenticated socket connection.
+- User-specific notification rooms.
+- Role-specific notification rooms.
+- Automatic reconnect.
+- Connection status handling.
+- Duplicate event prevention.
+
+Example:
+
+Admin ke dashboard par new order aate hi notification instantly show ho.
+
+Kitchen dashboard par assigned order aate hi notification show ho.
+
+Rider dashboard par new delivery assignment aate hi notification show ho.
+
+Customer ke order status change hote hi usko notification mile.
+
+## 2.3 Browser Push Notifications
+
+Website mein browser ka standard notification permission system hona chahiye.
+
+User ko browser permission prompt ke liye ek professional interface show ho.
+
+Example:
+
+"Stay Updated with Indore Chai Club"
+
+"Allow notifications to receive important order updates, delivery alerts, offers and account notifications."
+
+Buttons:
+
+- Enable Notifications.
+- Not Now.
+
+Enable Notifications press karne par browser ka native permission prompt open ho.
+
+Permission states:
+
+- Default / Not Asked.
+- Granted.
+- Denied.
+- Unsupported.
+
+User ke permission status ko website mein properly handle karna hai.
+
+Permission deny hone par user ko baar-baar popup nahi dikhana hai.
+
+User Settings mein notification enable karne ka option available rahe.
+
+### Browser Push Requirements
+
+- Firebase Cloud Messaging (FCM) ya equivalent Web Push provider.
+- Service Worker.
+- HTTPS.
+- Browser permission.
+- Device subscription/token management.
+- Push payload validation.
+- Notification click action.
+- Deep linking.
+- Expired/invalid token cleanup.
+- Retry handling.
+- Foreground and background notification handling.
+
+Browser push supported browser/device par hi deliver ho. Unsupported devices par in-app notifications continue rahen.
+
+---
+
+# 3. NOTIFICATION PERMISSION SYSTEM
+
+## 3.1 First Visit Experience
+
+User website par first time login kare toh notification permission immediately forcefully request nahi karni hai.
+
+Pehle user ko ek attractive custom notification introduction card show ho sakta hai.
+
+Example:
+
+"Never Miss an Important Update!"
+
+"Get instant updates about your orders, delivery, wallet rewards and special offers."
+
+Buttons:
+
+- Enable Notifications.
+- Maybe Later.
+
+User Enable Notifications press kare toh native browser permission prompt request ho.
+
+User Maybe Later press kare toh prompt dismiss ho.
+
+## 3.2 Permission Management
+
+User account settings mein Notification Settings page ho.
+
+User dekh sake:
+
+- Browser notification permission.
+- Push notification enabled/disabled.
+- Registered devices.
+- Last active device.
+- Notification categories.
+- Notification channels.
+
+## 3.3 Multiple Devices
+
+Agar same user mobile aur laptop dono par login kare:
+
+- Dono devices par separate push subscription save ho.
+- Notification dono enabled devices par deliver ho.
+- User ek device ko remove kar sake.
+- Logout par device subscription unlink ya revoke policy apply ho.
+- Invalid subscriptions automatically remove hon.
+
+## 3.4 Permission Denied
+
+Agar user browser notification permission deny kar deta hai:
+
+- In-app notifications work karti rahen.
+- Realtime notifications work karti rahen jab website open ho.
+- Settings page mein browser instructions show hon.
+- Website repeatedly native permission prompt na maange.
+
+---
+
+# 4. COMPLETE ORDER NOTIFICATION SYSTEM
+
+Ye system ka sabse important part hai.
+
+Har order status change par relevant users ko automatic notification jaana chahiye.
+
+## 4.1 Customer Order Notifications
+
+### Event 1: Order Placed
+
+Jab customer successfully order place kare:
+
+Notification title:
+
+"Order Placed Successfully!"
+
+Message:
+
+"Your order #ORDER_ID has been placed successfully. We are processing your order."
+
+Customer ko:
+
+- In-app notification.
+- Realtime notification.
+- Browser push, if enabled.
+
+Action: Track Order.
+
+### Event 2: Payment Successful
+
+"Payment Successful!"
+
+"Your payment for order #ORDER_ID has been received successfully."
+
+Action: View Payment Details.
+
+### Event 3: Payment Failed
+
+"Payment Failed!"
+
+"Your payment could not be completed. Please try again."
+
+Action: Retry Payment.
+
+### Event 4: Kitchen Accepted Order
+
+"Your Order Has Been Accepted!"
+
+"Great news! Our kitchen has accepted your order and preparation will begin shortly."
+
+Action: Track Order.
+
+### Event 5: Order Preparing
+
+"Your Chai Is Being Prepared!"
+
+"Your order is currently being prepared by our kitchen team."
+
+Action: Track Order.
+
+### Event 6: Order Ready
+
+"Your Order Is Ready!"
+
+"Your order has been prepared and is ready for pickup by the delivery team."
+
+Action: Track Order.
+
+### Event 7: Rider Assigned
+
+"Delivery Partner Assigned!"
+
+"A delivery partner has been assigned to your order. Your order will be on its way soon."
+
+Action: Track Rider, if live tracking is available.
+
+### Event 8: Rider Picked Up Order
+
+"Your Order Has Been Picked Up!"
+
+"Your delivery partner has picked up your order."
+
+Action: Track Order.
+
+### Event 9: Out for Delivery
+
+"Your Order Is Out for Delivery!"
+
+"Your order is on its way. Get ready to receive your order!"
+
+Action: Track Delivery.
+
+### Event 10: Delivered
+
+"Order Delivered Successfully!"
+
+"Your order #ORDER_ID has been delivered. Thank you for ordering from Indore Chai Club!"
+
+Actions:
+
+- View Order.
+- Rate Your Experience.
+
+### Event 11: Order Cancelled
+
+"Order Cancelled!"
+
+"Your order #ORDER_ID has been cancelled."
+
+Cancellation reason available ho toh display ho.
+
+Action: View Order.
+
+### Event 12: Order Rejected
+
+"Order Could Not Be Accepted"
+
+"Unfortunately, your order could not be accepted. Please check the order details."
+
+Action: View Order.
+
+### Event 13: Refund Initiated
+
+"Refund Initiated"
+
+"Your refund for order #ORDER_ID has been initiated."
+
+Action: View Refund Status.
+
+### Event 14: Refund Completed
+
+"Refund Completed"
+
+"Your refund has been processed successfully."
+
+Action: View Payment Details.
+
+---
+
+# 5. ADMIN ORDER NOTIFICATIONS
+
+Admin ko important order events par notifications milni chahiye.
+
+Events:
+
+1. New order received.
+2. Payment successful.
+3. Payment failed.
+4. Order accepted by kitchen.
+5. Kitchen rejected order.
+6. Kitchen preparation started.
+7. Order ready.
+8. Rider assignment required.
+9. Rider assigned.
+10. Rider assignment failed.
+11. Order picked up.
+12. Order out for delivery.
+13. Order delivered.
+14. Order cancelled.
+15. Refund requested.
+16. Refund completed.
+17. Delivery delay.
+18. Order stuck in a particular status.
+19. Customer raised a complaint.
+20. Order exception requiring admin action.
+
+Example:
+
+Title: "New Order Received"
+
+Message: "A new order #ORDER_ID has been placed by CUSTOMER_NAME."
+
+Action: Open Order.
+
+Admin notification dashboard mein priority levels hon:
+
+- Normal.
+- Important.
+- Urgent.
+
+Critical operational alerts ko normal promotional notifications se alag dikhana hai.
+
+---
+
+# 6. KITCHEN NOTIFICATION SYSTEM
+
+Kitchen staff ko sirf unke assigned operational tasks ke notifications milne chahiye.
+
+Events:
+
+1. New order received.
+2. New order assigned.
+3. Order accepted.
+4. Order preparation pending.
+5. Preparation deadline approaching.
+6. Order cancelled.
+7. Order updated.
+8. Special instructions added.
+9. Order ready notification.
+10. Order priority changed.
+
+Example:
+
+Title: "New Kitchen Order!"
+
+Message: "Order #ORDER_ID is waiting for kitchen acceptance."
+
+Actions:
+
+- View Order.
+- Accept Order.
+- Reject Order, if authorized.
+
+Kitchen order accept kare toh customer aur admin ko relevant notification automatically send ho.
+
+Kitchen order reject kare toh admin aur customer ko appropriate notification mile.
+
+---
+
+# 7. RIDER NOTIFICATION SYSTEM
+
+Rider ko sirf unke assigned deliveries aur relevant operational events ke notifications milne chahiye.
+
+Events:
+
+1. New delivery assigned.
+2. Delivery assignment changed.
+3. Order ready for pickup.
+4. Pickup instructions updated.
+5. Customer address updated.
+6. Delivery cancelled.
+7. Delivery reassigned.
+8. Delivery deadline approaching.
+9. Delivery issue reported.
+10. Customer unavailable, if reported.
+11. Delivery successfully completed.
+
+Example:
+
+Title: "New Delivery Assigned!"
+
+Message: "You have been assigned delivery for order #ORDER_ID."
+
+Actions:
+
+- View Delivery.
+- Accept Assignment.
+
+Rider assignment accept kare toh admin ko notification mile.
+
+Rider order pickup kare toh customer aur admin ko notification mile.
+
+Rider delivered mark kare toh customer ko delivery completion notification mile.
+
+Delivery completion ke liye configured verification process, jaise OTP or authorized confirmation, properly validate ho.
+
+---
+
+# 8. WALLET AND COIN NOTIFICATIONS
+
+Wallet module ke saath notification system integrate hona chahiye.
+
+Events:
+
+1. Wallet money credited.
+2. Wallet money debited.
+3. Coins credited.
+4. Coins redeemed.
+5. Cashback generated.
+6. Cashback unlocked.
+7. Cashback redemption requested.
+8. Cashback payout initiated.
+9. Cashback payout successful.
+10. Cashback payout failed.
+11. Wallet transaction failed.
+12. Reward expiry reminder, if expiry exists.
+
+Example:
+
+Title: "Coins Added to Your Wallet!"
+
+Message: "You have received 50 reward coins from Indore Chai Club."
+
+Action: Open Wallet.
+
+Cashback notification:
+
+"Congratulations! Your cashback reward has been unlocked."
+
+Action: Redeem Cashback.
+
+Har wallet notification actual transaction record se linked ho.
+
+Failed transaction ke liye successful credit notification nahi bhejna hai.
+
+---
+
+# 9. STORY NOTIFICATIONS
+
+Existing Stories System ke saath integration hona chahiye.
+
+Events:
+
+- Someone mentioned you.
+- Someone replied to your story.
+- Someone liked your story.
+- Someone reacted to your story.
+- Someone answered your question.
+- Someone voted in your poll.
+- Story upload successful.
+- Story upload failed.
+- Your story expired, if this notification is enabled.
+- New official Indore Chai Club story published, if opted in.
+
+Story notification click karne par related story ya activity open ho.
+
+---
+
+# 10. OFFER AND CAMPAIGN NOTIFICATIONS
+
+Indore Chai Club offers aur promotional campaigns ke liye notification support ho.
+
+Events:
+
+- New offer announced.
+- Offer is about to start.
+- Offer started.
+- Offer ending soon.
+- Offer expired.
+- User qualified for a campaign.
+- Cashback reward unlocked.
+- Reward redemption status changed.
+- New promotional story published.
+- Special discount available.
+
+Example:
+
+"Christmas Offer Is Live!"
+
+"Explore the latest Christmas rewards and offers from Indore Chai Club."
+
+Promotional notifications ke liye user consent/preferences mandatory hon.
+
+Transactional order notifications aur promotional notifications ko separate categories mein maintain karna hai.
+
+---
+
+# 11. ACCOUNT AND SECURITY NOTIFICATIONS
+
+Important account events par notifications send hon.
+
+Events:
+
+- New account registered.
+- Email/mobile verification successful.
+- Password changed.
+- Password reset requested.
+- New device login.
+- Suspicious login detected, where supported.
+- Profile details changed.
+- UPI ID added.
+- UPI ID updated.
+- Important security settings changed.
+
+Sensitive details jaise OTP, password, full payment credentials notification message mein kabhi show nahi karne hain.
+
+---
+
+# 12. ADMIN BROADCAST NOTIFICATIONS
+
+Admin ke paas authorized users ko announcements bhejne ka option ho.
+
+Admin notification create kar sake:
+
+- Title.
+- Message.
+- Image, optional.
+- Notification category.
+- Target audience.
+- Delivery channels.
+- Publish now.
+- Schedule notification.
+- Expiry.
+- Action button.
+- Redirect URL.
+- Draft or published status.
+
+Audience options:
+
+- All opted-in users.
+- Selected customers.
+- Specific customer group.
+- Active customers.
+- Selected users.
+- Staff users, where authorized.
+
+Promotional broadcast sirf eligible users ko unki notification preferences aur consent ke according send ho.
+
+Admin preview aur confirmation ke bina large broadcast send nahi kar sake.
+
+---
+
+# 13. CUSTOMER NOTIFICATION CENTER
+
+Website header/navbar mein professional notification bell hona chahiye.
+
+Notification Center page mein:
+
+- All Notifications.
+- Unread.
+- Orders.
+- Payments.
+- Delivery.
+- Wallet & Rewards.
+- Stories.
+- Offers.
+- Account & Security.
+
+Har notification mein:
+
+- Icon.
+- Title.
+- Message.
+- Date and time.
+- Read/unread indicator.
+- Category.
+- Action button.
+- Related order/story/transaction reference.
+
+Features:
+
+- Mark as Read.
+- Mark as Unread, if supported.
+- Mark All as Read.
+- Delete.
+- Category filter.
+- Pagination.
+- Infinite scroll, if appropriate.
+- Empty state.
+- Loading state.
+- Error state.
+
+Notification click karne par correct page open ho.
+
+---
+
+# 14. CUSTOMER NOTIFICATION PREFERENCES
+
+Customer apni Notification Settings page se notification categories manage kar sake.
+
+Categories:
+
+### Order Notifications
+
+- Order placed.
+- Order accepted.
+- Order preparation.
+- Rider assigned.
+- Order picked up.
+- Out for delivery.
+- Delivered.
+- Cancelled.
+- Refund updates.
+
+### Wallet Notifications
+
+- Wallet credits/debits.
+- Coins.
+- Cashback.
+- Rewards.
+- Payout updates.
+
+### Story Notifications
+
+- Mentions.
+- Replies.
+- Likes.
+- Reactions.
+- Polls.
+- Questions.
+
+### Offers and Promotions
+
+- New offers.
+- Festival offers.
+- Special campaigns.
+- Promotional announcements.
+
+### Account and Security
+
+- Login alerts.
+- Password updates.
+- Profile changes.
+- Security alerts.
+
+Har category ke liye supported channels:
+
+- In-App.
+- Browser Push.
+
+Transactional notifications ko legally/operationally required cases mein preferences se completely suppress nahi karna hai. Lekin user ke browser push channel ko disable karne par in-app notifications available rehni chahiye.
+
+Critical security notifications ke liye appropriate security policy follow ho.
+
+---
+
+# 15. ADMIN NOTIFICATION MANAGEMENT PANEL
+
+Admin Panel mein dedicated Notification Management section hona chahiye.
+
+Sidebar:
+
+1. Notification Dashboard.
+2. All Notifications.
+3. Send Notification.
+4. Scheduled Notifications.
+5. Notification Templates.
+6. User Subscriptions.
+7. Delivery Reports.
+8. Failed Notifications.
+9. Notification Settings.
+10. Notification Categories.
+11. Activity Logs.
+
+## 15.1 Notification Dashboard
+
+Statistics:
+
+- Total Notifications.
+- Sent Notifications.
+- Delivered Notifications, where provider confirms delivery.
+- Read Notifications.
+- Unread Notifications.
+- Failed Notifications.
+- Pending Notifications.
+- Active Push Subscriptions.
+- Opted-in Users.
+- Disabled Push Users.
+
+Graphs:
+
+- Daily notifications.
+- Delivery status.
+- Read rate.
+- Category-wise notifications.
+- Push subscription growth.
+- Failed delivery trends.
+
+Delivery status ko actual provider receipts ke according show karna hai. Sirf API request successful hone ko device delivery confirmation nahi maana jana chahiye.
+
+## 15.2 Send Notification
+
+Admin manually notification send kar sake.
+
+Fields:
+
+- Notification Title.
+- Notification Message.
+- Category.
+- Priority.
+- Target Audience.
+- Delivery Channel.
+- Action Button.
+- Redirect URL.
+- Schedule Date/Time.
+- Expiry.
+- Preview.
+
+Buttons:
+
+- Send Now.
+- Save Draft.
+- Schedule.
+- Cancel.
+
+## 15.3 User Subscriptions
+
+Admin authorized aggregate information dekh sake:
+
+- Total registered users.
+- Users with push permission granted.
+- Users with push permission denied, where available.
+- Active device subscriptions.
+- Expired subscriptions.
+- Recently active subscriptions.
+
+Individual subscription/token details sirf authorized technical admins ko available hon.
+
+## 15.4 Delivery Reports
+
+Admin dekh sake:
+
+- Notification ID.
+- User ID.
+- Notification category.
+- Channel.
+- Created time.
+- Processing status.
+- Provider response.
+- Failure reason, if available.
+- Retry status.
+
+## 15.5 Failed Notifications
+
+Failed notification ke liye:
+
+- Failure reason.
+- Retry count.
+- Last attempt.
+- Next retry.
+- Retry action, if safe.
+- Permanent failure status.
+
+Duplicate notifications generate nahi honi chahiye.
+
+---
+
+# 16. CENTRALIZED NOTIFICATION ARCHITECTURE
+
+Sabse important technical requirement:
+
+Har website module apna alag notification system develop na kare.
+
+Ek centralized notification service develop karo.
+
+Example:
+
+Order Module → Notification Service → Customer/Admin/Kitchen/Rider
+
+Wallet Module → Notification Service → Customer
+
+Stories Module → Notification Service → Story Owner
+
+Offer Module → Notification Service → Eligible Customers
+
+Account Module → Notification Service → Relevant User
+
+Notification service decide kare:
+
+- Kisko notification jaana hai.
+- Kis category ka notification hai.
+- Kaunse channels enabled hain.
+- User ki preferences kya hain.
+- Notification priority kya hai.
+- Kaunsa action URL open hoga.
+- Duplicate notification toh nahi hai.
+
+---
+
+# 17. EVENT-DRIVEN NOTIFICATION FLOW
+
+System event-based hona chahiye.
+
+Example:
+
+When order status changes:
+
+1. Order module database mein status update kare.
+2. Backend event generate kare.
+3. Notification service event receive kare.
+4. Event type validate ho.
+5. Relevant recipient identify ho.
+6. Notification preferences check hon.
+7. Notification database mein save ho.
+8. Socket.IO se online user ko notification bheja jaye.
+9. FCM/Web Push se eligible subscribed devices ko push bheja jaye.
+10. Delivery/provider response log ho.
+11. Retry required ho toh retry queue mein add ho.
+
+Important:
+
+Notification event actual successful database operation ke baad generate hona chahiye.
+
+Agar order status update fail hua toh success notification send nahi hona chahiye.
+
+Reliable event processing ke liye transactional outbox pattern ya equivalent mechanism use karo, taaki database update aur notification event ke beech event loss na ho.
+
+---
+
+# 18. NOTIFICATION DATABASE DESIGN
+
+Suggested MongoDB collections:
+
+1. notifications
+2. notification_preferences
+3. notification_subscriptions
+4. notification_templates
+5. notification_delivery_logs
+6. notification_events
+7. notification_jobs
+8. notification_admin_logs
+
+## 18.1 Notification Model
+
+Suggested fields:
+
+- userId
+- title
+- message
+- category
+- eventType
+- priority
+- relatedEntityType
+- relatedEntityId
+- actionUrl
+- channels
+- readAt
+- createdAt
+- expiresAt
+- status
+- idempotencyKey
+
+## 18.2 Notification Preference Model
+
+- userId
+- orderNotifications
+- paymentNotifications
+- deliveryNotifications
+- walletNotifications
+- storyNotifications
+- offerNotifications
+- accountNotifications
+- inAppEnabled
+- browserPushEnabled
+- updatedAt
+
+## 18.3 Notification Subscription Model
+
+- userId
+- deviceId
+- browserType
+- platform
+- pushSubscription or provider token
+- status
+- createdAt
+- lastActiveAt
+- revokedAt
+
+Push tokens ko sensitive data ki tarah handle karna hai.
+
+## 18.4 Delivery Log Model
+
+- notificationId
+- userId
+- channel
+- provider
+- status
+- attemptCount
+- providerMessageId
+- failureReason
+- sentAt
+- deliveredAt, if confirmed
+- readAt
+
+---
+
+# 19. BACKEND API ROUTES
+
+Suggested APIs:
+
+### User Notifications
+
+GET /api/notifications
+GET /api/notifications/unread-count
+PATCH /api/notifications/:notificationId/read
+PATCH /api/notifications/read-all
+DELETE /api/notifications/:notificationId
+
+### Preferences
+
+GET /api/notifications/preferences
+PUT /api/notifications/preferences
+
+### Push Subscription
+
+POST /api/notifications/push/subscribe
+DELETE /api/notifications/push/unsubscribe
+GET /api/notifications/push/status
+
+### Admin Notification Management
+
+GET /api/admin/notifications
+POST /api/admin/notifications/send
+POST /api/admin/notifications/schedule
+GET /api/admin/notifications/scheduled
+GET /api/admin/notifications/delivery-reports
+GET /api/admin/notifications/failed
+POST /api/admin/notifications/:notificationId/retry
+GET /api/admin/notifications/dashboard
+
+### Notification Templates
+
+GET /api/admin/notification-templates
+POST /api/admin/notification-templates
+PUT /api/admin/notification-templates/:templateId
+DELETE /api/admin/notification-templates/:templateId
+
+All routes authentication, authorization, validation, rate limiting aur ownership checks ke saath secure hon.
+
+---
+
+# 20. NOTIFICATION TEMPLATES
+
+Admin notification templates manage kar sake.
+
+Example placeholders:
+
+- CUSTOMER_NAME
+- ORDER_ID
+- ORDER_AMOUNT
+- ORDER_STATUS
+- RIDER_NAME, where appropriate
+- PRODUCT_NAME
+- REWARD_AMOUNT
+- COIN_AMOUNT
+
+Templates dynamic values se populate hon.
+
+Example:
+
+Title: "Order Update"
+
+Message: "Hello {{CUSTOMER_NAME}}, your order {{ORDER_ID}} is now out for delivery."
+
+Template mein invalid placeholders ko publish nahi karna hai.
+
+---
+
+# 21. DUPLICATE PREVENTION AND RELIABILITY
+
+Notification system production-ready hona chahiye.
+
+Requirements:
+
+- Unique event ID.
+- Idempotency key.
+- Duplicate event prevention.
+- Retry policy.
+- Exponential backoff, where appropriate.
+- Dead-letter queue for permanently failed jobs.
+- Failed token cleanup.
+- Notification expiry.
+- Background processing.
+- Rate limiting.
+- Logging.
+- Error monitoring.
+
+Example:
+
+Agar order status same event ke liye API retry hoti hai toh customer ko same notification baar-baar nahi milna chahiye.
+
+Agar Socket.IO disconnect ho jaye toh notification database mein saved rahe aur user reconnect par notification center mein available ho.
+
+---
+
+# 22. SECURITY AND PRIVACY
+
+- User sirf apni notifications dekh sake.
+- Admin ko role ke according access mile.
+- Rider sirf apne assigned tasks ke notifications dekhe.
+- Kitchen staff ko authorized kitchen notifications hi milen.
+- Push subscription kisi doosre user ke account se link nahi honi chahiye.
+- Notification payload mein sensitive data expose na ho.
+- Payment credentials, OTP aur passwords kabhi push message mein include na hon.
+- Admin broadcasts permission-controlled hon.
+- Promotional notification ke liye user preferences and consent follow ho.
+- Unauthorized API access block ho.
+- Notification logs secure hon.
+
+---
+
+# 23. FREE TECHNOLOGY STACK
+
+System ko minimum cost par develop karne ke liye preferred stack:
+
+### Frontend
+
+- React.js.
+- Existing website UI.
+- Notification Bell.
+- Notification Center.
+- Notification Settings.
+
+### Backend
+
+- Node.js.
+- Express.js.
+- Existing MongoDB.
+- Socket.IO.
+
+### Browser Push
+
+- Firebase Cloud Messaging (FCM) Web Push or equivalent.
+- Service Worker.
+- HTTPS.
+- Browser permission API.
+
+### Background Processing
+
+- Existing backend jobs or a free-tier compatible job mechanism.
+- Database-backed queue or outbox.
+- Scheduled retry jobs.
+
+Technology selection current hosting provider aur free-tier limitations ke according verify karni hai.
+
+**Cost policy:**
+
+- In-app notifications: No separate notification provider required.
+- Socket.IO: Open-source and free to use; hosting/server resources still matter.
+- FCM Web Push: Generally no separate charge for basic push messaging; current provider terms and quotas verify karna.
+- MongoDB: Existing database/free-tier limits apply.
+- SMS/WhatsApp: Not included in the free baseline; provider charges may apply.
+- Email: Optional; provider quota and plan depend karega.
+
+Free-tier limits cross hone par notification delivery slow ya unavailable ho sakti hai. Isliye monitoring aur graceful fallback required hai.
+
+---
+
+# 24. FRONTEND COMPONENTS
+
+Suggested React components:
+
+- NotificationBell
+- NotificationBadge
+- NotificationDropdown
+- NotificationCenter
+- NotificationList
+- NotificationItem
+- NotificationFilters
+- NotificationSettings
+- PushPermissionPrompt
+- PushPermissionStatus
+- DeviceSubscriptions
+- NotificationToast
+- NotificationPreferences
+
+Admin components:
+
+- AdminNotificationDashboard
+- AdminSendNotification
+- AdminNotificationList
+- AdminScheduledNotifications
+- AdminNotificationTemplates
+- AdminUserSubscriptions
+- AdminDeliveryReports
+- AdminFailedNotifications
+- AdminNotificationSettings
+- AdminNotificationLogs
+
+---
+
+# 25. IMPORTANT UX RULES
+
+1. Notification bell har relevant logged-in page par available ho.
+2. New notification aane par unread badge update ho.
+3. Realtime notification ke liye page refresh required na ho.
+4. Important notifications clear aur readable hon.
+5. Same event ki duplicate notification na aaye.
+6. Notification click correct page open kare.
+7. User notification category manage kar sake.
+8. Browser permission deny karne par website functionality break na ho.
+9. Permission popup repeatedly force na ho.
+10. Promotional notifications transactional alerts ko overwhelm na karein.
+11. Notification history pagination ke saath load ho.
+12. Mobile aur desktop dono par responsive layout ho.
+
+---
+
+# 26. DEVELOPMENT PLAN
+
+### Phase 1: Notification Foundation
+
+1. Existing project structure inspect karo.
+2. Existing user authentication inspect karo.
+3. Existing order, wallet, Stories aur admin modules inspect karo.
+4. Notification database models create karo.
+5. Central notification service create karo.
+6. Notification APIs develop karo.
+
+### Phase 2: In-App and Realtime
+
+7. Notification bell develop karo.
+8. Notification badge develop karo.
+9. Notification dropdown develop karo.
+10. Notification Center develop karo.
+11. Read/unread system implement karo.
+12. Socket.IO integration karo.
+13. User-specific realtime delivery implement karo.
+
+### Phase 3: Browser Push
+
+14. FCM/Web Push configuration karo.
+15. Service Worker setup karo.
+16. HTTPS verify karo.
+17. Permission introduction UI develop karo.
+18. Browser permission request implement karo.
+19. Device subscriptions save karo.
+20. Push notification send and click handling implement karo.
+21. Invalid token cleanup implement karo.
+
+### Phase 4: Business Module Integration
+
+22. Order notifications integrate karo.
+23. Payment notifications integrate karo.
+24. Kitchen notifications integrate karo.
+25. Rider notifications integrate karo.
+26. Wallet notifications integrate karo.
+27. Cashback and rewards notifications integrate karo.
+28. Stories notifications integrate karo.
+29. Offer and campaign notifications integrate karo.
+30. Account and security notifications integrate karo.
+
+### Phase 5: Admin Panel
+
+31. Admin Notification Dashboard develop karo.
+32. Send Notification page develop karo.
+33. Scheduled Notifications implement karo.
+34. Notification Templates implement karo.
+35. User Subscriptions page develop karo.
+36. Delivery Reports implement karo.
+37. Failed Notifications page develop karo.
+38. Notification Settings implement karo.
+39. Role-based access implement karo.
+
+### Phase 6: Reliability and Testing
+
+40. Duplicate prevention implement karo.
+41. Retry mechanism implement karo.
+42. Outbox/event processing implement karo.
+43. Notification preferences test karo.
+44. Permission denied case test karo.
+45. Multiple devices test karo.
+46. Browser closed/background push test karo.
+47. Mobile and desktop test karo.
+48. Unauthorized access test karo.
+49. Delivery logs verify karo.
+50. End-to-end order notification flow test karo.
+
+---
+
+# 27. FINAL ACCEPTANCE CHECKLIST
+
+## Customer
+
+- [ ] Notification bell visible ho.
+- [ ] Unread count work kare.
+- [ ] In-app notifications receive hon.
+- [ ] Realtime notifications receive hon.
+- [ ] Browser push permission work kare.
+- [ ] Browser push receive ho on supported devices.
+- [ ] Order placed notification aaye.
+- [ ] Payment notification aaye.
+- [ ] Kitchen accepted notification aaye.
+- [ ] Preparing notification aaye.
+- [ ] Rider assigned notification aaye.
+- [ ] Pickup notification aaye.
+- [ ] Out for delivery notification aaye.
+- [ ] Delivered notification aaye.
+- [ ] Cancelled/rejected notification aaye.
+- [ ] Refund notification aaye.
+- [ ] Wallet notification aaye.
+- [ ] Cashback notification aaye.
+- [ ] Story notification aaye.
+- [ ] Offer notification aaye.
+- [ ] Account/security notification aaye.
+- [ ] Read/unread work kare.
+- [ ] Notification settings work karein.
+
+## Admin
+
+- [ ] New order notification aaye.
+- [ ] Kitchen status notification aaye.
+- [ ] Rider assignment notification aaye.
+- [ ] Delivery status notification aaye.
+- [ ] Failed payment alert aaye.
+- [ ] Refund alert aaye.
+- [ ] Admin broadcast work kare.
+- [ ] Scheduled notification work kare.
+- [ ] Notification dashboard work kare.
+- [ ] Delivery reports work karein.
+- [ ] Failed notification handling work kare.
+- [ ] Roles and permissions work karein.
+
+## Kitchen
+
+- [ ] New order notification aaye.
+- [ ] Assigned order notification aaye.
+- [ ] Updated order notification aaye.
+- [ ] Cancellation notification aaye.
+- [ ] Preparation-related alerts aayein.
+
+## Rider
+
+- [ ] New delivery assignment notification aaye.
+- [ ] Pickup notification aaye.
+- [ ] Delivery update notification aaye.
+- [ ] Cancellation notification aaye.
+- [ ] Delivery issue notification aaye.
+
+## Technical
+
+- [ ] No duplicate notifications.
+- [ ] No unauthorized notifications.
+- [ ] No exposed sensitive information.
+- [ ] Realtime reconnect work kare.
+- [ ] Push subscription management work kare.
+- [ ] Failed jobs retry hon.
+- [ ] Notification database history preserve ho.
+- [ ] Mobile and desktop responsive hon.
+- [ ] All notification actions functional hon.
+
+---
+
+# FINAL DEVELOPMENT INSTRUCTION
+
+Indore Chai Club ke liye ek centralized, scalable aur production-ready notification engine develop karna hai.
+
+Notification system ko website ke existing modules ke saath integrate karna hai. Order, payment, kitchen, rider, wallet, cashback, Stories, offers, campaigns aur account-related events par automatic notifications generate hon.
+
+Customer ko in-app, realtime aur supported devices par browser push notifications milni chahiye.
+
+Admin ke paas complete Notification Management Dashboard hona chahiye jahan se woh notifications monitor, send, schedule, templates manage aur delivery reports dekh sake.
+
+**Koi bhi important event bina notification logic ke nahi chhootna chahiye.** Har notification actual successful event se trigger ho, duplicate na ho, correct user ko mile aur correct page par redirect kare.
+
+Existing website ki functionality break nahi karni hai. Pehle existing project inspect karo, phir step-by-step integration karo.
+
+Final result ek professional centralized notification system hona chahiye jo Indore Chai Club ki poori website mein consistently work kare.

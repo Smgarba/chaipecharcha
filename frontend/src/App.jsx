@@ -5,6 +5,7 @@ import { BrandedLoader } from "./components/BrandLogo.jsx";
 import { FloatingSupportChat } from "./components/FloatingSupportChat.jsx";
 import { Navbar } from "./components/Navbar.jsx";
 import { OrderStatusSidebar } from "./components/OrderStatusSidebar.jsx";
+import { PushPermissionPrompt } from "./components/PushPermissionPrompt.jsx";
 import { ReferralModal } from "./components/ReferralModal.jsx";
 import { StoryCreatorModal } from "./components/StoryCreatorModal.jsx";
 import { WalletModal } from "./components/WalletModal.jsx";
@@ -184,6 +185,7 @@ function AppShell() {
     onClose={() => setReferralModalOpen(false)}
     onOpenAuth={() => setAuthModalOpen(true)}
   />
+      <PushPermissionPrompt />
       <FloatingSupportChat />
     </div>;
 }

@@ -21,6 +21,8 @@ import {
   IngredientModel,
   MenuItemModel,
   MusicTrackModel,
+  NotificationPreferenceModel,
+  NotificationSubscriptionModel,
   OrderModel,
   ProjectModel,
   PromoBannerModel,
@@ -1733,7 +1735,9 @@ function createInitialSeed() {
     campaignMembers: [],
     campaignRewards: [],
     rewardPayouts: [],
-    campaignAuditLogs: []
+    campaignAuditLogs: [],
+    notificationPreferences: [],
+    notificationSubscriptions: []
   });
 }
 function normalizeDatabaseState(parsed) {
@@ -1812,6 +1816,8 @@ function normalizeDatabaseState(parsed) {
   if (!Array.isArray(parsed.campaignRewards)) parsed.campaignRewards = [];
   if (!Array.isArray(parsed.rewardPayouts)) parsed.rewardPayouts = [];
   if (!Array.isArray(parsed.campaignAuditLogs)) parsed.campaignAuditLogs = [];
+  if (!Array.isArray(parsed.notificationPreferences)) parsed.notificationPreferences = [];
+  if (!Array.isArray(parsed.notificationSubscriptions)) parsed.notificationSubscriptions = [];
   return parsed;
 }
 function stripMongoMeta(docs) {
@@ -1866,7 +1872,9 @@ const COLLECTION_SYNC_SPECS = {
   campaignMembers: [CampaignMemberModel],
   campaignRewards: [CampaignRewardModel],
   rewardPayouts: [RewardPayoutModel],
-  campaignAuditLogs: [CampaignAuditLogModel]
+  campaignAuditLogs: [CampaignAuditLogModel],
+  notificationPreferences: [NotificationPreferenceModel],
+  notificationSubscriptions: [NotificationSubscriptionModel]
 };
 const SYSTEM_CONFIG_KEYS = new Set(["storeSettings", "festivalTheme", "integrations", "chaiClubCampaign"]);
 async function writeFullStateToMongo(state, options = {}) {
@@ -1944,7 +1952,9 @@ async function readFullStateFromMongo() {
     campaignMembers,
     campaignRewards,
     rewardPayouts,
-    campaignAuditLogs
+    campaignAuditLogs,
+    notificationPreferences,
+    notificationSubscriptions
   ] = await Promise.all([
     UserModel.find().lean(),
     MenuItemModel.find().lean(),
@@ -1975,7 +1985,9 @@ async function readFullStateFromMongo() {
     CampaignMemberModel.find().lean(),
     CampaignRewardModel.find().lean(),
     RewardPayoutModel.find().lean(),
-    CampaignAuditLogModel.find().lean()
+    CampaignAuditLogModel.find().lean(),
+    NotificationPreferenceModel.find().lean(),
+    NotificationSubscriptionModel.find().lean()
   ]);
   const rawState = {
     storeSettings: configDoc.storeSettings,
@@ -2011,7 +2023,9 @@ async function readFullStateFromMongo() {
     campaignMembers: stripMongoMeta(campaignMembers),
     campaignRewards: stripMongoMeta(campaignRewards),
     rewardPayouts: stripMongoMeta(rewardPayouts),
-    campaignAuditLogs: stripMongoMeta(campaignAuditLogs)
+    campaignAuditLogs: stripMongoMeta(campaignAuditLogs),
+    notificationPreferences: stripMongoMeta(notificationPreferences),
+    notificationSubscriptions: stripMongoMeta(notificationSubscriptions)
   };
   return normalizeDatabaseState(rawState);
 }

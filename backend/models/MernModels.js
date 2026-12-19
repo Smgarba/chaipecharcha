@@ -49,6 +49,8 @@ const CampaignMemberModel = buildEntityModel("CampaignMember", "campaignmembers"
 const CampaignRewardModel = buildEntityModel("CampaignReward", "campaignrewards", "id", ["userId", "campaignId", "tier", "status"]);
 const RewardPayoutModel = buildEntityModel("RewardPayout", "rewardpayouts", "id", ["userId", "rewardId", "status"]);
 const CampaignAuditLogModel = buildEntityModel("CampaignAuditLog", "campaignauditlogs", "id", ["userId", "action"]);
+const NotificationPreferenceModel = buildEntityModel("NotificationPreference", "notificationpreferences", "id", ["userId"]);
+const NotificationSubscriptionModel = buildEntityModel("NotificationSubscription", "notificationsubscriptions", "id", ["userId", "status"]);
 export {
   ActivityLogModel,
   AgreementModel,
@@ -68,6 +70,8 @@ export {
   IngredientModel,
   MenuItemModel,
   MusicTrackModel,
+  NotificationPreferenceModel,
+  NotificationSubscriptionModel,
   OrderModel,
   ProjectModel,
   PromoBannerModel,

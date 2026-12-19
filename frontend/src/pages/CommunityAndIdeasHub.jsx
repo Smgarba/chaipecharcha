@@ -2156,7 +2156,7 @@ function CommunityAndIdeasHub({
                 {tab === "messages" && <div className="grid gap-6 md:grid-cols-2">
                     <div className="rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900">
                       <div className="flex items-center justify-between gap-2">
-                        <h2 className="font-display text-lg font-bold">Direct Collaborator Messages</h2>
+                        <h2 className="font-display text-lg font-bold text-stone-900 dark:text-stone-100">Direct Collaborator Messages</h2>
                         {(() => {
     const targetUser = people.find((p) => p.email === dmTarget);
     if (!user || !targetUser || targetUser.id === user.id) return null;
@@ -2164,7 +2164,7 @@ function CommunityAndIdeasHub({
     return <button
       type="button"
       onClick={() => handleToggleBlockUser(targetUser)}
-      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${isBlocked ? "border-emerald-600 text-emerald-700" : "border-red-300 text-red-700"}`}
+      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${isBlocked ? "border-emerald-600 text-emerald-700 dark:text-emerald-300" : "border-red-300 text-red-700 dark:border-red-800 dark:text-red-300"}`}
     >
                               <Ban className="h-3 w-3" />
                               {isBlocked ? "Unblock User" : "Block User"}
@@ -2173,18 +2173,18 @@ function CommunityAndIdeasHub({
                       </div>
 
                       <div className="mt-3 max-h-64 space-y-2 overflow-y-auto rounded-xl bg-stone-50 p-3 text-xs dark:bg-stone-950">
-                        {messages.length === 0 ? <p className="text-stone-500">Sign in to read and send 1:1 messages.</p> : messages.map((m) => <div key={m.id} className="rounded-lg border border-stone-200 bg-white p-2.5 dark:border-stone-800 dark:bg-stone-900">
-                              <p className="font-mono text-[10px] text-amber-800 dark:text-amber-400">
+                        {messages.length === 0 ? <p className="text-stone-500 dark:text-stone-400">Sign in to read and send 1:1 messages.</p> : messages.map((m) => <div key={m.id} className="rounded-lg border border-stone-200 bg-white p-2.5 text-stone-900 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-100">
+                              <p className="font-mono text-[10px] font-semibold text-amber-800 dark:text-amber-400">
                                 {m.fromHandle} → {m.toHandle}
                               </p>
-                              <p className="mt-0.5">{m.text}</p>
+                              <p className="mt-0.5 text-stone-800 dark:text-stone-100">{m.text}</p>
                             </div>)}
                       </div>
                       <form onSubmit={handleSendDm} className="mt-3 space-y-2">
                         <select
     value={dmTarget}
     onChange={(e) => setDmTarget(e.target.value)}
-    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 focus:border-amber-500 focus:outline-none dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100"
   >
                           {people.filter((p) => p.id !== user?.id).map((p) => <option key={p.id} value={p.email}>
                               {p.fullName} ({p.email}){blockedIdSet.has(p.id) ? " [Blocked]" : ""}
@@ -2196,9 +2196,9 @@ function CommunityAndIdeasHub({
     value={dmText}
     onChange={(e) => setDmText(e.target.value)}
     placeholder="Write message..."
-    className="flex-1 rounded-lg border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="flex-1 rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 placeholder:text-stone-400 focus:border-amber-500 focus:outline-none dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100 dark:placeholder:text-stone-400"
   />
-                          <button type="submit" className="rounded-lg bg-amber-700 px-3 py-2 text-white">
+                          <button type="submit" className="rounded-lg bg-amber-700 px-3 py-2 text-white hover:bg-amber-800">
                             <Send className="h-4 w-4" />
                           </button>
                         </div>
@@ -2207,8 +2207,8 @@ function CommunityAndIdeasHub({
 
                     <div className="rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900">
                       <div className="flex items-center justify-between">
-                        <h2 className="flex items-center gap-2 font-display text-lg font-bold">
-                          <Bell className="h-4 w-4 text-amber-700" />
+                        <h2 className="flex items-center gap-2 font-display text-lg font-bold text-stone-900 dark:text-stone-100">
+                          <Bell className="h-4 w-4 text-amber-700 dark:text-amber-400" />
                           Notifications
                         </h2>
                         {user && <button
@@ -2217,18 +2217,18 @@ function CommunityAndIdeasHub({
       await apiRequest("/api/charcha/notifications/read-all", { method: "POST" });
       setNotifications((p) => p.map((n) => ({ ...n, read: true })));
     }}
-    className="text-xs font-semibold text-amber-700 hover:underline"
+    className="text-xs font-semibold text-amber-700 hover:underline dark:text-amber-400"
   >
                             Mark all read
                           </button>}
                       </div>
                       <div className="mt-3 space-y-2 text-xs">
-                        {notifications.length === 0 ? <p className="text-stone-500">No notifications right now.</p> : notifications.map((n) => <div
+                        {notifications.length === 0 ? <p className="text-stone-500 dark:text-stone-400">No notifications right now.</p> : notifications.map((n) => <div
     key={n.id}
-    className={`rounded-xl border p-3 ${n.read ? "border-stone-200 bg-stone-50 dark:border-stone-800 dark:bg-stone-950" : "border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30"}`}
+    className={`rounded-xl border p-3 ${n.read ? "border-stone-200 bg-stone-50 text-stone-800 dark:border-stone-800 dark:bg-stone-950 dark:text-stone-200" : "border-amber-300 bg-amber-50 text-stone-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-stone-100"}`}
   >
                               <p className="font-bold">{n.title}</p>
-                              <p className="mt-0.5 text-stone-600 dark:text-stone-400">{n.body}</p>
+                              <p className="mt-0.5 text-stone-600 dark:text-stone-300">{n.body}</p>
                             </div>)}
                       </div>
                     </div>

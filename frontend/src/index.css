@@ -18,6 +18,53 @@
   .font-mono {
     font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   }
+
+  /* Guarantee crisp text contrast across dark/Christmas themes for all form controls */
+  input,
+  select,
+  textarea {
+    color: inherit;
+  }
+
+  .dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  .dark select,
+  .dark textarea {
+    color: #f5f5f4;
+  }
+
+  .dark input::placeholder,
+  .dark textarea::placeholder {
+    color: #a8a29e;
+  }
+}
+
+@keyframes goldenShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes clubSparkleFloat {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translateY(-5px) scale(1.15);
+    opacity: 1;
+  }
+}
+
+.animate-golden-shimmer {
+  background-size: 220% 100%;
+  animation: goldenShimmer 2.8s linear infinite;
+}
+
+.animate-club-sparkle {
+  animation: clubSparkleFloat 3s ease-in-out infinite;
 }
 
 @keyframes tapriPulse {
