@@ -160,14 +160,14 @@ export function matchIdentityOrCompany(norm, storeSettings = {}) {
   if (/\b(aapka naam|apka naam|tumhara naam|your name|naam kya hai|name kya)\b/.test(norm) || /(आपका नाम|तुम्हारा नाम)/.test(norm)) {
     return {
       intent: "identity_name",
-      reply: "Mera naam Hey Sip hai! Main Chai Pe Charcha ka smart voice assistant hoon.",
+      reply: "Mera naam Sip hai! Main Chai Pe Charcha ka smart voice assistant hoon.",
       stateAfter: "speaking"
     };
   }
   if (/\b(who are you|tum kaun ho|aap kaun ho|kon ho|kaun ho|apna introduction|introduce yourself)\b/.test(norm)) {
     return {
       intent: "identity_who",
-      reply: "I am Hey Sip, your friendly voice assistant from Chai Pe Charcha.",
+      reply: "I am Sip, your friendly voice assistant from Chai Pe Charcha.",
       stateAfter: "speaking"
     };
   }

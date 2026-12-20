@@ -28,18 +28,19 @@ import {
   HEY_SIP_COMMAND_GROUPS,
   HEY_SIP_QUICK_CHIPS,
   isWakePhrase,
+  parseBestAlternative,
   parseHeySipCommand
 } from "../utils/heySipEngine.js";
 
-const POS_STORAGE_KEY = "cpc_heysip_orb_pos_v1";
-const ACTIVE_SESSION_MS = 8000; // Auto-close active command session after 8 seconds of silence
-const HUD_AUTO_HIDE_MS = 400;
+const POS_STORAGE_KEY = "cpc_sip_orb_pos_v1";
+const SILENCE_TIMEOUT_MS = 8000; // Full 8 seconds of LIVE listening silence AFTER Sip stops speaking
+const VAD_DEBOUNCE_MS = 1150; // Smart end-of-speech auto-submit when Chrome delays isFinal
 const ORB_SIZE = 54;
 
 const STATE_META = {
   idle: { label: "'Hey Sip' boliye", badge: "Ready", dot: "bg-sky-400" },
-  standby: { label: "'Hey Sip' sun raha hoon...", badge: "Listening", dot: "bg-emerald-400 animate-pulse" },
-  activated: { label: "Sun raha hoon...", badge: "Hey Sip", dot: "bg-fuchsia-400 animate-ping" },
+  standby: { label: "'Hey Sip' sun raha hoon...", badge: "Ready", dot: "bg-emerald-400 animate-pulse" },
+  activated: { label: "Sun raha hoon...", badge: "Active", dot: "bg-fuchsia-400 animate-ping" },
   listening: { label: "Boliye, kya chahiye?", badge: "Listening", dot: "bg-emerald-400 animate-pulse" },
   processing: { label: "Samajh raha hoon...", badge: "Thinking", dot: "bg-amber-400 animate-pulse" },
   executing: { label: "Kar raha hoon...", badge: "Working", dot: "bg-cyan-400 animate-pulse" },
@@ -70,29 +71,41 @@ function playWakeChime() {
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
     const now = ctx.currentTime;
-    // Soft Siri-inspired two-tone chime
     [523.25, 783.99].forEach((freq, i) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = "sine";
       osc.frequency.setValueAtTime(freq, now + i * 0.085);
       gain.gain.setValueAtTime(0.0001, now + i * 0.085);
-      gain.gain.exponentialRampToValueAtTime(0.08, now + i * 0.085 + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.075, now + i * 0.085 + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.085 + 0.22);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(now + i * 0.085);
       osc.stop(now + i * 0.085 + 0.24);
     });
-    setTimeout(() => ctx.close?.().catch(() => {}), 500);
+    setTimeout(() => ctx.close?.().catch(() => {}), 450);
   } catch {
-    // ignore autoplay blocks
+    // ignore
   }
 }
 
 function getEffectiveUnitPrice(item) {
   const firstVariant = Array.isArray(item?.variants) && item.variants[0];
   return Number(item?.price || 0) + Number(firstVariant?.priceDelta || 0);
+}
+
+function clampPos(x, y) {
+  const vw = typeof window !== "undefined" ? window.innerWidth : 390;
+  const vh = typeof window !== "undefined" ? window.innerHeight : 800;
+  const minX = 8;
+  const minY = 64;
+  const maxX = Math.max(minX, vw - ORB_SIZE - 8);
+  const maxY = Math.max(minY, vh - ORB_SIZE - 12);
+  return {
+    x: Math.min(Math.max(x, minX), maxX),
+    y: Math.min(Math.max(y, minY), maxY)
+  };
 }
 
 function loadSavedPos() {
@@ -107,24 +120,10 @@ function loadSavedPos() {
   return null;
 }
 
-function clampPos(x, y) {
-  const vw = typeof window !== "undefined" ? window.innerWidth : 390;
-  const vh = typeof window !== "undefined" ? window.innerHeight : 800;
-  const minX = 8;
-  const minY = 64; // keep below sticky header
-  const maxX = Math.max(minX, vw - ORB_SIZE - 8);
-  const maxY = Math.max(minY, vh - ORB_SIZE - 12);
-  return {
-    x: Math.min(Math.max(x, minX), maxX),
-    y: Math.min(Math.max(y, minY), maxY)
-  };
-}
-
 function SiriOrbVisual({ active, speaking, size = "md" }) {
   const dim = size === "sm" ? "h-8 w-8" : "h-[54px] w-[54px]";
   return (
     <span className={`relative flex ${dim} shrink-0 items-center justify-center rounded-full`}>
-      {/* Soft outer iridescent glow */}
       <span
         className={`absolute inset-[-4px] rounded-full blur-md transition-opacity duration-300 ${
           active || speaking ? "opacity-90 animate-pulse" : "opacity-55"
@@ -134,7 +133,6 @@ function SiriOrbVisual({ active, speaking, size = "md" }) {
             "conic-gradient(from 0deg, #38bdf8, #818cf8, #e879f9, #fb7185, #fbbf24, #34d399, #38bdf8)"
         }}
       />
-      {/* Rotating iridescent sphere */}
       <span
         className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-full border border-white/60 shadow-[0_6px_24px_rgba(99,102,241,0.45)]"
         style={{
@@ -142,7 +140,6 @@ function SiriOrbVisual({ active, speaking, size = "md" }) {
             "radial-gradient(circle at 30% 25%, rgba(255,255,255,0.95) 0%, rgba(165,243,252,0.55) 18%, rgba(129,140,248,0.85) 45%, rgba(232,121,249,0.9) 70%, rgba(15,23,42,0.95) 100%)"
         }}
       >
-        {/* Inner glowing ribbons */}
         <span
           className={`absolute inset-1 rounded-full opacity-80 ${
             speaking ? "animate-spin" : active ? "animate-pulse" : ""
@@ -153,7 +150,6 @@ function SiriOrbVisual({ active, speaking, size = "md" }) {
               "conic-gradient(from 120deg, rgba(56,189,248,0.85), rgba(168,85,247,0.2), rgba(244,114,182,0.9), rgba(251,191,36,0.6), rgba(56,189,248,0.85))"
           }}
         />
-        {/* Crisp glass specular dot */}
         <span className="absolute top-1.5 left-2 h-2 w-4 rotate-[-28deg] rounded-full bg-white/70 blur-[1px]" />
         <Sparkles className={`relative ${size === "sm" ? "h-3.5 w-3.5" : "h-5 w-5"} text-white drop-shadow`} />
       </span>
@@ -181,7 +177,6 @@ export function HeySipAssistant({
     []
   );
 
-  // Drag position state (null = automatic safe position above View Cart bar)
   const [customPos, setCustomPos] = useState(loadSavedPos);
   const dragRef = useRef({ active: false, moved: false, startX: 0, startY: 0, origX: 0, origY: 0 });
   const containerRef = useRef(null);
@@ -191,17 +186,15 @@ export function HeySipAssistant({
   const [sipState, setSipState] = useState("idle");
   const [wakeMode, setWakeMode] = useState(true);
   const [micActive, setMicActive] = useState(false);
+  const [countdownKey, setCountdownKey] = useState(0); // resets CSS 8s progress bar smoothly
+  const [countdownRunning, setCountdownRunning] = useState(false);
   const [muted, setMuted] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
   const [typedInput, setTypedInput] = useState("");
   const [transcript, setTranscript] = useState("");
   const [micError, setMicError] = useState("");
   const [messages, setMessages] = useState(() => [
-    {
-      id: "welcome",
-      role: "assistant",
-      text: getSiriGreeting(user)
-    }
+    { id: "welcome", role: "assistant", text: getSiriGreeting(user) }
   ]);
 
   const [lastProduct, setLastProduct] = useState(null);
@@ -214,19 +207,21 @@ export function HeySipAssistant({
   const recRef = useRef(null);
   const isRecognizingRef = useRef(false);
   const isSpeakingRef = useRef(false);
+  const startingRef = useRef(false);
   const wakeModeRef = useRef(true);
   const sessionModeRef = useRef("standby"); // "standby" | "active"
-  const activeTimerRef = useRef(null);
-  const hudHideTimerRef = useRef(null);
+  const silenceTimerRef = useRef(null);
+  const vadTimerRef = useRef(null);
   const restartTimerRef = useRef(null);
   const speakFallbackTimerRef = useRef(null);
   const rollingBufferRef = useRef({ text: "", at: 0 });
+  const pendingInterimRef = useRef(null); // holds best interim alternatives so VAD/onend never drops speech!
   const lastHandledRef = useRef({ text: "", at: 0 });
   const permDeniedRef = useRef(false);
   const retryAttemptsRef = useRef(0);
   const listEndRef = useRef(null);
   const startEngineRef = useRef(null);
-  const handleCommandRef = useRef(null);
+  const handleAlternativesRef = useRef(null);
   const userRef = useRef(user);
   userRef.current = user;
 
@@ -248,7 +243,6 @@ export function HeySipAssistant({
     wakeModeRef.current = wakeMode;
   }, [wakeMode]);
 
-  // Preload TTS voices early so replies use natural Indian-English/Hindi voice
   useEffect(() => {
     if (!ttsSupported) return;
     try {
@@ -261,7 +255,6 @@ export function HeySipAssistant({
     }
   }, [ttsSupported]);
 
-  // Re-clamp dragged position on window resize
   useEffect(() => {
     const onResize = () => {
       setCustomPos((prev) => (prev ? clampPos(prev.x, prev.y) : null));
@@ -282,15 +275,24 @@ export function HeySipAssistant({
 
   const hasCartItems = Array.isArray(cart) && cart.some((i) => i.qty > 0);
 
-  const clearTimers = useCallback(() => {
-    if (activeTimerRef.current) {
-      clearTimeout(activeTimerRef.current);
-      activeTimerRef.current = null;
+  const clearSilenceTimer = useCallback(() => {
+    if (silenceTimerRef.current) {
+      clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
     }
-    if (hudHideTimerRef.current) {
-      clearTimeout(hudHideTimerRef.current);
-      hudHideTimerRef.current = null;
+    setCountdownRunning(false);
+  }, []);
+
+  const clearVadTimer = useCallback(() => {
+    if (vadTimerRef.current) {
+      clearTimeout(vadTimerRef.current);
+      vadTimerRef.current = null;
     }
+  }, []);
+
+  const clearAllTimers = useCallback(() => {
+    clearSilenceTimer();
+    clearVadTimer();
     if (restartTimerRef.current) {
       clearTimeout(restartTimerRef.current);
       restartTimerRef.current = null;
@@ -299,7 +301,29 @@ export function HeySipAssistant({
       clearTimeout(speakFallbackTimerRef.current);
       speakFallbackTimerRef.current = null;
     }
-  }, []);
+  }, [clearSilenceTimer, clearVadTimer]);
+
+  // Starts a FRESH full 8-second silence countdown — ONLY called when mic is live & Sip is NOT speaking!
+  const startSilenceCountdown = useCallback(() => {
+    clearSilenceTimer();
+    if (sessionModeRef.current !== "active" || isSpeakingRef.current) return;
+    setCountdownKey((k) => k + 1);
+    setCountdownRunning(true);
+    silenceTimerRef.current = setTimeout(() => {
+      if (isSpeakingRef.current || pendingInterimRef.current) return;
+      if (contextRef.current.pendingConfirmation) {
+        // Keep active slightly longer if waiting for Yes/No confirmation
+        startSilenceCountdown();
+        return;
+      }
+      sessionModeRef.current = "standby";
+      pendingInterimRef.current = null;
+      setTranscript("");
+      setCountdownRunning(false);
+      setHudVisible(false);
+      setSipState(wakeModeRef.current && isRecognizingRef.current ? "standby" : "idle");
+    }, SILENCE_TIMEOUT_MS);
+  }, [clearSilenceTimer]);
 
   const stopSpeaking = useCallback(() => {
     isSpeakingRef.current = false;
@@ -316,36 +340,40 @@ export function HeySipAssistant({
     }
   }, [ttsSupported]);
 
-  const stopRecognition = useCallback(() => {
+  // Smooth pause (uses stop() instead of abort() when pausing for TTS so Chrome keeps audio session warm!)
+  const pauseRecognition = useCallback((hardAbort = false) => {
     if (restartTimerRef.current) {
       clearTimeout(restartTimerRef.current);
       restartTimerRef.current = null;
     }
+    clearVadTimer();
+    startingRef.current = false;
     isRecognizingRef.current = false;
     setMicActive(false);
     if (recRef.current) {
+      const r = recRef.current;
+      recRef.current = null;
       try {
-        recRef.current.onstart = null;
-        recRef.current.onresult = null;
-        recRef.current.onerror = null;
-        recRef.current.onend = null;
-        recRef.current.abort();
+        r.onstart = null;
+        r.onresult = null;
+        r.onerror = null;
+        r.onend = null;
+        if (hardAbort) r.abort();
+        else r.stop();
       } catch {
         // ignore
       }
-      recRef.current = null;
     }
-  }, []);
+  }, [clearVadTimer]);
 
   const scheduleRestart = useCallback(
     (delayMs) => {
       if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
-      // Controlled retry backoff: 260ms -> 600ms -> 1200ms -> 2400ms (capped)
       const attempt = retryAttemptsRef.current;
       const computedDelay =
         typeof delayMs === "number"
           ? delayMs
-          : Math.min(2400, Math.round(260 * Math.pow(1.8, attempt)));
+          : Math.min(2000, Math.round(180 * Math.pow(1.65, attempt)));
       restartTimerRef.current = setTimeout(() => {
         if (
           wakeModeRef.current &&
@@ -361,31 +389,13 @@ export function HeySipAssistant({
     [isHiddenRoute]
   );
 
-  const armActiveSession = useCallback(() => {
-    sessionModeRef.current = "active";
-    if (hudHideTimerRef.current) {
-      clearTimeout(hudHideTimerRef.current);
-      hudHideTimerRef.current = null;
-    }
-    if (activeTimerRef.current) clearTimeout(activeTimerRef.current);
-    activeTimerRef.current = setTimeout(() => {
-      if (!contextRef.current.pendingConfirmation && !isSpeakingRef.current) {
-        sessionModeRef.current = "standby";
-        setTranscript("");
-        setSipState(wakeModeRef.current ? "standby" : "idle");
-        hudHideTimerRef.current = setTimeout(() => {
-          setHudVisible(false);
-        }, HUD_AUTO_HIDE_MS);
-      }
-    }, ACTIVE_SESSION_MS);
-  }, []);
-
   const closeEverything = useCallback(() => {
-    clearTimers();
+    clearAllTimers();
     stopSpeaking();
-    stopRecognition();
+    pauseRecognition(true);
     wakeModeRef.current = false;
     sessionModeRef.current = "standby";
+    pendingInterimRef.current = null;
     setWakeMode(false);
     setOpen(false);
     setHudVisible(false);
@@ -398,36 +408,39 @@ export function HeySipAssistant({
     window.dispatchEvent(new CustomEvent("cpc:close-support"));
     setCartOpen?.(false);
     setOrderSidebarOpen?.(false);
-  }, [clearTimers, setCartOpen, setOrderSidebarOpen, stopRecognition, stopSpeaking]);
+  }, [clearAllTimers, pauseRecognition, setCartOpen, setOrderSidebarOpen, stopSpeaking]);
 
   const speak = useCallback(
-    (text, { keepListening = true, onDone } = {}) => {
+    (text, { keepListening = true } = {}) => {
       if (!text) {
-        onDone?.();
+        if (keepListening && sessionModeRef.current === "active") {
+          startSilenceCountdown();
+        }
         return;
       }
+      // Pause the 8-second timer while Sip speaks so speaking time NEVER eats into user's 8 seconds!
+      clearSilenceTimer();
+
       if (muted || !ttsSupported) {
         isSpeakingRef.current = false;
-        setSipState(
-          keepListening && wakeModeRef.current
-            ? sessionModeRef.current === "active"
-              ? "listening"
-              : "standby"
-            : "idle"
-        );
-        onDone?.();
+        if (keepListening && wakeModeRef.current) {
+          setSipState(sessionModeRef.current === "active" ? "listening" : "standby");
+          if (sessionModeRef.current === "active") startSilenceCountdown();
+        } else {
+          setSipState("idle");
+        }
         return;
       }
 
       try {
         stopSpeaking();
-        stopRecognition();
+        pauseRecognition(false);
         isSpeakingRef.current = true;
         setSipState("speaking");
 
         const utter = new SpeechSynthesisUtterance(text);
         utter.lang = "en-IN";
-        utter.rate = 1.03;
+        utter.rate = 1.04;
         utter.pitch = 1.02;
         const voice = getPreferredVoice();
         if (voice) utter.voice = voice;
@@ -441,10 +454,11 @@ export function HeySipAssistant({
             clearTimeout(speakFallbackTimerRef.current);
             speakFallbackTimerRef.current = null;
           }
-          onDone?.();
           if (keepListening && wakeModeRef.current && !permDeniedRef.current) {
             setSipState(sessionModeRef.current === "active" ? "listening" : "standby");
-            scheduleRestart(220);
+            // Fresh 8s timer starts RIGHT NOW after Sip finishes speaking (and also refreshes on mic onstart!)
+            if (sessionModeRef.current === "active") startSilenceCountdown();
+            scheduleRestart(200);
           } else {
             setSipState("idle");
           }
@@ -454,15 +468,17 @@ export function HeySipAssistant({
         utter.onerror = finish;
         window.speechSynthesis.speak(utter);
 
-        const estMs = Math.min(9000, Math.max(2200, text.length * 72));
+        const estMs = Math.min(8500, Math.max(1800, text.length * 68));
         speakFallbackTimerRef.current = setTimeout(finish, estMs);
       } catch {
         isSpeakingRef.current = false;
-        onDone?.();
-        if (keepListening && wakeModeRef.current && !permDeniedRef.current) scheduleRestart(240);
+        if (keepListening && wakeModeRef.current && !permDeniedRef.current) {
+          if (sessionModeRef.current === "active") startSilenceCountdown();
+          scheduleRestart(200);
+        }
       }
     },
-    [muted, scheduleRestart, stopRecognition, stopSpeaking, ttsSupported]
+    [clearSilenceTimer, muted, pauseRecognition, scheduleRestart, startSilenceCountdown, stopSpeaking, ttsSupported]
   );
 
   const dispatchStoreFilter = useCallback(
@@ -533,6 +549,7 @@ export function HeySipAssistant({
           break;
         case "stop":
           stopSpeaking();
+          clearSilenceTimer();
           sessionModeRef.current = "standby";
           setHudVisible(false);
           setTranscript("");
@@ -561,9 +578,6 @@ export function HeySipAssistant({
           dispatchStoreFilter(action.category, "");
           break;
         case "search_menu":
-          setSearchQuery(action.query || "");
-          dispatchStoreFilter("All", action.query || "");
-          break;
         case "search_and_highlight":
           setSearchQuery(action.query || "");
           dispatchStoreFilter("All", action.query || "");
@@ -618,6 +632,7 @@ export function HeySipAssistant({
     },
     [
       addProductToCart,
+      clearSilenceTimer,
       closeEverything,
       dispatchStoreFilter,
       navigate,
@@ -631,25 +646,32 @@ export function HeySipAssistant({
     ]
   );
 
-  const handleCommand = useCallback(
-    (rawText, { fromVoice = false } = {}) => {
-      const text = String(rawText || "").trim();
-      if (!text) return;
+  // Processes EITHER a single typed string OR an array of all 5 STT alternatives for 1st-try accuracy!
+  const handleAlternatives = useCallback(
+    (alternatives, { fromVoice = false } = {}) => {
+      const list = (Array.isArray(alternatives) ? alternatives : [alternatives])
+        .map((t) => String(t || "").trim())
+        .filter((t) => t.length >= 2);
+      if (list.length === 0) return;
 
+      clearVadTimer();
+      clearSilenceTimer();
+      pendingInterimRef.current = null;
       setMicError("");
       setTranscript("");
       setSipState("processing");
-      appendMessage("user", text);
 
-      const res = parseHeySipCommand(text, contextRef.current);
+      const { text: bestText, result: res } = parseBestAlternative(list, contextRef.current);
+      const displayText = bestText || list[0];
 
-      // Keep UI headless on voice commands — sleek Siri orb + HUD caption only!
+      appendMessage("user", displayText);
+
       if (fromVoice && !open && res.intent !== "close_all" && res.intent !== "stop") {
         setHudVisible(true);
       }
 
       if (res.intent === "close_all") {
-        const byeText = res.reply || "Theek hai, sab close kar diya!";
+        const byeText = res.reply || "Theek hai, sab close kar diya. Bye!";
         setLastResponse(byeText);
         appendMessage("assistant", byeText);
         closeEverything();
@@ -657,7 +679,7 @@ export function HeySipAssistant({
           try {
             const utter = new SpeechSynthesisUtterance(byeText);
             utter.lang = "en-IN";
-            utter.rate = 1.08;
+            utter.rate = 1.06;
             const voice = getPreferredVoice();
             if (voice) utter.voice = voice;
             window.speechSynthesis.speak(utter);
@@ -693,25 +715,25 @@ export function HeySipAssistant({
         return;
       }
 
-      armActiveSession();
+      // Stay active for a FRESH 8 seconds AFTER Sip finishes speaking the reply!
+      sessionModeRef.current = "active";
       speak(replyText, { keepListening: wakeModeRef.current });
     },
-    [appendMessage, armActiveSession, closeEverything, executeAction, muted, open, speak, ttsSupported]
+    [appendMessage, clearSilenceTimer, clearVadTimer, closeEverything, executeAction, muted, open, speak, ttsSupported]
   );
 
   useEffect(() => {
-    handleCommandRef.current = handleCommand;
-  }, [handleCommand]);
+    handleAlternativesRef.current = handleAlternatives;
+  }, [handleAlternatives]);
 
-  // Single seamless continuous SpeechRecognition loop checking ALL 5 alternatives + rolling chunk buffer
   const startEngine = useCallback(() => {
     if (isHiddenRoute || !speechSupported || !wakeModeRef.current || permDeniedRef.current) return;
-    if (isRecognizingRef.current || isSpeakingRef.current || document.hidden) return;
+    if (isRecognizingRef.current || startingRef.current || isSpeakingRef.current || document.hidden) return;
 
     const SpeechRec = getSpeechRecognitionCtor();
     if (!SpeechRec) return;
 
-    stopRecognition();
+    startingRef.current = true;
     const rec = new SpeechRec();
     rec.lang = "en-IN";
     rec.continuous = true;
@@ -719,11 +741,18 @@ export function HeySipAssistant({
     rec.maxAlternatives = 5;
 
     rec.onstart = () => {
+      startingRef.current = false;
       retryAttemptsRef.current = 0;
       isRecognizingRef.current = true;
       setMicActive(true);
       setMicError("");
-      setSipState(sessionModeRef.current === "active" ? "listening" : "standby");
+      if (sessionModeRef.current === "active") {
+        setSipState("listening");
+        // Fresh 8-second countdown starts ONLY once mic is actually live!
+        startSilenceCountdown();
+      } else {
+        setSipState("standby");
+      }
     };
 
     rec.onresult = (event) => {
@@ -734,7 +763,6 @@ export function HeySipAssistant({
         const result = event.results[i];
         const isFinal = result.isFinal;
 
-        // Collect all alternatives for much stronger Indian-accent wake word detection
         const alternatives = [];
         for (let a = 0; a < result.length; a++) {
           const t = String(result[a]?.transcript || "").trim();
@@ -744,7 +772,6 @@ export function HeySipAssistant({
         if (!primaryRaw) continue;
 
         if (sessionModeRef.current === "standby") {
-          // Rolling 3-second buffer catches split chunks like "Hey" + "Sip"
           const buf = rollingBufferRef.current;
           const combined = now - buf.at < 3000 ? `${buf.text} ${primaryRaw}`.trim() : primaryRaw;
           rollingBufferRef.current = { text: primaryRaw, at: now };
@@ -762,15 +789,18 @@ export function HeySipAssistant({
               if (isFinal) {
                 if (
                   lastHandledRef.current.text === inlineCmd.toLowerCase() &&
-                  now - lastHandledRef.current.at < 1800
+                  now - lastHandledRef.current.at < 1600
                 ) {
                   continue;
                 }
                 lastHandledRef.current = { text: inlineCmd.toLowerCase(), at: now };
                 rollingBufferRef.current = { text: "", at: 0 };
                 playWakeChime();
-                armActiveSession();
-                handleCommandRef.current?.(inlineCmd, { fromVoice: true });
+                sessionModeRef.current = "active";
+                const strippedAlts = alternatives
+                  .map((t) => extractCommandAfterWake(t) || t)
+                  .filter(Boolean);
+                handleAlternativesRef.current?.(strippedAlts, { fromVoice: true });
                 return;
               }
             } else {
@@ -783,12 +813,11 @@ export function HeySipAssistant({
               lastHandledRef.current = { text: "__wake__", at: now };
               rollingBufferRef.current = { text: "", at: 0 };
               playWakeChime();
-              // Friendly Siri-style greeting with user's name & time of day — NO full panel pop-up!
               const greet = getSiriGreeting(userRef.current);
+              sessionModeRef.current = "active";
               setHudVisible(true);
               setTranscript("");
               setSipState("activated");
-              armActiveSession();
               setLastResponse(greet);
               appendMessage("user", "Hey Sip!");
               appendMessage("assistant", greet);
@@ -797,62 +826,96 @@ export function HeySipAssistant({
             }
           }
         } else {
-          // ACTIVE voice session
+          // ACTIVE mode: user is speaking! Pause 8s countdown immediately so Sip never cuts them off!
+          clearSilenceTimer();
           setTranscript(primaryRaw);
           setHudVisible(true);
-          if (isFinal) {
-            const matchedWake = alternatives.find((t) => isWakePhrase(t));
-            const cleaned = matchedWake
-              ? extractCommandAfterWake(matchedWake) || ""
-              : primaryRaw;
 
-            if (matchedWake && !cleaned) {
-              playWakeChime();
-              armActiveSession();
-              const greet = getSiriGreeting(userRef.current);
-              setLastResponse(greet);
-              speak(greet, { keepListening: true });
+          const cleanAlts = alternatives.map((t) => {
+            if (isWakePhrase(t)) return extractCommandAfterWake(t) || "";
+            return t;
+          }).filter((t) => t.length >= 2);
+
+          if (isFinal) {
+            clearVadTimer();
+            pendingInterimRef.current = null;
+            if (cleanAlts.length === 0) {
+              // User only repeated "Hey Sip" while active
+              if (alternatives.some((t) => isWakePhrase(t))) {
+                playWakeChime();
+                const greet = getSiriGreeting(userRef.current);
+                setLastResponse(greet);
+                speak(greet, { keepListening: true });
+              } else {
+                startSilenceCountdown();
+              }
               return;
             }
-
-            const normKey = cleaned.toLowerCase().trim();
-            if (!normKey) continue;
-            if (
-              lastHandledRef.current.text === normKey &&
-              now - lastHandledRef.current.at < 1400
-            ) {
+            const key = cleanAlts[0].toLowerCase();
+            if (lastHandledRef.current.text === key && now - lastHandledRef.current.at < 1400) {
               continue;
             }
-            lastHandledRef.current = { text: normKey, at: now };
-            handleCommandRef.current?.(cleaned, { fromVoice: true });
+            lastHandledRef.current = { text: key, at: now };
+            handleAlternativesRef.current?.(cleanAlts, { fromVoice: true });
             return;
+          }
+
+          // Smart VAD End-of-Speech debounce: if Chrome stalls on interim text for 1.15s, execute it automatically!
+          if (cleanAlts.length > 0) {
+            pendingInterimRef.current = cleanAlts;
+            clearVadTimer();
+            vadTimerRef.current = setTimeout(() => {
+              const saved = pendingInterimRef.current;
+              if (!saved || saved.length === 0 || isSpeakingRef.current) return;
+              const key = saved[0].toLowerCase();
+              const tNow = Date.now();
+              if (lastHandledRef.current.text === key && tNow - lastHandledRef.current.at < 1400) {
+                pendingInterimRef.current = null;
+                return;
+              }
+              lastHandledRef.current = { text: key, at: tNow };
+              handleAlternativesRef.current?.(saved, { fromVoice: true });
+            }, VAD_DEBOUNCE_MS);
           }
         }
       }
     };
 
     rec.onerror = (event) => {
+      startingRef.current = false;
       isRecognizingRef.current = false;
       setMicActive(false);
       if (event.error === "not-allowed" || event.error === "service-not-allowed") {
-        // Don't kill wakeMode permanently — flag only if explicit browser block after gesture
         permDeniedRef.current = true;
-        setMicError(
-          "Mic permission blocked hai. Browser address bar se microphone allow karke page refresh karein."
-        );
+        setMicError("Mic permission blocked hai. Address bar se microphone allow karein.");
         setSipState("idle");
       } else if (event.error === "audio-capture") {
         permDeniedRef.current = true;
         setMicError("Koi microphone detect nahi hua.");
         setSipState("idle");
       }
-      // For "no-speech" / "aborted" / "network", silently restart in onend!
     };
 
     rec.onend = () => {
+      startingRef.current = false;
       isRecognizingRef.current = false;
       recRef.current = null;
       setMicActive(false);
+
+      // Flush any spoken interim text instead of dropping it when Chrome closes early!
+      if (
+        sessionModeRef.current === "active" &&
+        pendingInterimRef.current &&
+        pendingInterimRef.current.length > 0 &&
+        !isSpeakingRef.current
+      ) {
+        const saved = pendingInterimRef.current;
+        pendingInterimRef.current = null;
+        clearVadTimer();
+        handleAlternativesRef.current?.(saved, { fromVoice: true });
+        return;
+      }
+
       if (
         wakeModeRef.current &&
         !permDeniedRef.current &&
@@ -870,20 +933,28 @@ export function HeySipAssistant({
     try {
       rec.start();
     } catch {
+      startingRef.current = false;
       isRecognizingRef.current = false;
       setMicActive(false);
-      // Do NOT set wakeMode=false — retry on very next click/touch automatically!
     }
-  }, [appendMessage, armActiveSession, isHiddenRoute, scheduleRestart, speak, speechSupported, stopRecognition]);
+  }, [
+    appendMessage,
+    clearSilenceTimer,
+    clearVadTimer,
+    isHiddenRoute,
+    scheduleRestart,
+    speak,
+    speechSupported,
+    startSilenceCountdown
+  ]);
 
   useEffect(() => {
     startEngineRef.current = startEngine;
   }, [startEngine]);
 
-  // Auto-start hands-free listening immediately & auto-arm on first page interaction if browser waits for gesture
   useEffect(() => {
     if (isHiddenRoute || !speechSupported || !wakeMode) {
-      stopRecognition();
+      pauseRecognition(true);
       if (!isSpeakingRef.current) setSipState("idle");
       return;
     }
@@ -891,7 +962,6 @@ export function HeySipAssistant({
     permDeniedRef.current = false;
     startEngine();
 
-    // Check mic permission silently so we retry automatically if granted later
     if (navigator.permissions?.query) {
       navigator.permissions
         .query({ name: "microphone" })
@@ -916,6 +986,7 @@ export function HeySipAssistant({
         wakeModeRef.current &&
         !permDeniedRef.current &&
         !isRecognizingRef.current &&
+        !startingRef.current &&
         !isSpeakingRef.current &&
         !document.hidden
       ) {
@@ -925,9 +996,9 @@ export function HeySipAssistant({
 
     const onVisibility = () => {
       if (document.hidden) {
-        stopRecognition();
+        pauseRecognition(true);
       } else if (wakeModeRef.current && !permDeniedRef.current && !isSpeakingRef.current) {
-        scheduleRestart(250);
+        scheduleRestart(220);
       }
     };
 
@@ -941,19 +1012,19 @@ export function HeySipAssistant({
       window.removeEventListener("touchstart", onAnyGesture, { capture: true });
       window.removeEventListener("keydown", onAnyGesture, { capture: true });
       document.removeEventListener("visibilitychange", onVisibility);
-      stopRecognition();
+      pauseRecognition(true);
     };
-  }, [isHiddenRoute, scheduleRestart, speechSupported, startEngine, stopRecognition, wakeMode]);
+  }, [isHiddenRoute, pauseRecognition, scheduleRestart, speechSupported, startEngine, wakeMode]);
 
   useEffect(() => {
     return () => {
-      clearTimers();
+      clearAllTimers();
       stopSpeaking();
-      stopRecognition();
+      pauseRecognition(true);
     };
-  }, [clearTimers, stopRecognition, stopSpeaking]);
+  }, [clearAllTimers, pauseRecognition, stopSpeaking]);
 
-  // Pointer drag handlers so Siri orb moves freely anywhere across the screen
+  // Drag handlers
   const handleOrbPointerDown = (e) => {
     if (e.button !== undefined && e.button !== 0) return;
     const rect = containerRef.current?.getBoundingClientRect();
@@ -976,8 +1047,7 @@ export function HeySipAssistant({
     const dy = e.clientY - dragRef.current.startY;
     if (!dragRef.current.moved && Math.hypot(dx, dy) < 6) return;
     dragRef.current.moved = true;
-    const next = clampPos(dragRef.current.origX + dx, dragRef.current.origY + dy);
-    setCustomPos(next);
+    setCustomPos(clampPos(dragRef.current.origX + dx, dragRef.current.origY + dy));
   };
 
   const handleOrbPointerUp = (e) => {
@@ -1000,7 +1070,6 @@ export function HeySipAssistant({
       return;
     }
 
-    // Clean click on Siri orb
     setMicError("");
     permDeniedRef.current = false;
     if (!wakeMode && speechSupported) {
@@ -1009,15 +1078,16 @@ export function HeySipAssistant({
       sessionModeRef.current = "active";
       setHudVisible(true);
       playWakeChime();
-      armActiveSession();
       const greet = getSiriGreeting(userRef.current);
       setLastResponse(greet);
       speak(greet, { keepListening: true });
-      startEngine();
       return;
     }
     if (!isRecognizingRef.current && speechSupported && wakeModeRef.current) {
+      sessionModeRef.current = "active";
+      setHudVisible(true);
       startEngine();
+      return;
     }
     setOpen(true);
     setHudVisible(false);
@@ -1033,7 +1103,6 @@ export function HeySipAssistant({
     sipState === "executing" ||
     sipState === "speaking";
 
-  // Automatically stay above the floating View Cart bar when cart has items & user hasn't dragged manually
   const defaultPositionClass = hasCartItems
     ? "left-3.5 bottom-36 lg:left-6 lg:bottom-24"
     : "left-3.5 bottom-22 lg:left-6 lg:bottom-6";
@@ -1042,13 +1111,12 @@ export function HeySipAssistant({
     ? { left: `${customPos.x}px`, top: `${customPos.y}px` }
     : undefined;
 
-  // Smart alignment when orb is dragged near right side or top edge of screen
   const alignRight = customPos && typeof window !== "undefined" && customPos.x > window.innerWidth / 2;
   const hudBelow = customPos && customPos.y < 140;
 
   const handleConfirmPending = () => {
     if (!pendingConfirmation) return;
-    handleCommand("Haan confirm kar do", { fromVoice: !open });
+    handleAlternatives(["Haan confirm kar do"], { fromVoice: !open });
   };
 
   const handleCancelPending = () => {
@@ -1063,7 +1131,7 @@ export function HeySipAssistant({
     if (!typedInput.trim()) return;
     const val = typedInput.trim();
     setTypedInput("");
-    handleCommand(val, { fromVoice: false });
+    handleAlternatives([val], { fromVoice: false });
   };
 
   return (
@@ -1072,10 +1140,10 @@ export function HeySipAssistant({
       style={wrapperStyle}
       className={`fixed z-50 select-none ${customPos ? "" : defaultPositionClass}`}
     >
-      {/* 1) COMPACT HEADLESS SIRI HUD (NO full panel pop-up on "Hey Sip"!) */}
+      {/* 1) COMPACT HEADLESS SIP HUD (shows on "Hey Sip" — with visible 8-second live countdown bar!) */}
       {!open && hudVisible && (
         <div
-          className={`absolute w-[min(320px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-white/20 bg-stone-950/92 px-3.5 py-2.5 text-white shadow-2xl backdrop-blur-xl ${
+          className={`absolute w-[min(320px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-white/20 bg-stone-950/92 px-3.5 pt-2.5 pb-2 text-white shadow-2xl backdrop-blur-xl ${
             hudBelow ? "top-[66px]" : "bottom-[66px]"
           } ${alignRight ? "right-0" : "left-0"}`}
         >
@@ -1089,7 +1157,7 @@ export function HeySipAssistant({
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
                   <span className="bg-gradient-to-r from-cyan-300 via-fuchsia-300 to-amber-300 bg-clip-text text-[11px] font-extrabold tracking-wide text-transparent">
-                    HEY SIP
+                    SIP
                   </span>
                   <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-1.5 py-0.5 text-[9px] font-semibold text-stone-200">
                     <span className={`h-1.5 w-1.5 rounded-full ${stateInfo.dot}`} />
@@ -1110,7 +1178,7 @@ export function HeySipAssistant({
                   setHudVisible(false);
                 }}
                 title="Expand panel"
-                aria-label="Expand Hey Sip panel"
+                aria-label="Expand Sip panel"
                 className="rounded-lg p-1 text-stone-400 transition hover:bg-white/10 hover:text-white"
               >
                 <Maximize2 className="h-3.5 w-3.5" />
@@ -1119,7 +1187,7 @@ export function HeySipAssistant({
                 type="button"
                 onClick={closeEverything}
                 title="Close everything"
-                aria-label="Close Hey Sip and support"
+                aria-label="Close Sip and support"
                 className="rounded-lg p-1 text-stone-400 transition hover:bg-red-500/20 hover:text-red-300"
               >
                 <X className="h-3.5 w-3.5" />
@@ -1162,10 +1230,24 @@ export function HeySipAssistant({
               </div>
             </div>
           )}
+
+          {/* Visible 8-second live silence countdown bar (ONLY runs while mic is live & user is silent) */}
+          <div className="mt-2 h-0.5 w-full overflow-hidden rounded-full bg-white/10">
+            {countdownRunning && (
+              <div
+                key={countdownKey}
+                className="h-full origin-left bg-gradient-to-r from-cyan-400 via-fuchsia-400 to-amber-300"
+                style={{
+                  animation: `sipShrink ${SILENCE_TIMEOUT_MS}ms linear forwards`
+                }}
+              />
+            )}
+          </div>
+          <style>{`@keyframes sipShrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }`}</style>
         </div>
       )}
 
-      {/* 2) DRAGGABLE SIRI-STYLE ORB */}
+      {/* 2) DRAGGABLE SIRI ORB */}
       {!open ? (
         <button
           type="button"
@@ -1173,8 +1255,8 @@ export function HeySipAssistant({
           onPointerMove={handleOrbPointerMove}
           onPointerUp={handleOrbPointerUp}
           onPointerCancel={handleOrbPointerUp}
-          aria-label="Hey Sip Voice Assistant (drag to move)"
-          title="Hey Sip · Drag karke kahin bhi rakhein"
+          aria-label="Sip Voice Assistant (drag to move)"
+          title="Sip · 'Hey Sip' boliye ya drag karke kahin bhi rakhein"
           style={{ touchAction: "none" }}
           className="group relative flex cursor-grab items-center justify-center rounded-full active:cursor-grabbing focus:outline-none"
         >
@@ -1182,18 +1264,17 @@ export function HeySipAssistant({
           {micActive && (
             <span
               className="absolute right-0 bottom-0 h-3 w-3 rounded-full border-2 border-white bg-emerald-400 shadow"
-              title="Listening for 'Hey Sip'"
+              title="Sip sun raha hai"
             />
           )}
         </button>
       ) : (
-        /* 3) FULL PANEL (only when manually opened or 'open assistant' spoken) */
+        /* 3) FULL PANEL */
         <div
           className={`flex h-[min(540px,76vh)] w-[calc(100vw-24px)] max-w-[390px] flex-col overflow-hidden rounded-3xl border border-white/20 bg-[#FAF7F2] shadow-2xl dark:border-stone-700 dark:bg-stone-900 ${
             customPos ? (alignRight ? "-translate-x-[calc(100%-54px)]" : "") : ""
           }`}
         >
-          {/* Header */}
           <div className="relative bg-gradient-to-r from-slate-950 via-indigo-950 to-fuchsia-950 px-4 py-3 text-white">
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2.5">
@@ -1205,16 +1286,14 @@ export function HeySipAssistant({
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="bg-gradient-to-r from-cyan-300 via-fuchsia-300 to-amber-200 bg-clip-text text-sm font-extrabold tracking-tight text-transparent">
-                      HEY SIP
+                      SIP
                     </h3>
                     <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-stone-200">
                       <span className={`h-1.5 w-1.5 rounded-full ${stateInfo.dot}`} />
                       {stateInfo.badge}
                     </span>
                   </div>
-                  <p className="text-[10px] text-stone-300">
-                    {stateInfo.label}
-                  </p>
+                  <p className="text-[10px] text-stone-300">{stateInfo.label}</p>
                 </div>
               </div>
               <div className="flex items-center gap-1">
@@ -1230,7 +1309,7 @@ export function HeySipAssistant({
                       }
                     }}
                     title="Reset orb position"
-                    aria-label="Reset Hey Sip position"
+                    aria-label="Reset Sip position"
                     className="rounded-lg p-1.5 text-stone-300 transition hover:bg-white/10 hover:text-white"
                   >
                     <GripVertical className="h-4 w-4" />
@@ -1251,8 +1330,8 @@ export function HeySipAssistant({
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  title="Minimize (keep listening)"
-                  aria-label="Minimize Hey Sip"
+                  title="Minimize"
+                  aria-label="Minimize Sip"
                   className="rounded-lg p-1.5 text-stone-300 transition hover:bg-white/10 hover:text-white"
                 >
                   <ChevronDown className="h-4 w-4" />
@@ -1261,7 +1340,7 @@ export function HeySipAssistant({
                   type="button"
                   onClick={closeEverything}
                   title="Close everything"
-                  aria-label="Close Hey Sip and support"
+                  aria-label="Close Sip and support"
                   className="rounded-lg p-1.5 text-stone-300 transition hover:bg-red-500/20 hover:text-red-300"
                 >
                   <X className="h-4 w-4" />
@@ -1269,7 +1348,6 @@ export function HeySipAssistant({
               </div>
             </div>
 
-            {/* Wake word toggle bar */}
             <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl bg-white/10 px-2.5 py-1.5">
               <div className="flex items-center gap-1.5 text-[11px] text-stone-200">
                 {wakeMode ? (
@@ -1317,7 +1395,6 @@ export function HeySipAssistant({
             </div>
           )}
 
-          {/* Messages */}
           <div className="flex-1 space-y-2.5 overflow-y-auto px-3.5 py-3">
             {micError && (
               <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-medium text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
@@ -1439,7 +1516,7 @@ export function HeySipAssistant({
                 <button
                   key={chip}
                   type="button"
-                  onClick={() => handleCommand(chip, { fromVoice: false })}
+                  onClick={() => handleAlternatives([chip], { fromVoice: false })}
                   className="rounded-full border border-stone-300 bg-white px-2.5 py-1 text-[10px] font-semibold text-stone-700 transition hover:border-indigo-500 hover:bg-indigo-50 hover:text-indigo-900 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
                 >
                   {chip}
@@ -1482,7 +1559,6 @@ export function HeySipAssistant({
             <div ref={listEndRef} />
           </div>
 
-          {/* Controls */}
           <div className="border-t border-stone-200 bg-white p-3 dark:border-stone-800 dark:bg-stone-950">
             <div className="mb-2 flex items-center gap-2">
               <button
@@ -1495,7 +1571,6 @@ export function HeySipAssistant({
                     wakeModeRef.current = true;
                     setWakeMode(true);
                     sessionModeRef.current = "active";
-                    armActiveSession();
                     playWakeChime();
                     startEngine();
                   }
@@ -1508,7 +1583,7 @@ export function HeySipAssistant({
               >
                 {sipState === "listening" && wakeMode ? (
                   <>
-                    <Square className="h-3.5 w-3.5 fill-current" /> Close Hey Sip
+                    <Square className="h-3.5 w-3.5 fill-current" /> Close Sip
                   </>
                 ) : (
                   <>
@@ -1550,7 +1625,7 @@ export function HeySipAssistant({
             <p className="mt-2 flex items-center gap-1 text-[9.5px] leading-tight text-stone-500 dark:text-stone-400">
               <ShieldCheck className="h-3 w-3 shrink-0 text-emerald-600" />
               <span>
-                Zero audio saved · Drag orb anywhere · &ldquo;Close ho jao&rdquo; se sab band.
+                Zero audio saved · Drag orb anywhere · 8s silence auto-standby.
               </span>
             </p>
           </div>

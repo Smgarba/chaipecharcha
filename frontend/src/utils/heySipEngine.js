@@ -97,26 +97,50 @@ const QTY_WORDS = [
 
 const TOKEN_ALIASES = {
   tea: "chai",
+  chaye: "chai",
+  chay: "chai",
+  chaai: "chai",
+  chaii: "chai",
+  try: "chai",
   adrak: "ginger",
+  adarak: "ginger",
+  adhrak: "ginger",
   ginger: "adrak",
   samose: "samosa",
   samosas: "samosa",
+  samusa: "samosa",
   chais: "chai",
   coffees: "coffee",
+  cofee: "coffee",
+  koffee: "coffee",
   drinks: "drink",
   snacks: "snack",
+  snaks: "snack",
   buns: "bun",
+  ban: "bun",
   maska: "maska",
+  masca: "maska",
   maggie: "maggi",
+  magi: "maggi",
   pohas: "poha",
+  pohe: "poha",
+  pohaa: "poha",
   kulhads: "kulhad",
+  kulad: "kulhad",
+  kulhar: "kulhad",
+  kullad: "kulhad",
   elaichi: "elaichi",
+  elachi: "elaichi",
+  ilaichi: "elaichi",
+  ilachi: "elaichi",
   cardamom: "elaichi",
   kesar: "kesar",
   saffron: "kesar",
   flasks: "flask",
   thanda: "cold",
-  garam: "hot"
+  garam: "hot",
+  kart: "cart",
+  minu: "menu"
 };
 
 const STOP_WORDS = new Set([
@@ -138,6 +162,8 @@ function normalizeRaw(input) {
     .toLowerCase()
     .replace(/[\u2018\u2019'`]/g, "")
     .replace(/[!?.,;:|/\\()[\]{}"“”।]+/g, " ")
+    .replace(/\b(?:kart|kard)\b/g, "cart")
+    .replace(/\b(?:minu|meenu)\b/g, "menu")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -1157,4 +1183,29 @@ export function parseHeySipCommand(rawText, ctx = {}) {
     reply: "Mujhe samajh nahi aaya.",
     stateAfter: "speaking"
   };
+}
+
+/**
+ * Evaluate ALL SpeechRecognition alternatives and pick the first meaningful (non-unknown) match.
+ * Dramatically improves 1-try Hinglish voice recognition accuracy!
+ */
+export function parseBestAlternative(alternatives, ctx = {}) {
+  const list = Array.isArray(alternatives)
+    ? alternatives.map((t) => String(t || "").trim()).filter(Boolean)
+    : [];
+  if (list.length === 0) {
+    return { text: "", result: parseHeySipCommand("", ctx) };
+  }
+  let fallback = null;
+  for (const candidate of list) {
+    const cleaned = candidate
+      .replace(/\b(?:kart)\b/gi, "cart")
+      .replace(/\b(?:minu)\b/gi, "menu");
+    const result = parseHeySipCommand(cleaned, ctx);
+    if (!fallback) fallback = { text: candidate, result };
+    if (result.intent && result.intent !== "unknown" && result.intent !== "empty") {
+      return { text: candidate, result };
+    }
+  }
+  return fallback;
 }
