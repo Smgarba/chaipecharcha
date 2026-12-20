@@ -5,6 +5,7 @@ import { AdminCampaignPanel } from "../../components/AdminCampaignPanel.jsx";
 import { AdminIppPanel } from "../../components/AdminIppPanel.jsx";
 import { AdminLiveMapPanel } from "../../components/AdminLiveMapPanel.jsx";
 import { AdminNotificationPanel } from "../../components/AdminNotificationPanel.jsx";
+import { AdminRegistrationsPanel } from "../../components/AdminRegistrationsPanel.jsx";
 import {
   Activity,
   AlertCircle,
@@ -816,6 +817,7 @@ function AdminDashboardPanel() {
     { id: "ipp", label: "Influencer (IPP)", icon: Handshake },
     { id: "live-map", label: "Live Visitors & Map", icon: MapPin },
     { id: "notifications", label: "Notifications", icon: Bell },
+    { id: "trust-docs", label: "Trust & Udyam Docs", icon: ShieldCheck },
     { id: "night-ops", label: "Outlet Info", icon: Settings }
   ];
   return <div className="min-h-screen bg-[#F5F6F8] text-stone-900 dark:bg-stone-950 dark:text-stone-100">
@@ -3744,6 +3746,7 @@ function AdminDashboardPanel() {
           {tab === "ipp" && <AdminIppPanel />}
           {tab === "live-map" && <AdminLiveMapPanel />}
           {tab === "notifications" && <AdminNotificationPanel />}
+          {tab === "trust-docs" && <AdminRegistrationsPanel />}
           {tab === "night-ops" && <div className="space-y-6">
               <h1 className="font-display text-2xl font-bold">Night Operations &amp; Customer Payment QR Controls</h1>
               <div className="grid gap-4 sm:grid-cols-3">

@@ -4,6 +4,7 @@
 import {
   matchIdentityOrCompany,
   matchIppKnowledge,
+  matchKitchenAndSchedule,
   matchOffTopicRefusal,
   matchSmallTalk,
   matchWakeCheckPhrase,
@@ -540,7 +541,7 @@ export function parseHeySipCommand(rawText, ctx = {}) {
       stateAfter: "idle"
     };
   }
-  if (/\b(cancel|never mind|chhodo|rahne do|rehne do|कैंसल)\b/.test(norm)) {
+  if (!/\b(order|scheduled|schedule)\b/.test(norm) && /\b(cancel|never mind|chhodo|rahne do|rehne do|कैंसल)\b/.test(norm)) {
     return {
       intent: "cancel",
       clearPending: true,
@@ -585,17 +586,52 @@ export function parseHeySipCommand(rawText, ctx = {}) {
   const offTopic = matchOffTopicRefusal(norm);
   if (offTopic) return offTopic;
 
-  // 2c) IPP Influencer Partnership Program (official rules — never claim 1%+1%=2% on single order)
+  // 2b2) Live Kitchen Status (OPEN / CLOSED / PAUSED) & Scheduled Orders (Q151–170)
+  const kitchen = matchKitchenAndSchedule(norm, storeSettings);
+  if (kitchen) return kitchen;
+
+  // 2c) IPP Influencer Partnership Program (Q111–125 — never claim 1%+1%=2% on single order)
   const ipp = matchIppKnowledge(norm);
   if (ipp) return ipp;
 
-  // 2d) Assistant Identity & Company Info
+  // 2d) Assistant Identity, Company, Services, Ordering Help, Trust/Udyam Registrations
   const companyInfo = matchIdentityOrCompany(norm, storeSettings);
   if (companyInfo) return companyInfo;
 
-  // 2e) Friendly Normal Conversation / Small Talk
+  // 2e) Friendly Normal Conversation / Small Talk (Q16–30)
   const smallTalk = matchSmallTalk(norm);
   if (smallTalk) return smallTalk;
+
+  // 2f) Best-selling / sugar-free / customization live menu queries
+  if (/\b(best selling|best seller|bestseller|most popular|popular combo|sabse jyada bikne)\b/.test(norm)) {
+    const best = menuItems.find((m) => m.isAvailable && m.isBestSeller) || menuItems.find((m) => m.isAvailable);
+    if (!best) return { intent: "best_seller", reply: UNCONFIRMED_INFO_REPLY, stateAfter: "speaking" };
+    return {
+      intent: "best_seller",
+      action: { type: "search_and_highlight", query: best.name, product: best },
+      lastProduct: best,
+      pendingConfirmation: { type: "add_last_product", product: best, qty: 1, label: `Add ${best.name} to cart?` },
+      reply: `Hamare current menu ka popular best-seller ${best.name} hai (${formatRupee(getEffectivePrice(best))}). Kya ise cart mein add kar doon?`,
+      stateAfter: "speaking"
+    };
+  }
+  if (/\b(sugar free|bina chini|kam chini|extra sugar|less sugar)\b/.test(norm)) {
+    const hit = menuItems.find((m) => m.isAvailable && /sugar.?free|kam chini|diet/i.test(`${m.name} ${m.description || ""}`));
+    if (hit) {
+      return {
+        intent: "show_product",
+        action: { type: "search_and_highlight", query: hit.name, product: hit },
+        lastProduct: hit,
+        reply: `Ji haan, ${hit.name} (${formatRupee(getEffectivePrice(hit))}) available hai.`,
+        stateAfter: "speaking"
+      };
+    }
+    return {
+      intent: "sugar_customization",
+      reply: "Customization jaise kam chini ya extra sugar aap item ke cooking notes mein likh sakte hain. Dedicated sugar-free item abhi menu mein listed nahi hai.",
+      stateAfter: "speaking"
+    };
+  }
 
   // 2f) Blueprint live menu helpers (cheapest chai, chai mood, chai price generic)
   if (/\b(sabse sasti chai|cheapest chai|lowest price chai|kam price wali chai|sasti chai|budget chai)\b/.test(norm)) {

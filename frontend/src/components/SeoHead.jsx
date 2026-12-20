@@ -52,6 +52,12 @@ const ROUTE_SEO = {
       "Read Chai Pe Charcha's transparent policy on UPI refunds, COD order cancellations, wallet credits, and customer protection.",
     robots: DEFAULT_SEO.robots
   },
+  "/registrations": {
+    title: "Business Registrations & Udyam License | Chai Pe Charcha",
+    description:
+      "Verify Chai Pe Charcha (Powered by Indori Tea Night) official Udyam MSME registration, food safety licenses, and legal credentials.",
+    robots: DEFAULT_SEO.robots
+  },
   "/influencer-partnership": {
     title: "Influencer Partnership Program (IPP) | Chai Pe Charcha",
     description:

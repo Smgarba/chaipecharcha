@@ -389,14 +389,13 @@ export function HeySipAssistant({
     [isHiddenRoute]
   );
 
+  // Voice "close" / "bye" dismisses ALL UI (Sip HUD, panel, Support & FAQ, Cart, Order sidebar)
+  // while KEEPING background "Hey Sip" wake-word listening alive so the user NEVER has to tap again!
   const closeEverything = useCallback(() => {
-    clearAllTimers();
-    stopSpeaking();
-    pauseRecognition(true);
-    wakeModeRef.current = false;
-    sessionModeRef.current = "standby";
+    clearSilenceTimer();
+    clearVadTimer();
     pendingInterimRef.current = null;
-    setWakeMode(false);
+    sessionModeRef.current = "standby";
     setOpen(false);
     setHudVisible(false);
     setTranscript("");
@@ -404,11 +403,15 @@ export function HeySipAssistant({
     setPendingConfirmation(null);
     setLastProduct(null);
     setFeaturedCoupons([]);
-    setSipState("idle");
     window.dispatchEvent(new CustomEvent("cpc:close-support"));
     setCartOpen?.(false);
     setOrderSidebarOpen?.(false);
-  }, [clearAllTimers, pauseRecognition, setCartOpen, setOrderSidebarOpen, stopSpeaking]);
+    if (wakeModeRef.current && !permDeniedRef.current && !document.hidden) {
+      setSipState(isRecognizingRef.current ? "standby" : "idle");
+    } else {
+      setSipState("idle");
+    }
+  }, [clearSilenceTimer, clearVadTimer, setCartOpen, setOrderSidebarOpen]);
 
   const speak = useCallback(
     (text, { keepListening = true } = {}) => {
@@ -565,6 +568,9 @@ export function HeySipAssistant({
         case "navigate_ipp":
           navigate("/influencer-partnership");
           break;
+        case "navigate_registrations":
+          navigate("/registrations");
+          break;
         case "show_help":
           setOpen(true);
           setShowGuide(true);
@@ -675,18 +681,8 @@ export function HeySipAssistant({
         setLastResponse(byeText);
         appendMessage("assistant", byeText);
         closeEverything();
-        if (!muted && ttsSupported) {
-          try {
-            const utter = new SpeechSynthesisUtterance(byeText);
-            utter.lang = "en-IN";
-            utter.rate = 1.06;
-            const voice = getPreferredVoice();
-            if (voice) utter.voice = voice;
-            window.speechSynthesis.speak(utter);
-          } catch {
-            // ignore
-          }
-        }
+        // Speak short goodbye while keeping wake-word listening alive for the next "Hey Sip"!
+        speak(byeText, { keepListening: wakeModeRef.current });
         return;
       }
 
