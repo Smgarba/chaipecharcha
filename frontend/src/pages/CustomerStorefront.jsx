@@ -23,12 +23,14 @@ import {
 import { ChaiProgressBar } from "../components/ChaiProgressBar.jsx";
 import { DirectUpiModal } from "../components/DirectUpiModal.jsx";
 import { FoodVisual } from "../components/FoodVisual.jsx";
+import { LocationAutocompleteInput } from "../components/LocationAutocompleteInput.jsx";
 import { OrderPlacedScreen } from "../components/OrderPlacedScreen.jsx";
 import { SeoHead } from "../components/SeoHead.jsx";
 import { SocialMediaIconsBar } from "../components/SocialMediaIconsBar.jsx";
 import { StoreFooter } from "../components/StoreFooter.jsx";
 import { TapriStoriesSection } from "../components/TapriStoriesSection.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
+import { useUserLocation } from "../context/LocationContext.jsx";
 import { useStoreBootstrap } from "../context/ThemeContext.jsx";
 import { apiRequest } from "../services/api.js";
 import heroKulhadChaiImg from "../assets/images/hero_kulhad_chai_1796997193832.jpg";
@@ -87,6 +89,7 @@ function CustomerStorefront({
   onOpenOrderSidebar
 }) {
   const { user, refreshMe } = useAuth();
+  const { location: headerLoc, setLocation: setHeaderLocation } = useUserLocation();
   const {
     storeSettings,
     festivalTheme,
@@ -168,6 +171,18 @@ function CustomerStorefront({
     }, 3200);
     return () => clearInterval(timer);
   }, []);
+  // Keep checkout area/address in sync when user changes location in the top header or GPS
+  useEffect(() => {
+    if (!headerLoc?.area) return;
+    if (headerLoc.source === "manual_search" || headerLoc.source === "browser_permission" || headerLoc.source === "quick_area") {
+      if (storeSettings.serviceAreas.includes(headerLoc.area)) {
+        setArea(headerLoc.area);
+      }
+      if (headerLoc.address && (headerLoc.source === "manual_search" || headerLoc.source === "browser_permission")) {
+        setAddress((prev) => (prev.trim().length < 6 || headerLoc.source === "browser_permission" ? headerLoc.address : prev));
+      }
+    }
+  }, [headerLoc?.area, headerLoc?.address, headerLoc?.source, storeSettings.serviceAreas]);
   const targetActiveUsers = liveSeedBase + liveTickBoost + (userStats?.activeUsersNow || 1);
   const animatedActiveUsers = useAnimatedCount(targetActiveUsers, 180, 900);
   const animatedTotalUsers = useAnimatedCount(userStats?.totalUsers ?? 0, 0, 700);
@@ -377,7 +392,14 @@ function CustomerStorefront({
         paymentMethod,
         utrNumber,
         scheduledSlot: scheduledSlot || void 0,
-        applyWalletCoins: applyWalletCredit
+        applyWalletCoins: applyWalletCredit,
+        ippReferralCode: (() => {
+          try {
+            return window.localStorage.getItem("cpc_ipp_ref") || "";
+          } catch {
+            return "";
+          }
+        })()
       })
     });
     setCart([]);
@@ -1161,17 +1183,40 @@ function CustomerStorefront({
                       <div className="space-y-2">
                         <select
                           value={area}
-                          onChange={(e) => setArea(e.target.value)}
+                          onChange={(e) => {
+                            const nextArea = e.target.value;
+                            setArea(nextArea);
+                            setHeaderLocation({ area: nextArea, label: nextArea, source: "quick_area" });
+                          }}
                           className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
                         >
                           {storeSettings.serviceAreas.map((a) => <option key={a} value={a}>{a}</option>)}
                         </select>
-                        <textarea
+                        <LocationAutocompleteInput
+                          multiline
                           rows={2}
                           value={address}
-                          onChange={(e) => setAddress(e.target.value)}
-                          placeholder="Hostel / Flat / Street address (saved automatically for future orders)"
-                          className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
+                          onChange={setAddress}
+                          onSelectSuggestion={(item) => {
+                            const pickedAddr = item.address || item.displayName || item.label;
+                            setAddress(pickedAddr);
+                            if (item.area) {
+                              const matched = storeSettings.serviceAreas.find(
+                                (sa) => sa.toLowerCase() === item.area.toLowerCase()
+                              );
+                              if (matched) setArea(matched);
+                              setHeaderLocation({
+                                area: matched || item.area,
+                                label: item.label || item.area,
+                                address: pickedAddr,
+                                lat: item.lat ?? 22.7196,
+                                lng: item.lng ?? 75.8577,
+                                source: item.source === "browser_permission" ? "browser_permission" : "manual_search",
+                                geoGranted: item.source === "browser_permission"
+                              });
+                            }
+                          }}
+                          placeholder="Search Hostel / Flat / Street address (suggestions auto-appear)"
                         />
                         <input
                           type="text"

@@ -36,6 +36,7 @@ import { useStoreBootstrap } from "../context/ThemeContext.jsx";
 import { apiRequest } from "../services/api.js";
 import { playMusicPreview, stopMusicPreview } from "../utils/soundAlert.js";
 import { FoodVisual } from "./FoodVisual.jsx";
+import { LocationAutocompleteInput } from "./LocationAutocompleteInput.jsx";
 
 const SAVED_MUSIC_KEY = "cpc_saved_music_ids_v1";
 
@@ -1615,12 +1616,12 @@ function StoryCreatorModal({ open, onClose, onCreated, editingStory = null }) {
                     Done
                   </button>
                 </div>
-                <input
-                  type="text"
+                <LocationAutocompleteInput
+                  dark
                   value={locationText}
-                  onChange={(e) => setLocationText(e.target.value)}
-                  placeholder="e.g. Vijay Nagar, Indore"
-                  className="w-full rounded-xl bg-[#272b30] px-3 py-2 text-xs text-white placeholder:text-white/50"
+                  onChange={setLocationText}
+                  onSelectSuggestion={(item) => setLocationText(item.label || item.area || item.address)}
+                  placeholder="Search e.g. Vijay Nagar, Sarafa, Bhawarkuan"
                 />
               </div>
             )}

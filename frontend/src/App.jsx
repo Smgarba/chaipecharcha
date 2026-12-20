@@ -10,7 +10,11 @@ import { ReferralModal } from "./components/ReferralModal.jsx";
 import { SeoHead } from "./components/SeoHead.jsx";
 import { StoryCreatorModal } from "./components/StoryCreatorModal.jsx";
 import { WalletModal } from "./components/WalletModal.jsx";
+import { LocationPickerModal } from "./components/LocationPickerModal.jsx";
+import { VisitorTracker } from "./components/VisitorTracker.jsx";
 import { AuthProvider, useAuth } from "./context/AuthContext.jsx";
+import { LanguageProvider } from "./context/LanguageContext.jsx";
+import { LocationProvider } from "./context/LocationContext.jsx";
 import { ThemeProvider, useStoreBootstrap } from "./context/ThemeContext.jsx";
 import { AdminDashboardPanel } from "./pages/admin/AdminDashboardPanel.jsx";
 import { AdminLogin } from "./pages/AdminLogin.jsx";
@@ -18,6 +22,11 @@ import { AreaSeoLandingPage } from "./pages/AreaSeoLandingPage.jsx";
 import { CommunityAndIdeasHub } from "./pages/CommunityAndIdeasHub.jsx";
 import { CustomerStorefront } from "./pages/CustomerStorefront.jsx";
 import { DeliveryPartnerDashboard } from "./pages/DeliveryPartnerDashboard.jsx";
+import { IppApplyPage } from "./pages/IppApplyPage.jsx";
+import { IppDashboardPage } from "./pages/IppDashboardPage.jsx";
+import { IppLandingPage } from "./pages/IppLandingPage.jsx";
+import { IppLoginPage } from "./pages/IppLoginPage.jsx";
+import { IppTermsPage } from "./pages/IppTermsPage.jsx";
 import { OrderHistoryPage } from "./pages/OrderHistoryPage.jsx";
 import { RefundPolicyPage } from "./pages/RefundPolicyPage.jsx";
 function AppShell() {
@@ -105,6 +114,7 @@ function AppShell() {
   );
   return <div className="min-h-screen bg-[#FAF7F2] pb-24 lg:pb-0 dark:bg-stone-950">
       <SeoHead />
+      <VisitorTracker />
       <Navbar
     cartCount={cartCount}
     searchQuery={searchQuery}
@@ -152,6 +162,17 @@ function AppShell() {
         <Route path="/indore/bhawarkuan" element={<AreaSeoLandingPage areaKey="bhawarkuan" />} />
         <Route path="/indore/sarafa" element={<AreaSeoLandingPage areaKey="sarafa" />} />
         <Route path="/refund-policy" element={<RefundPolicyPage />} />
+        <Route path="/influencer-partnership" element={<IppLandingPage />} />
+        <Route path="/ipptermsandcondition" element={<IppTermsPage />} />
+        <Route path="/ipp/apply" element={<IppApplyPage />} />
+        <Route path="/ipp/login" element={<IppLoginPage />} />
+        <Route path="/ipp/dashboard" element={<IppDashboardPage initialTab="overview" />} />
+        <Route path="/ipp/orders" element={<IppDashboardPage initialTab="orders" />} />
+        <Route path="/ipp/earnings" element={<IppDashboardPage initialTab="earnings" />} />
+        <Route path="/ipp/payouts" element={<IppDashboardPage initialTab="payouts" />} />
+        <Route path="/ipp/marketing-kit" element={<IppDashboardPage initialTab="marketing-kit" />} />
+        <Route path="/ipp/profile" element={<IppDashboardPage initialTab="profile" />} />
+        <Route path="/admin/ipp" element={<Navigate to="/admin" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </main>
@@ -191,15 +212,20 @@ function AppShell() {
   />
       <PushPermissionPrompt />
       <FloatingSupportChat />
+      <LocationPickerModal />
     </div>;
 }
 function App() {
   return <BrowserRouter>
-      <AuthProvider>
-        <ThemeProvider>
-          <AppShell />
-        </ThemeProvider>
-      </AuthProvider>
+      <LanguageProvider>
+        <AuthProvider>
+          <LocationProvider>
+            <ThemeProvider>
+              <AppShell />
+            </ThemeProvider>
+          </LocationProvider>
+        </AuthProvider>
+      </LanguageProvider>
     </BrowserRouter>;
 }
 export {

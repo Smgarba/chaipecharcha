@@ -2,11 +2,13 @@ import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Bike,
+  ChevronDown,
   ChevronRight,
   Coffee,
   Coins,
   Gift,
   LogOut,
+  MapPin,
   MoreHorizontal,
   Plus,
   ReceiptText,
@@ -18,8 +20,10 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
+import { useUserLocation } from "../context/LocationContext.jsx";
 import { useStoreBootstrap } from "../context/ThemeContext.jsx";
 import { BrandLogo } from "./BrandLogo.jsx";
+import { LanguageSelector } from "./LanguageSelector.jsx";
 import { NotificationBell } from "./NotificationBell.jsx";
 
 function Navbar({
@@ -33,6 +37,7 @@ function Navbar({
   onOpenReferral,
 }) {
   const { user, isAdmin, logout } = useAuth();
+  const { location: userLoc, openPicker: openLocationPicker } = useUserLocation();
   const { festivalStyles } = useStoreBootstrap();
   const location = useLocation();
   const navigate = useNavigate();
@@ -74,16 +79,29 @@ function Navbar({
     <>
       <header className="sticky top-0 z-40 border-b border-stone-200/80 bg-[#FAF7F2]/95 backdrop-blur-md dark:border-stone-800 dark:bg-stone-950/95">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-3.5 sm:px-6 lg:h-16 lg:gap-8">
-          {/* Zone 1: Single-line Brand Wordmark */}
-          <Link
-            to="/"
-            className="flex min-w-0 shrink-0 items-center gap-2 text-stone-900 dark:text-stone-100"
-          >
-            <BrandLogo className="h-7 w-7 shrink-0 text-amber-700 lg:h-8 lg:w-8 dark:text-amber-400" />
-            <span className="font-display text-base font-bold tracking-tight whitespace-nowrap sm:text-lg">
-              Chai Pe Charcha
-            </span>
-          </Link>
+          {/* Zone 1: Single-line Brand Wordmark + Location Pill */}
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <Link
+              to="/"
+              className="flex min-w-0 shrink-0 items-center gap-2 text-stone-900 dark:text-stone-100"
+            >
+              <BrandLogo className="h-7 w-7 shrink-0 text-amber-700 lg:h-8 lg:w-8 dark:text-amber-400" />
+              <span className="font-display text-base font-bold tracking-tight whitespace-nowrap sm:text-lg">
+                Chai Pe Charcha
+              </span>
+            </Link>
+            <button
+              type="button"
+              onClick={openLocationPicker}
+              title={`Delivering to ${userLoc.address || userLoc.label || userLoc.area}`}
+              aria-label="Change delivery location"
+              className="hidden min-w-0 max-w-[165px] items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-left text-xs font-semibold text-stone-800 transition hover:border-amber-500 sm:inline-flex dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100"
+            >
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" />
+              <span className="truncate">{userLoc.label || userLoc.area}</span>
+              <ChevronDown className="h-3 w-3 shrink-0 text-stone-400" />
+            </button>
+          </div>
 
           {/* Zone 2 (Desktop): Clean Single-Line Nav Links */}
           <nav
@@ -229,6 +247,20 @@ function Navbar({
             )}
           </div>
         </div>
+
+        {/* Mobile compact location bar (below main row only on phones <640px) */}
+        <button
+          type="button"
+          onClick={openLocationPicker}
+          className="flex w-full items-center justify-between gap-2 border-t border-stone-200/70 bg-white/80 px-3.5 py-1.5 text-left text-[11px] font-semibold text-stone-800 sm:hidden dark:border-stone-800 dark:bg-stone-900/80 dark:text-stone-100"
+        >
+          <span className="flex min-w-0 items-center gap-1.5">
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" />
+            <span className="text-stone-500 dark:text-stone-400">Location:</span>
+            <span className="truncate">{userLoc.label || userLoc.area}</span>
+          </span>
+          <span className="shrink-0 font-bold text-amber-800 dark:text-amber-400">Change</span>
+        </button>
 
         {/* Slide-down Mobile / Tablet Search Bar */}
         {mobileSearchOpen && (
@@ -449,6 +481,18 @@ function Navbar({
               </button>
 
               <Link
+                to="/influencer-partnership"
+                onClick={() => setMoreSheetOpen(false)}
+                className="flex min-h-[48px] items-center justify-between px-4 py-3 text-sm font-medium text-amber-800 dark:text-amber-300"
+              >
+                <span className="flex items-center gap-3">
+                  <Sparkles className="h-4 w-4 text-amber-700 dark:text-amber-400" />
+                  Influencer Partnership (IPP)
+                </span>
+                <ChevronRight className="h-4 w-4 text-stone-400" />
+              </Link>
+
+              <Link
                 to="/delivery-partner"
                 onClick={() => setMoreSheetOpen(false)}
                 className="flex min-h-[48px] items-center justify-between px-4 py-3 text-sm font-medium text-stone-900 dark:text-stone-100"
@@ -459,6 +503,11 @@ function Navbar({
                 </span>
                 <ChevronRight className="h-4 w-4 text-stone-400" />
               </Link>
+
+              <div className="flex items-center justify-between px-4 py-3">
+                <span className="text-sm font-medium text-stone-900 dark:text-stone-100">Language</span>
+                <LanguageSelector />
+              </div>
 
               {isAdmin && (
                 <Link

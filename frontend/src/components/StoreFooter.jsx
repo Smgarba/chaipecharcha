@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Gift } from "lucide-react";
 import { BrandLogo } from "./BrandLogo.jsx";
+import { LanguageSelector } from "./LanguageSelector.jsx";
 import { SocialMediaIconsBar } from "./SocialMediaIconsBar.jsx";
 
 function StoreFooter({ onOpenReferralModal }) {
@@ -52,13 +53,17 @@ function StoreFooter({ onOpenReferralModal }) {
           <ul className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-stone-300 md:grid-cols-1">
             <li><Link to="/orders" className="inline-flex min-h-[36px] items-center py-1 hover:text-amber-400">Track &amp; Repeat Orders</Link></li>
             <li><Link to="/delivery-partner" className="inline-flex min-h-[36px] items-center py-1 hover:text-amber-400">Delivery Partner Portal</Link></li>
+            <li><Link to="/influencer-partnership" className="inline-flex min-h-[36px] items-center py-1 text-amber-400 hover:underline">Influencer Partnership</Link></li>
+            <li><Link to="/ipptermsandcondition" className="inline-flex min-h-[36px] items-center py-1 hover:text-amber-400">IPP Terms (23 Sections)</Link></li>
+            <li><Link to="/ipp/login" className="inline-flex min-h-[36px] items-center py-1 hover:text-amber-400">Partner Login</Link></li>
             <li><Link to="/refund-policy" className="inline-flex min-h-[36px] items-center py-1 hover:text-amber-400">Refund &amp; Cancellation</Link></li>
             <li><Link to="/admin/login" className="inline-flex min-h-[36px] items-center py-1 hover:text-amber-400">Staff &amp; Ops Sign In</Link></li>
           </ul>
         </div>
       </div>
-      <div className="border-t border-stone-800 px-4 pt-4 pb-24 text-center text-[11px] leading-relaxed text-stone-300 lg:pb-5">
-        © {(/* @__PURE__ */ new Date()).getFullYear()} CHAI PE CHARCHA — POWERED BY ITN · @chaipecharcha.in · Indore, MP
+      <div className="flex flex-wrap items-center justify-center gap-4 border-t border-stone-800 px-4 pt-4 pb-24 text-center text-[11px] leading-relaxed text-stone-300 lg:pb-5">
+        <span>© {(/* @__PURE__ */ new Date()).getFullYear()} CHAI PE CHARCHA — POWERED BY ITN · @chaipecharcha.in · Indore, MP</span>
+        <LanguageSelector variant="dark" />
       </div>
     </footer>;
 }

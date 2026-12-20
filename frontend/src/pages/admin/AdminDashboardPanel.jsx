@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Navigate } from "react-router-dom";
 import QRCode from "qrcode";
 import { AdminCampaignPanel } from "../../components/AdminCampaignPanel.jsx";
+import { AdminIppPanel } from "../../components/AdminIppPanel.jsx";
+import { AdminLiveMapPanel } from "../../components/AdminLiveMapPanel.jsx";
 import { AdminNotificationPanel } from "../../components/AdminNotificationPanel.jsx";
 import {
   Activity,
@@ -19,12 +21,14 @@ import {
   ExternalLink,
   EyeOff,
   Globe,
+  Handshake,
   Headphones,
   ImagePlus,
   Images,
   IndianRupee,
   Layers,
   Lock,
+  MapPin,
   Minus,
   Moon,
   Music2,
@@ -809,6 +813,8 @@ function AdminDashboardPanel() {
     { id: "crm-staff", label: "Users & Wallet", icon: Users },
     { id: "charcha-mod", label: "Charcha & Activity", icon: Activity },
     { id: "support", label: "Support Agents", icon: Headphones, badge: stats.openTickets || void 0 },
+    { id: "ipp", label: "Influencer (IPP)", icon: Handshake },
+    { id: "live-map", label: "Live Visitors & Map", icon: MapPin },
     { id: "notifications", label: "Notifications", icon: Bell },
     { id: "night-ops", label: "Outlet Info", icon: Settings }
   ];
@@ -1152,8 +1158,20 @@ function AdminDashboardPanel() {
                       {ord.utrNumber && <p className="mt-1 font-mono text-xs font-semibold text-amber-800 dark:text-amber-300">
                           UTR Ref: {ord.utrNumber}
                         </p>}
-                      {(ord.couponCode || (ord.walletCoinsUsed || 0) > 0 || (ord.cashbackEarned || 0) > 0) && (
+                      {(ord.couponCode || ord.influencerCode || ord.referrerCode || (ord.walletCoinsUsed || 0) > 0 || (ord.cashbackEarned || 0) > 0) && (
                         <div className="mt-1.5 flex flex-wrap items-center gap-2 font-mono text-[11px]">
+                          {ord.influencerCode && (
+                            <span className="rounded bg-indigo-50 px-2 py-0.5 font-semibold text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">
+                              Influencer IPP: {ord.influencerCode}
+                              {ord.influencerName ? ` · ${ord.influencerName}` : ""}
+                            </span>
+                          )}
+                          {!ord.influencerCode && ord.referrerCode && (
+                            <span className="rounded bg-sky-50 px-2 py-0.5 font-semibold text-sky-800 dark:bg-sky-950/60 dark:text-sky-300">
+                              User Ref: {ord.referrerCode}
+                              {ord.referrerName ? ` · ${ord.referrerName}` : ""}
+                            </span>
+                          )}
                           {ord.couponCode && (
                             <span className="rounded bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
                               Coupon: {ord.couponCode}
@@ -3723,6 +3741,8 @@ function AdminDashboardPanel() {
           {
     /* 14. NIGHT OPS & OUTLET SETTINGS */
   }
+          {tab === "ipp" && <AdminIppPanel />}
+          {tab === "live-map" && <AdminLiveMapPanel />}
           {tab === "notifications" && <AdminNotificationPanel />}
           {tab === "night-ops" && <div className="space-y-6">
               <h1 className="font-display text-2xl font-bold">Night Operations &amp; Customer Payment QR Controls</h1>

@@ -52,6 +52,33 @@ const ROUTE_SEO = {
       "Read Chai Pe Charcha's transparent policy on UPI refunds, COD order cancellations, wallet credits, and customer protection.",
     robots: DEFAULT_SEO.robots
   },
+  "/influencer-partnership": {
+    title: "Influencer Partnership Program (IPP) | Chai Pe Charcha",
+    description:
+      "Become a Chai Pe Charcha creator partner in Indore. Earn up to 5% commission on eligible delivered orders with Weekly/Monthly payouts and live dashboard.",
+    robots: DEFAULT_SEO.robots
+  },
+  "/ipptermsandcondition": {
+    title: "IPP Terms & Conditions (23 Sections) | Chai Pe Charcha",
+    description:
+      "Official 23-section Chai Pe Charcha Influencer Partnership Program agreement covering commissions, 90-day target, Option A/B, payouts, and compliance.",
+    robots: DEFAULT_SEO.robots
+  },
+  "/ipp/apply": {
+    title: "Apply for Influencer Partnership | Chai Pe Charcha",
+    description: "Submit your creator application to join the Chai Pe Charcha Influencer Partnership Program.",
+    robots: DEFAULT_SEO.robots
+  },
+  "/ipp/login": {
+    title: "Partner Dashboard Login | Chai Pe Charcha",
+    description: "Sign in to your Chai Pe Charcha Influencer Partnership Dashboard.",
+    robots: "noindex, nofollow"
+  },
+  "/ipp/dashboard": {
+    title: "Influencer Partner Dashboard | Chai Pe Charcha",
+    description: "Track referral clicks, orders, commissions, payouts, QR codes, and marketing kit assets.",
+    robots: "noindex, nofollow"
+  },
   "/delivery-partner": {
     title: "Delivery Partner Portal | Chai Pe Charcha",
     description: "Manage live late-night chai deliveries, pickup statuses, and rider payouts.",
