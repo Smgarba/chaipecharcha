@@ -133,9 +133,41 @@ function normalizeRaw(input) {
     .trim();
 }
 
+// Fuzzy phonetic wake word matcher covering common Indian-English & Hindi STT mishearings
+const WAKE_WORD_REGEX = /(?:^|\s)(?:(?:hey|hello|hi|he|hay|heyy|ok|okay|oye|sun|suno|a|eh)\s+)?(?:sip|ship|zip|seep|sep|tip|chip|seat|sic|sif|shep|sid|shib|sippi|सिप|सीप|शिप)\b/i;
+const STRICT_WAKE_PREFIX_REGEX = /(?:^|\s)(?:hey|hello|hi|he|hay|heyy|ok|okay|oye|sun|suno|eh)\s+(?:sip|ship|zip|seep|sep|tip|chip|seat|sic|sif|shep|sid|shib|sippi|सिप|सीप|शिप)\b/i;
+const HINDI_WAKE_REGEX = /(हे|हाय|हेलो|ओके|सुनो)\s*(सिप|सीप|शिप)/i;
+
+export function isWakePhrase(input) {
+  const norm = normalizeRaw(input);
+  if (!norm) return false;
+  if (STRICT_WAKE_PREFIX_REGEX.test(norm) || HINDI_WAKE_REGEX.test(norm)) return true;
+  // Also match standalone "hey sip" style without trailing unrelated word collision
+  if (/^(hey|hello|hi|he|hay|a|ok|okay)?\s*(sip|ship|zip|seep|sep|sippi|सिप|सीप)$/.test(norm)) return true;
+  return false;
+}
+
+export function extractCommandAfterWake(input) {
+  const raw = normalizeRaw(input);
+  if (!raw) return "";
+  // Try stripping Hindi wake phrase first
+  if (HINDI_WAKE_REGEX.test(raw)) {
+    return raw.replace(HINDI_WAKE_REGEX, " ").replace(/\s+/g, " ").trim();
+  }
+  const match = raw.match(STRICT_WAKE_PREFIX_REGEX);
+  if (match && typeof match.index === "number") {
+    return raw.slice(match.index + match[0].length).trim();
+  }
+  return stripWakeWord(raw);
+}
+
 export function stripWakeWord(input) {
   let text = normalizeRaw(input);
-  text = text.replace(/^(hey|hello|hi|he|ok|okay)\s+(sip|ship|zip|siri sip|hey sip)\b\s*/i, "").trim();
+  text = text.replace(/^(?:(?:hey|hello|hi|he|hay|heyy|ok|okay|oye|sun|suno|eh)\s+)?(?:sip|ship|zip|seep|sep|tip|chip|seat|sic|sif|shep|sid|shib|sippi|सिप|सीप|शिप)\b\s*/i, "").trim();
+  // Remove leftover leading filler from Hindi wake phrases
+  if (WAKE_WORD_REGEX.test(text) && text.split(" ").length <= 2) {
+    text = text.replace(HINDI_WAKE_REGEX, "").trim();
+  }
   return text;
 }
 
@@ -413,7 +445,30 @@ export function parseHeySipCommand(rawText, ctx = {}) {
   }
 
   // 2) Category A: Basic Commands
-  if (/\b(stop|ruk|ruko|band karo|shut up|quiet|mute|bas|chup|स्टॉप|रुक)\b/.test(norm)) {
+  // Full close-all (closes Hey Sip HUD, panel, recognition, support chat, and open drawers)
+  const isTimingQuestion = /\b(time|timing|timings|kab|hours|open time|close time)\b/.test(norm);
+  if (
+    !isTimingQuestion &&
+    (/\b(close|close ho jao|close kar do|close kardo|close everything|close all|close sip|close assistant|close support|band ho jao|pura band|poora band|sab band|sab kuch band|band kardo|band kar do|exit|quit|shutdown|shut down|bye|bye sip|good bye|goodbye|hide|chup ho jao|so jao|chale jao|bhaag jao)\b/.test(norm) ||
+      /(बंद|बंद हो जाओ|बंद करो|बाय)/.test(norm))
+  ) {
+    return {
+      intent: "close_all",
+      action: { type: "close_all" },
+      clearPending: true,
+      reply: "Theek hai, sab close kar diya. Bye!",
+      stateAfter: "idle"
+    };
+  }
+  if (/\b(open panel|open assistant|show assistant|expand|full screen|bada karo|chat dikhao|show chat|panel kholo)\b/.test(norm)) {
+    return {
+      intent: "open_panel",
+      action: { type: "open_panel" },
+      reply: "Assistant panel khol diya hai.",
+      stateAfter: "speaking"
+    };
+  }
+  if (/\b(stop|ruk|ruko|shut up|quiet|mute|bas|chup|स्टॉप|रुक)\b/.test(norm)) {
     return {
       intent: "stop",
       action: { type: "stop" },

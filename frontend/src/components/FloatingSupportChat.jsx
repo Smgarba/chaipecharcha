@@ -113,6 +113,11 @@ function FloatingSupportChat() {
       socket.off("support:ticket_created", onMsg);
     };
   }, [open, user, isAdmin, location.pathname]);
+  useEffect(() => {
+    const onCloseSupport = () => setOpen(false);
+    window.addEventListener("cpc:close-support", onCloseSupport);
+    return () => window.removeEventListener("cpc:close-support", onCloseSupport);
+  }, []);
   if (isAdmin || location.pathname.startsWith("/admin")) {
     return null;
   }
