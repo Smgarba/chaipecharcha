@@ -170,9 +170,9 @@ function normalizeRaw(input) {
 }
 
 // Fuzzy phonetic wake word matcher covering common Indian-English, 1-word & Hindi STT mishearings
-const WAKE_WORD_REGEX = /(?:^|\s)(?:(?:hey|hello|hi|he|hay|heyy|ok|okay|oye|sun|suno|a|eh)\s+)?(?:sip|ship|zip|seep|sep|tip|chip|seat|sic|sif|shep|sid|shib|skip|sup|sit|sippi|सिप|सीप|शिप)\b|\b(?:heysip|hesip|heyship|haysip|hisip|hellosip|heycip)\b/i;
-const STRICT_WAKE_PREFIX_REGEX = /(?:^|\s)(?:hey|hello|hi|he|hay|heyy|ok|okay|oye|sun|suno|eh)\s+(?:sip|ship|zip|seep|sep|tip|chip|seat|sic|sif|shep|sid|shib|skip|sup|sit|sippi|सिप|सीप|शिप)\b|\b(?:heysip|hesip|heyship|haysip|hisip|hellosip|heycip)\b/i;
-const HINDI_WAKE_REGEX = /(हे|हाय|हेलो|ओके|सुनो)\s*(सिप|सीप|शिप)/i;
+const WAKE_WORD_REGEX = /(?:^|\s)(?:(?:hey|hello|hi|he|hay|heyy|ok|okay|oye|sun|suno|a|eh)\s+)?(?:sip|ship|sirf|zip|seep|sep|tip|chip|seat|sic|sif|shep|sid|shib|skip|sup|sit|sippi|सिप|सीप|शिप|सिर्फ|सिर्फ़)\b|\b(?:heysip|hesip|heyship|haysip|hisip|hellosip|heycip|heysirf|hysirf|hisirf|haysirf|hellosirf)\b/i;
+const STRICT_WAKE_PREFIX_REGEX = /(?:^|\s)(?:hey|hello|hi|he|hay|heyy|ok|okay|oye|sun|suno|eh)\s+(?:sip|ship|sirf|zip|seep|sep|tip|chip|seat|sic|sif|shep|sid|shib|skip|sup|sit|sippi|सिप|सीप|शिप|सिर्फ|सिर्फ़)\b|\b(?:heysip|hesip|heyship|haysip|hisip|hellosip|heycip|heysirf|hysirf|hisirf|haysirf|hellosirf)\b/i;
+const HINDI_WAKE_REGEX = /(हे|हाय|हेलो|ओके|सुनो)\s*(सिप|सीप|शिप|सिर्फ|सिर्फ़)/i;
 
 export function getSiriGreeting(user) {
   const firstName = String(user?.fullName || "").trim().split(/\s+/)[0];
@@ -185,7 +185,7 @@ export function isWakePhrase(input) {
   const norm = normalizeRaw(input);
   if (!norm) return false;
   if (STRICT_WAKE_PREFIX_REGEX.test(norm) || HINDI_WAKE_REGEX.test(norm)) return true;
-  if (/^(hey|hello|hi|he|hay|a|ok|okay)?\s*(sip|ship|zip|seep|sep|sippi|सिप|सीप)$/.test(norm)) return true;
+  if (/^(hey|hello|hi|he|hay|a|ok|okay)?\s*(sip|ship|sirf|zip|seep|sep|sippi|सिप|सीप|शिप|सिर्फ|सिर्फ़)$/.test(norm)) return true;
   return false;
 }
 
@@ -204,8 +204,10 @@ export function extractCommandAfterWake(input) {
 
 export function stripWakeWord(input) {
   let text = normalizeRaw(input);
-  text = text.replace(/\b(?:heysip|hesip|heyship|haysip|hisip|hellosip|heycip)\b\s*/i, "").trim();
-  text = text.replace(/^(?:(?:hey|hello|hi|he|hay|heyy|ok|okay|oye|sun|suno|eh)\s+)?(?:sip|ship|zip|seep|sep|tip|chip|seat|sic|sif|shep|sid|shib|skip|sup|sit|sippi|सिप|सीप|शिप)\b\s*/i, "").trim();
+  text = text.replace(/\b(?:heysip|hesip|heyship|haysip|hisip|hellosip|heycip|heysirf|hysirf|hisirf|haysirf|hellosirf)\b\s*/i, "").trim();
+  // Preserve "sirf online" so company_online intent still matches
+  if (/^sirf\s+online\b/i.test(text)) return text;
+  text = text.replace(/^(?:(?:hey|hello|hi|he|hay|heyy|ok|okay|oye|sun|suno|eh)\s+)?(?:sip|ship|sirf|zip|seep|sep|tip|chip|seat|sic|sif|shep|sid|shib|skip|sup|sit|sippi|सिप|सीप|शिप|सिर्फ|सिर्फ़)\b\s*/i, "").trim();
   if (WAKE_WORD_REGEX.test(text) && text.split(" ").length <= 2) {
     text = text.replace(HINDI_WAKE_REGEX, "").trim();
   }

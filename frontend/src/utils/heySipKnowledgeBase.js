@@ -405,7 +405,7 @@ export function matchIdentityOrCompany(norm, storeSettings = {}) {
       stateAfter: "speaking"
     };
   }
-  if (/\b(aapka kaam|aap kya kar sakte|tum kya kar sakte|what can you do|kya kaam karte|features kya)\b/.test(norm)) {
+  if (/\b(aapka kaam|aapka kam|aap kya kar sakte|tum kya kar sakte|what can you do|kya kaam karte|kya kam karte|features kya)\b/.test(norm)) {
     return {
       intent: "identity_capabilities",
       reply: "Main customers ko menu, products, pricing, services aur ordering process mein help karta hoon.",
@@ -447,7 +447,7 @@ export function matchIdentityOrCompany(norm, storeSettings = {}) {
       stateAfter: "speaking"
     };
   }
-  if (/\b(favourite kaam|favorite kaam|pasandida kaam)\b/.test(norm)) {
+  if (/\b(favourite kaam|favourite kam|favorite kaam|favorite kam|pasandida kaam|pasandida kam)\b/.test(norm)) {
     return {
       intent: "identity_fav_work",
       reply: "Customers ki help karna aur unki chai wali cravings ko easy banana!",
@@ -519,7 +519,7 @@ export function matchIdentityOrCompany(norm, storeSettings = {}) {
       stateAfter: "speaking"
     };
   }
-  if (/\b(company kya karti|aapki company kya karti|business kya hai|what does your company do|kya kaam karti)\b/.test(norm)) {
+  if (/\b(company kya karti|aapki company kya karti|business kya hai|what does your company do|kya kaam karti|kya kam karti)\b/.test(norm)) {
     return {
       intent: "company_what",
       reply: "Hum customers ko chai aur snacks order karne ki online facility provide karte hain.",
@@ -694,7 +694,7 @@ export function matchSmallTalk(norm) {
   if (/\b(i am fine|im fine|i am good|im good|main theek|main thik|theek hoon|thik hoon|badhiya hoon|mast hoon)\b/.test(norm)) {
     return { intent: "smalltalk_fine", reply: "Ye sunkar achha laga! Toh bataiye, aaj chai ho jaye?", stateAfter: "speaking" };
   }
-  if (/\b(i am bored|im bored|bored|bore ho raha|bore ho rahi|boring|man nahi lag raha)\b/.test(norm)) {
+  if (/\b(i am bored|im bored|i am bore|im bore|i am bor|im bor|bored|bore ho raha|bore ho rahi|bor ho raha|bor ho rahi|bore|bor|boring|man nahi lag raha)\b/.test(norm)) {
     return { intent: "smalltalk_bored", reply: "Toh chaliye thodi Chai Pe Charcha karte hain! Kuch interesting baat karein?", stateAfter: "speaking" };
   }
   if (/\b(i am tired|im tired|thak gaya|thak gayi|tired|sleepy|neend aa rahi)\b/.test(norm)) {
