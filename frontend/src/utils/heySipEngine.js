@@ -1,6 +1,15 @@
 // Hey Sip — Pure JavaScript Command-Based Voice Engine (₹0 free, zero paid LLM)
 // Dynamically matches live catalog `menuItems`, `publicCoupons`, and `storeSettings`.
 
+import {
+  matchIdentityOrCompany,
+  matchIppKnowledge,
+  matchOffTopicRefusal,
+  matchSmallTalk,
+  matchWakeCheckPhrase,
+  UNCONFIRMED_INFO_REPLY
+} from "./heySipKnowledgeBase.js";
+
 export const HEY_SIP_QUICK_CHIPS = [
   "Chai dikhao",
   "Snacks dikhao",
@@ -139,15 +148,10 @@ const STRICT_WAKE_PREFIX_REGEX = /(?:^|\s)(?:hey|hello|hi|he|hay|heyy|ok|okay|oy
 const HINDI_WAKE_REGEX = /(हे|हाय|हेलो|ओके|सुनो)\s*(सिप|सीप|शिप)/i;
 
 export function getSiriGreeting(user) {
-  const hour = new Date().getHours();
-  let timeWord = "Hello";
-  if (hour >= 5 && hour < 12) timeWord = "Good morning";
-  else if (hour >= 12 && hour < 17) timeWord = "Good afternoon";
-  else if (hour >= 17 && hour < 22) timeWord = "Good evening";
   const firstName = String(user?.fullName || "").trim().split(/\s+/)[0];
   return firstName
-    ? `${timeWord} ${firstName}! Main aapki kaise help kar sakta hoon?`
-    : `${timeWord}! Main aapki kaise help kar sakta hoon?`;
+    ? `Ji ${firstName}, boliye! Main sun raha hoon.`
+    : "Ji, boliye! Main sun raha hoon.";
 }
 
 export function isWakePhrase(input) {
@@ -454,19 +458,42 @@ export function parseHeySipCommand(rawText, ctx = {}) {
     // If user spoke a completely new command instead of yes/no, fall through and clear pending
   }
 
-  // 2) Category A: Basic Commands
+  // 2) Category A: Basic Commands + Wake Check
+  const wakeCheck = matchWakeCheckPhrase(norm);
+  if (wakeCheck) return wakeCheck;
+
+  // "Stop listening" (blueprint exact reply — returns to quiet standby)
+  if (/\b(stop listening|sunna band karo|listen band)\b/.test(norm)) {
+    return {
+      intent: "stop",
+      action: { type: "stop" },
+      clearPending: true,
+      reply: "Theek hai! Jab zaroorat ho, mujhe dobara bula lena.",
+      stateAfter: "idle"
+    };
+  }
+
   // Full close-all (closes Hey Sip HUD, panel, recognition, support chat, and open drawers)
   const isTimingQuestion = /\b(time|timing|timings|kab|hours|open time|close time)\b/.test(norm);
   if (
     !isTimingQuestion &&
-    (/\b(close|close ho jao|close kar do|close kardo|close everything|close all|close sip|close assistant|close support|band ho jao|pura band|poora band|sab band|sab kuch band|band kardo|band kar do|exit|quit|shutdown|shut down|bye|bye sip|good bye|goodbye|hide|chup ho jao|so jao|chale jao|bhaag jao)\b/.test(norm) ||
-      /(बंद|बंद हो जाओ|बंद करो|बाय)/.test(norm))
+    (/\b(close|close ho jao|close kar do|close kardo|close everything|close all|close sip|close assistant|close support|band ho jao|pura band|poora band|sab band|sab kuch band|band kardo|band kar do|exit|quit|shutdown|shut down|hide|chup ho jao|so jao|chale jao|bhaag jao)\b/.test(norm) ||
+      /(बंद|बंद हो जाओ|बंद करो)/.test(norm))
   ) {
     return {
       intent: "close_all",
       action: { type: "close_all" },
       clearPending: true,
       reply: "Theek hai, sab close kar diya. Bye!",
+      stateAfter: "idle"
+    };
+  }
+  if (/\b(bye|bye sip|good bye|goodbye|alvida|tata)\b/.test(norm) || /(बाय)/.test(norm)) {
+    return {
+      intent: "close_all",
+      action: { type: "close_all" },
+      clearPending: true,
+      reply: "Bye! Phir milenge, Chai Pe Charcha par!",
       stateAfter: "idle"
     };
   }
@@ -483,7 +510,7 @@ export function parseHeySipCommand(rawText, ctx = {}) {
       intent: "stop",
       action: { type: "stop" },
       clearPending: true,
-      reply: "Theek hai, main ruk gaya. Zarurat ho toh 'Hey Sip' boliye ya mic dabaiye.",
+      reply: "Theek hai! Jab zaroorat ho, mujhe dobara bula lena.",
       stateAfter: "idle"
     };
   }
@@ -503,18 +530,11 @@ export function parseHeySipCommand(rawText, ctx = {}) {
       stateAfter: "speaking"
     };
   }
-  if (/\b(thank you|thanks|shukriya|dhanyawad|dhanyavad|thnx|ty|धन्यवाद|शुक्रिया)\b/.test(norm)) {
-    return {
-      intent: "thanks",
-      reply: "Aapka swagat hai! Chai Pe Charcha par order karne ke liye dhanyawad. Garma-garam chai enjoy kijiye!",
-      stateAfter: "speaking"
-    };
-  }
-  if (/\b(help|madad|kya kar sakte|commands|guide|kaise use|मदद)\b/.test(norm)) {
+  if (/\b(help|madad|commands|guide|kaise use|मदद)\b/.test(norm)) {
     return {
       intent: "help",
       action: { type: "show_help" },
-      reply: "Aap bol sakte hain: 'Chai dikhao', 'Ek adrak chai add karo', 'Cart dikhao', 'Show offers', 'Track my order', ya 'Delivery timings kya hain'.",
+      reply: "Main aapko hamari company, menu, products, IPP program, aur ordering process mein help kar sakta hoon.",
       stateAfter: "speaking"
     };
   }
@@ -531,6 +551,58 @@ export function parseHeySipCommand(rawText, ctx = {}) {
       intent: "go_home",
       action: { type: "go_home" },
       reply: "Home page khol diya hai.",
+      stateAfter: "speaking"
+    };
+  }
+
+  // 2b) Strict Off-Topic Refusals (Weather, News, Sports, Politics, Finance, GK)
+  const offTopic = matchOffTopicRefusal(norm);
+  if (offTopic) return offTopic;
+
+  // 2c) IPP Influencer Partnership Program (official rules — never claim 1%+1%=2% on single order)
+  const ipp = matchIppKnowledge(norm);
+  if (ipp) return ipp;
+
+  // 2d) Assistant Identity & Company Info
+  const companyInfo = matchIdentityOrCompany(norm, storeSettings);
+  if (companyInfo) return companyInfo;
+
+  // 2e) Friendly Normal Conversation / Small Talk
+  const smallTalk = matchSmallTalk(norm);
+  if (smallTalk) return smallTalk;
+
+  // 2f) Blueprint live menu helpers (cheapest chai, chai mood, chai price generic)
+  if (/\b(sabse sasti chai|cheapest chai|lowest price chai|kam price wali chai|sasti chai|budget chai)\b/.test(norm)) {
+    const chais = menuItems.filter(
+      (m) => m.isAvailable && (normalizeRaw(m.category).includes("chai") || normalizeRaw(m.name).includes("chai"))
+    );
+    if (chais.length === 0) {
+      return { intent: "cheapest_chai", reply: UNCONFIRMED_INFO_REPLY, stateAfter: "speaking" };
+    }
+    const sorted = [...chais].sort((a, b) => getEffectivePrice(a) - getEffectivePrice(b));
+    const lowest = sorted[0];
+    return {
+      intent: "cheapest_chai",
+      action: { type: "search_and_highlight", query: lowest.name, product: lowest },
+      lastProduct: lowest,
+      pendingConfirmation: { type: "add_last_product", product: lowest, qty: 1, label: `Add ${lowest.name} to cart?` },
+      reply: `Available menu mein sabse sasti chai ${lowest.name} hai — ${formatRupee(getEffectivePrice(lowest))}. Kya ise cart mein add kar doon?`,
+      stateAfter: "speaking"
+    };
+  }
+  if (/\b(mujhe chai peeni|chai peeni hai|chai pini hai|chai ka mood|chai suggest|koi chai suggest)\b/.test(norm)) {
+    const chaiCat = menuItems.find((m) => normalizeRaw(m.category).includes("chai"))?.category || "All";
+    return {
+      intent: "chai_mood",
+      action: { type: "filter_category", category: chaiCat },
+      reply: "Wah! Chai ka mood ban gaya. Chaliye, hamara menu dekhte hain!",
+      stateAfter: "speaking"
+    };
+  }
+  if (/^(chai ki price kya hai|chai ki price|chai price|chai rate)$/.test(norm)) {
+    return {
+      intent: "generic_chai_price",
+      reply: "Aap jis chai ka naam batayenge, main uski current price check karunga.",
       stateAfter: "speaking"
     };
   }
@@ -559,7 +631,10 @@ export function parseHeySipCommand(rawText, ctx = {}) {
   }
 
   if (/\b(delivery charge|delivery charges|delivery fee|shipping|delivery kitni|kitna charge|charge kya|charges kitne|free delivery)\b/.test(norm)) {
-    const fee = storeSettings?.deliveryFee ?? 20;
+    if (storeSettings?.deliveryFee === undefined || storeSettings?.deliveryFee === null) {
+      return { intent: "delivery_charges", reply: UNCONFIRMED_INFO_REPLY, stateAfter: "speaking" };
+    }
+    const fee = storeSettings.deliveryFee;
     const freeAbove = storeSettings?.freeDeliveryAbove;
     const freeMsg = freeAbove ? ` Aur ₹${freeAbove} se upar free delivery milti hai.` : "";
     return {

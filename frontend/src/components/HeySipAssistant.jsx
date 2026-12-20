@@ -32,8 +32,8 @@ import {
 } from "../utils/heySipEngine.js";
 
 const POS_STORAGE_KEY = "cpc_heysip_orb_pos_v1";
-const ACTIVE_SESSION_MS = 18000;
-const HUD_AUTO_HIDE_MS = 5500;
+const ACTIVE_SESSION_MS = 8000; // Auto-close active command session after 8 seconds of silence
+const HUD_AUTO_HIDE_MS = 400;
 const ORB_SIZE = 54;
 
 const STATE_META = {
@@ -223,6 +223,7 @@ export function HeySipAssistant({
   const rollingBufferRef = useRef({ text: "", at: 0 });
   const lastHandledRef = useRef({ text: "", at: 0 });
   const permDeniedRef = useRef(false);
+  const retryAttemptsRef = useRef(0);
   const listEndRef = useRef(null);
   const startEngineRef = useRef(null);
   const handleCommandRef = useRef(null);
@@ -337,8 +338,14 @@ export function HeySipAssistant({
   }, []);
 
   const scheduleRestart = useCallback(
-    (delayMs = 260) => {
+    (delayMs) => {
       if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
+      // Controlled retry backoff: 260ms -> 600ms -> 1200ms -> 2400ms (capped)
+      const attempt = retryAttemptsRef.current;
+      const computedDelay =
+        typeof delayMs === "number"
+          ? delayMs
+          : Math.min(2400, Math.round(260 * Math.pow(1.8, attempt)));
       restartTimerRef.current = setTimeout(() => {
         if (
           wakeModeRef.current &&
@@ -349,7 +356,7 @@ export function HeySipAssistant({
         ) {
           startEngineRef.current?.();
         }
-      }, delayMs);
+      }, computedDelay);
     },
     [isHiddenRoute]
   );
@@ -538,6 +545,9 @@ export function HeySipAssistant({
           navigate("/");
           window.scrollTo({ top: 0, behavior: "smooth" });
           break;
+        case "navigate_ipp":
+          navigate("/influencer-partnership");
+          break;
         case "show_help":
           setOpen(true);
           setShowGuide(true);
@@ -709,6 +719,7 @@ export function HeySipAssistant({
     rec.maxAlternatives = 5;
 
     rec.onstart = () => {
+      retryAttemptsRef.current = 0;
       isRecognizingRef.current = true;
       setMicActive(true);
       setMicError("");
@@ -848,7 +859,8 @@ export function HeySipAssistant({
         !isSpeakingRef.current &&
         !document.hidden
       ) {
-        scheduleRestart(240);
+        retryAttemptsRef.current = Math.min(5, retryAttemptsRef.current + 1);
+        scheduleRestart();
       } else if (!isSpeakingRef.current) {
         setSipState("idle");
       }
