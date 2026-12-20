@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthModal } from "./components/AuthModal.jsx";
 import { BrandedLoader } from "./components/BrandLogo.jsx";
 import { FloatingSupportChat } from "./components/FloatingSupportChat.jsx";
+import { HeySipAssistant } from "./components/HeySipAssistant.jsx";
 import { Navbar } from "./components/Navbar.jsx";
 import { OrderStatusSidebar } from "./components/OrderStatusSidebar.jsx";
 import { PushPermissionPrompt } from "./components/PushPermissionPrompt.jsx";
@@ -211,6 +212,18 @@ function AppShell() {
     onOpenAuth={() => setAuthModalOpen(true)}
   />
       <PushPermissionPrompt />
+      <HeySipAssistant
+        cart={cart}
+        setCart={setCart}
+        setCartOpen={setCartOpen}
+        setSearchQuery={setSearchQuery}
+        setOrderSidebarOpen={setOrderSidebarOpen}
+        onOpenWallet={(tab = "wallet") => {
+          setWalletInitialTab(tab);
+          setWalletOpen(true);
+        }}
+        onOpenAuth={() => setAuthModalOpen(true)}
+      />
       <FloatingSupportChat />
       <LocationPickerModal />
     </div>;

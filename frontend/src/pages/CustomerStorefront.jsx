@@ -247,6 +247,25 @@ function CustomerStorefront({
     const set = new Set(menuItems.map((m) => m.category));
     return ["All", ...Array.from(set)];
   }, [menuItems]);
+  useEffect(() => {
+    const onHeySipFilter = (e) => {
+      const detail = e?.detail || {};
+      if (detail.category) {
+        setSelectedCategory(detail.category);
+        setOnlyBestSellers(false);
+        setSelectedSlotFilter("All Slots");
+      }
+      if (typeof detail.search === "string") {
+        setSearchQuery(detail.search);
+      }
+      const el = document.getElementById("menu-catalog");
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    };
+    window.addEventListener("cpc:heysip-filter", onHeySipFilter);
+    return () => window.removeEventListener("cpc:heysip-filter", onHeySipFilter);
+  }, [setSearchQuery]);
   const filteredMenu = useMemo(() => {
     return menuItems.filter((item) => {
       if (selectedCategory !== "All" && item.category !== selectedCategory) return false;

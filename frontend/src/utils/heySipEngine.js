@@ -1,0 +1,1020 @@
+// Hey Sip — Pure JavaScript Command-Based Voice Engine (₹0 free, zero paid LLM)
+// Dynamically matches live catalog `menuItems`, `publicCoupons`, and `storeSettings`.
+
+export const HEY_SIP_QUICK_CHIPS = [
+  "Chai dikhao",
+  "Snacks dikhao",
+  "Show offers",
+  "Cart dikhao",
+  "Track my order",
+  "Delivery timings kya hain?"
+];
+
+export const HEY_SIP_COMMAND_GROUPS = [
+  {
+    id: "basic",
+    title: "Basic",
+    commands: [
+      "Hey Sip / Hello Sip",
+      "Stop / Cancel",
+      "Go back / Go home",
+      "Help me / Repeat / Thank you"
+    ]
+  },
+  {
+    id: "menu",
+    title: "Menu",
+    commands: [
+      "Open menu / Show all items",
+      "Chai dikhao / Snacks dikhao",
+      "Cold drinks dikhao",
+      "Search <item> / Kya available hai?"
+    ]
+  },
+  {
+    id: "product",
+    title: "Product (Live Catalog)",
+    commands: [
+      "<Product> dikhao",
+      "Ek / do <product> add karo",
+      "Iski price kya hai? / Details batao",
+      "Next / Previous product dikhao"
+    ]
+  },
+  {
+    id: "cart",
+    title: "Cart",
+    commands: [
+      "Cart dikhao / Total batao",
+      "Increase / Decrease quantity",
+      "Remove <product>",
+      "Clear cart (asks confirmation)"
+    ]
+  },
+  {
+    id: "orders",
+    title: "Orders",
+    commands: [
+      "Checkout / Place my order (confirms)",
+      "Track my order / Order status batao",
+      "My previous orders dikhao",
+      "Order details batao"
+    ]
+  },
+  {
+    id: "info",
+    title: "Offers & Info",
+    commands: [
+      "Show offers / Koi coupon hai?",
+      "Delivery charges kitne hain?",
+      "Minimum order / Delivery timings",
+      "Kya Indore mein delivery available hai?"
+    ]
+  }
+];
+
+const QTY_WORDS = [
+  { words: ["ek", "एक", "one", "single", "1"], value: 1 },
+  { words: ["do", "दो", "two", "double", "2"], value: 2 },
+  { words: ["teen", "तीन", "three", "3"], value: 3 },
+  { words: ["char", "chaar", "चार", "four", "4"], value: 4 },
+  { words: ["paanch", "panch", "पांच", "पाँच", "five", "5"], value: 5 },
+  { words: ["chhe", "che", "छह", "six", "6"], value: 6 },
+  { words: ["saat", "सात", "seven", "7"], value: 7 },
+  { words: ["aath", "आठ", "eight", "8"], value: 8 },
+  { words: ["nau", "नौ", "nine", "9"], value: 9 },
+  { words: ["das", "दस", "ten", "10"], value: 10 }
+];
+
+const TOKEN_ALIASES = {
+  tea: "chai",
+  adrak: "ginger",
+  ginger: "adrak",
+  samose: "samosa",
+  samosas: "samosa",
+  chais: "chai",
+  coffees: "coffee",
+  drinks: "drink",
+  snacks: "snack",
+  buns: "bun",
+  maska: "maska",
+  maggie: "maggi",
+  pohas: "poha",
+  kulhads: "kulhad",
+  elaichi: "elaichi",
+  cardamom: "elaichi",
+  kesar: "kesar",
+  saffron: "kesar",
+  flasks: "flask",
+  thanda: "cold",
+  garam: "hot"
+};
+
+const STOP_WORDS = new Set([
+  "hey", "hello", "hi", "sip", "bhai", "please", "plz", "zara", "thoda",
+  "dikhao", "dikha", "dikhaiye", "show", "open", "kholo", "khol", "batao", "bata", "bataiye",
+  "karo", "kar", "kardo", "do", "de", "dijiye", "lagao", "daalo", "dalo",
+  "mein", "me", "mai", "my", "mera", "meri", "mere", "cart", "bag", "basket",
+  "add", "remove", "hatao", "hata", "nikalo", "delete", "from", "to", "into", "in",
+  "hai", "hain", "kya", "kitna", "kitni", "kitne", "ka", "ki", "ke", "ko", "se", "par", "pe",
+  "is", "this", "that", "iski", "iska", "iske", "it", "ise", "isko", "ye", "yeh", "wo",
+  "price", "rate", "cost", "daam", "dam", "details", "detail", "info", "about",
+  "item", "items", "product", "products", "all", "sab", "sabhi", "available", "menu", "search", "find", "dhundo",
+  "please", "mujhe", "humko", "chahiye", "want", "need", "for", "and", "aur", "ya", "or", "the", "a", "an",
+  "order", "orders", "wali", "wala", "wale", "one", "ek", "teen", "char", "chaar", "paanch", "panch"
+]);
+
+function normalizeRaw(input) {
+  return String(input || "")
+    .toLowerCase()
+    .replace(/[\u2018\u2019'`]/g, "")
+    .replace(/[!?.,;:|/\\()[\]{}"“”।]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function stripWakeWord(input) {
+  let text = normalizeRaw(input);
+  text = text.replace(/^(hey|hello|hi|he|ok|okay)\s+(sip|ship|zip|siri sip|hey sip)\b\s*/i, "").trim();
+  return text;
+}
+
+export function extractQuantity(text) {
+  const tokens = normalizeRaw(text).split(" ").filter(Boolean);
+  for (const tok of tokens) {
+    if (/^\d+$/.test(tok)) {
+      const n = parseInt(tok, 10);
+      if (n >= 1 && n <= 20) return n;
+    }
+    for (const entry of QTY_WORDS) {
+      if (entry.words.includes(tok)) {
+        // Avoid treating "kar do" or "bata do" or "add kar do" as quantity 2
+        if (tok === "do") {
+          const idx = tokens.indexOf("do");
+          const prev = idx > 0 ? tokens[idx - 1] : "";
+          const next = idx < tokens.length - 1 ? tokens[idx + 1] : "";
+          if (["kar", "bata", "dikha", "de", "hat", "hata", "khol", "lag", "daal", "dal", "clear", "open", "send", "cancel", "stop", "please", "order"].includes(prev)) {
+            continue;
+          }
+          if (idx === tokens.length - 1 && !["add", "daal", "dal", "chahiye", "plate", "cup"].includes(next)) {
+            // Trailing "do" in Hinglish usually means "give/please do" unless preceded by a quantity cue
+            continue;
+          }
+        }
+        return entry.value;
+      }
+    }
+  }
+  return null;
+}
+
+function singularize(token) {
+  const t = TOKEN_ALIASES[token] || token;
+  if (t.length > 4 && t.endsWith("es") && !t.endsWith("ches")) {
+    const base = t.slice(0, -1);
+    return TOKEN_ALIASES[base] || base;
+  }
+  if (t.length > 3 && t.endsWith("s") && !t.endsWith("ss")) {
+    return t.slice(0, -1);
+  }
+  return t;
+}
+
+function getEffectiveTokens(text) {
+  const raw = normalizeRaw(text).split(" ").filter(Boolean);
+  const out = [];
+  for (const tok of raw) {
+    if (STOP_WORDS.has(tok)) continue;
+    if (/^\d+$/.test(tok)) continue;
+    out.push(tok);
+  }
+  return out;
+}
+
+function getEffectivePrice(item) {
+  if (!item) return 0;
+  const firstVariant = Array.isArray(item.variants) && item.variants[0];
+  return Number(item.price || 0) + Number(firstVariant?.priceDelta || 0);
+}
+
+function scoreMenuItem(item, queryNorm, queryTokens) {
+  const nameNorm = normalizeRaw(item.name);
+  const descNorm = normalizeRaw(item.description || "");
+  const catNorm = normalizeRaw(item.category || "");
+  const nameTokens = nameNorm.split(" ").filter(Boolean);
+  const nameCanon = nameTokens.map(singularize);
+  const catCanon = catNorm.split(" ").filter(Boolean).map(singularize);
+  const descCanon = descNorm.split(" ").filter(Boolean).map(singularize);
+
+  let score = 0;
+
+  // Exact full name inside query (strongest signal!)
+  if (nameNorm && queryNorm.includes(nameNorm)) {
+    score += 120 + nameNorm.length;
+  }
+
+  // Query itself (stripped) matches full name
+  const cleanedQuery = queryTokens.join(" ");
+  if (cleanedQuery && cleanedQuery.length >= 3 && nameNorm.includes(cleanedQuery)) {
+    score += 75;
+  }
+
+  let matchedTokens = 0;
+  for (const rawTok of queryTokens) {
+    const tok = singularize(rawTok);
+    const alias = TOKEN_ALIASES[tok];
+    if (nameCanon.includes(tok) || (alias && nameCanon.includes(alias))) {
+      score += 34;
+      matchedTokens++;
+    } else if (nameTokens.some((nt) => nt.startsWith(tok) && tok.length >= 3)) {
+      score += 22;
+      matchedTokens++;
+    } else if (catCanon.includes(tok) || (alias && catCanon.includes(alias))) {
+      score += 12;
+      matchedTokens++;
+    } else if (descCanon.includes(tok) || (alias && descCanon.includes(alias))) {
+      score += 7;
+    } else if (tok === "masala" && nameNorm.includes("kulhad")) {
+      // Gentle alias when no dedicated masala chai exists in catalog
+      score += 14;
+    } else if (tok === "ginger" && nameNorm.includes("adrak")) {
+      score += 34;
+      matchedTokens++;
+    } else if (tok === "adrak" && nameNorm.includes("ginger")) {
+      score += 34;
+      matchedTokens++;
+    } else if (tok === "cold" && (catNorm.includes("cold") || nameNorm.includes("cold") || nameNorm.includes("iced"))) {
+      score += 24;
+      matchedTokens++;
+    }
+  }
+
+  // Bonus if all query tokens matched the product name/category
+  if (queryTokens.length > 0 && matchedTokens === queryTokens.length) {
+    score += 20;
+  }
+
+  // Slight tie-breaker for best sellers & available items
+  if (score > 0 && item.isAvailable) score += 2;
+  if (score > 0 && item.isBestSeller) score += 1;
+
+  return score;
+}
+
+export function findMatchingProducts(text, menuItems = []) {
+  if (!Array.isArray(menuItems) || menuItems.length === 0) return [];
+  const norm = normalizeRaw(text);
+  const queryTokens = getEffectiveTokens(text);
+  if (queryTokens.length === 0) return [];
+
+  const scored = menuItems
+    .map((item) => ({ item, score: scoreMenuItem(item, norm, queryTokens) }))
+    .filter((x) => x.score >= 22)
+    .sort((a, b) => b.score - a.score);
+
+  return scored;
+}
+
+function findMatchingCategory(text, menuItems = []) {
+  const norm = normalizeRaw(text);
+  const categories = Array.from(new Set((menuItems || []).map((m) => m.category).filter(Boolean)));
+  if (categories.length === 0) return null;
+
+  // Explicit category keyword groups
+  const wantChai = /\b(chai|tea|chay|चाय)\b/.test(norm);
+  const wantSnacks = /\b(snack|snacks|nashta|nasta|khana|food|bite|bites|स्नैक्स|नाश्ता)\b/.test(norm);
+  const wantCold = /\b(cold|cool|iced|chill|thanda|shake|coffee|drink|drinks|beverage|beverages|कोल्ड|ठंडा)\b/.test(norm);
+  const wantCombo = /\b(combo|combos|flask|hostel|squad|bundle|कॉम्बो)\b/.test(norm);
+
+  for (const cat of categories) {
+    const c = normalizeRaw(cat);
+    if (norm.includes(c)) return cat;
+    if (wantChai && (c.includes("chai") || c.includes("tea"))) return cat;
+    if (wantSnacks && (c.includes("snack") || c.includes("food") || c.includes("nashta") || c.includes("bite"))) return cat;
+    if (wantCold && (c.includes("cold") || c.includes("drink") || c.includes("coffee") || c.includes("shake") || c.includes("beverage"))) return cat;
+    if (wantCombo && (c.includes("combo") || c.includes("flask") || c.includes("hostel") || c.includes("squad"))) return cat;
+  }
+  return null;
+}
+
+function findMatchingCartItem(text, cart = []) {
+  if (!Array.isArray(cart) || cart.length === 0) return null;
+  const menuItemsInCart = cart.map((line) => line.menuItem).filter(Boolean);
+  const matches = findMatchingProducts(text, menuItemsInCart);
+  if (matches.length === 0) return null;
+  const targetId = matches[0].item.id;
+  return cart.find((line) => line.menuItem?.id === targetId) || null;
+}
+
+function getAlternatives(item, menuItems = []) {
+  const sameCat = menuItems.filter((m) => m.isAvailable && m.id !== item.id && m.category === item.category);
+  const pool = sameCat.length > 0 ? sameCat : menuItems.filter((m) => m.isAvailable && m.id !== item.id);
+  return pool.slice(0, 3);
+}
+
+function isAffirmative(norm) {
+  return /^(haan|han|ha|yes|yeah|yep|yup|sure|ok|okay|confirm|kar do|kardo|daal do|add kar do|add karo|haan add karo|haan kar do|ji|bilkul|done|proceed|हाँ|हां|जी)\b/.test(norm);
+}
+
+function isNegative(norm) {
+  return /^(nahi|nah|no|nope|cancel|mat karo|rehnedo|rehne do|stop|chhodo|never mind|not now|नहीं|ना)\b/.test(norm);
+}
+
+function isPronounRef(norm) {
+  return /\b(iski|iska|iske|is product|this product|this item|ise|isko|it|ye|yeh|this)\b/.test(norm);
+}
+
+function formatRupee(n) {
+  return `₹${Number(n || 0).toFixed(0)}`;
+}
+
+/**
+ * Parse a spoken or typed command into a structured action for HeySipAssistant.
+ */
+export function parseHeySipCommand(rawText, ctx = {}) {
+  const {
+    menuItems = [],
+    cart = [],
+    publicCoupons = [],
+    storeSettings = {},
+    lastProduct = null,
+    lastMatchedProducts = [],
+    lastProductIdx = 0,
+    pendingConfirmation = null,
+    lastResponse = "",
+    user = null
+  } = ctx;
+
+  const original = normalizeRaw(rawText);
+  if (!original) {
+    return {
+      intent: "empty",
+      reply: "Kuch sunai nahi diya. Mic dabakar ya type karke dobara boliye.",
+      stateAfter: "idle"
+    };
+  }
+
+  // Pure wake word
+  if (/^(hey|hello|hi|he|ok|okay)\s+(sip|ship|zip)$/.test(original) || original === "sip") {
+    return {
+      intent: "wake",
+      reply: "Hello! Bataiye, kya chahiye?",
+      stateAfter: "listening",
+      listenNext: true
+    };
+  }
+
+  const norm = stripWakeWord(original);
+  const qty = extractQuantity(norm);
+  const effectiveQty = qty || 1;
+
+  // 1) Handle Pending Confirmation (Multi-turn safety!)
+  if (pendingConfirmation) {
+    if (isAffirmative(norm)) {
+      if (pendingConfirmation.type === "clear_cart") {
+        return {
+          intent: "confirm_clear_cart",
+          action: { type: "clear_cart" },
+          clearPending: true,
+          reply: "Theek hai, aapka cart clear kar diya gaya hai.",
+          stateAfter: "speaking"
+        };
+      }
+      if (pendingConfirmation.type === "checkout" || pendingConfirmation.type === "place_order") {
+        return {
+          intent: "confirm_checkout",
+          action: { type: "open_checkout" },
+          clearPending: true,
+          reply: "Badhiya! Checkout drawer khol diya hai. Apna address aur payment mode check karke order confirm kar lijiye.",
+          stateAfter: "speaking"
+        };
+      }
+      if (pendingConfirmation.type === "add_last_product" && pendingConfirmation.product) {
+        const p = pendingConfirmation.product;
+        const addQty = qty || pendingConfirmation.qty || 1;
+        return {
+          intent: "add_to_cart",
+          action: { type: "add_to_cart", product: p, qty: addQty },
+          lastProduct: p,
+          clearPending: true,
+          reply: `Done! ${addQty} ${p.name} cart mein add kar ${addQty > 1 ? "diye" : "diya"} hai (${formatRupee(getEffectivePrice(p) * addQty)}).`,
+          stateAfter: "speaking"
+        };
+      }
+    } else if (isNegative(norm)) {
+      return {
+        intent: "cancel_confirmation",
+        clearPending: true,
+        reply: "Theek hai, cancel kar diya. Aur koi madad chahiye?",
+        stateAfter: "speaking"
+      };
+    }
+    // If user spoke a completely new command instead of yes/no, fall through and clear pending
+  }
+
+  // 2) Category A: Basic Commands
+  if (/\b(stop|ruk|ruko|band karo|shut up|quiet|mute|bas|chup|स्टॉप|रुक)\b/.test(norm)) {
+    return {
+      intent: "stop",
+      action: { type: "stop" },
+      clearPending: true,
+      reply: "Theek hai, main ruk gaya. Zarurat ho toh 'Hey Sip' boliye ya mic dabaiye.",
+      stateAfter: "idle"
+    };
+  }
+  if (/\b(cancel|never mind|chhodo|rahne do|rehne do|कैंसल)\b/.test(norm)) {
+    return {
+      intent: "cancel",
+      clearPending: true,
+      reply: "Cancel kar diya gaya. Bataiye ab kya karein?",
+      stateAfter: "idle"
+    };
+  }
+  if (/\b(repeat|dobara|phir se|fir se|again|sunai nahi)\b/.test(norm)) {
+    return {
+      intent: "repeat",
+      action: { type: "repeat" },
+      reply: lastResponse || "Abhi tak koi jawab nahi diya hai. Kuch poochhiye jaise 'Chai dikhao' ya 'Show offers'.",
+      stateAfter: "speaking"
+    };
+  }
+  if (/\b(thank you|thanks|shukriya|dhanyawad|dhanyavad|thnx|ty|धन्यवाद|शुक्रिया)\b/.test(norm)) {
+    return {
+      intent: "thanks",
+      reply: "Aapka swagat hai! Chai Pe Charcha par order karne ke liye dhanyawad. Garma-garam chai enjoy kijiye!",
+      stateAfter: "speaking"
+    };
+  }
+  if (/\b(help|madad|kya kar sakte|commands|guide|kaise use|मदद)\b/.test(norm)) {
+    return {
+      intent: "help",
+      action: { type: "show_help" },
+      reply: "Aap bol sakte hain: 'Chai dikhao', 'Ek adrak chai add karo', 'Cart dikhao', 'Show offers', 'Track my order', ya 'Delivery timings kya hain'.",
+      stateAfter: "speaking"
+    };
+  }
+  if (/\b(go back|back jao|peeche|piche|previous page|wapas jao)\b/.test(norm)) {
+    return {
+      intent: "go_back",
+      action: { type: "go_back" },
+      reply: "Pichhle page par ja rahe hain.",
+      stateAfter: "speaking"
+    };
+  }
+  if (/\b(go home|home|home page|ghar|main page|start page)\b/.test(norm)) {
+    return {
+      intent: "go_home",
+      action: { type: "go_home" },
+      reply: "Home page khol diya hai.",
+      stateAfter: "speaking"
+    };
+  }
+
+  // 3) Category F: Offers & Store Info (Live storeSettings + publicCoupons)
+  if (/\b(offer|offers|coupon|coupons|discount|promo|deal|deals|code|ऑफर|कूपन|छूट)\b/.test(norm)) {
+    const active = Array.isArray(publicCoupons) ? publicCoupons : [];
+    if (active.length === 0) {
+      return {
+        intent: "show_offers",
+        action: { type: "open_rewards" },
+        reply: "Abhi koi public coupon active nahi hai, par aap Wallet Coins aur Tapri Club se har order par savings kar sakte hain.",
+        stateAfter: "speaking"
+      };
+    }
+    const listText = active
+      .slice(0, 3)
+      .map((c) => `${c.code} (${c.description || (c.discountType === "percent" ? `${c.discountValue}% off` : `₹${c.discountValue} off`)})`)
+      .join(", ");
+    return {
+      intent: "show_offers",
+      action: { type: "show_offers", coupons: active.slice(0, 5) },
+      reply: `Abhi ${active.length} offer${active.length > 1 ? "s" : ""} active hain: ${listText}. Checkout par code apply kar sakte hain.`,
+      stateAfter: "speaking"
+    };
+  }
+
+  if (/\b(delivery charge|delivery charges|delivery fee|shipping|delivery kitni|kitna charge|charge kya|charges kitne|free delivery)\b/.test(norm)) {
+    const fee = storeSettings?.deliveryFee ?? 20;
+    const freeAbove = storeSettings?.freeDeliveryAbove;
+    const freeMsg = freeAbove ? ` Aur ₹${freeAbove} se upar free delivery milti hai.` : "";
+    return {
+      intent: "delivery_charges",
+      reply: `Standard delivery charge ₹${fee} hai.${freeMsg}`,
+      stateAfter: "speaking"
+    };
+  }
+
+  if (/\b(minimum order|min order|kam se kam|minimum kitna)\b/.test(norm)) {
+    const min = storeSettings?.minOrderSubtotal ?? 99;
+    return {
+      intent: "min_order",
+      reply: `Minimum order value ₹${min} hai.`,
+      stateAfter: "speaking"
+    };
+  }
+
+  if (/\b(delivery timing|delivery timings|timing|timings|open time|close time|kab tak|kab khulta|hours|time kya|समय|टाइमिंग)\b/.test(norm)) {
+    const open = storeSettings?.openTime || "10:00 PM";
+    const close = storeSettings?.closeTime || "4:00 AM";
+    return {
+      intent: "delivery_timings",
+      reply: `Chai Pe Charcha kitchen ka delivery time ${open} se ${close} tak hai.`,
+      stateAfter: "speaking"
+    };
+  }
+
+  if (/\b(indore|delivery available|area|areas|kaha delivery|kahan delivery|service area|deliver karte)\b/.test(norm)) {
+    const areas = Array.isArray(storeSettings?.serviceAreas) && storeSettings.serviceAreas.length > 0
+      ? storeSettings.serviceAreas.slice(0, 6).join(", ")
+      : "Vijay Nagar, Bhawarkuan, Sarafa, Palasia, LIG, aur Geeta Bhawan";
+    return {
+      intent: "indore_delivery",
+      reply: `Ji haan! Indore mein delivery available hai — ${areas} aur aas-paas ke areas mein.`,
+      stateAfter: "speaking"
+    };
+  }
+
+  if (/\b(contact|phone|number|helpline|support|whatsapp|call|email|संपर्क)\b/.test(norm)) {
+    const phone = storeSettings?.supportPhone || storeSettings?.upiPayeePhone || "";
+    const email = storeSettings?.supportEmail || "support@chaipecharcha.in";
+    return {
+      intent: "contact_info",
+      reply: `Aap right corner mein Support & FAQ button se live chat kar sakte hain${phone ? `, phone: ${phone}` : ""}, ya email karein: ${email}.`,
+      stateAfter: "speaking"
+    };
+  }
+
+  if (/\b(about|chai pe charcha kya|brand|who are you|tum kaun|apne baare|story)\b/.test(norm)) {
+    return {
+      intent: "about_brand",
+      reply: "Chai Pe Charcha — Powered by ITN, Indore ka late-night fresh kulhad chai, snacks aur Charcha Hub platform hai. Har cup garma-garam deliver hota hai!",
+      stateAfter: "speaking"
+    };
+  }
+
+  // 4) Category E: Orders
+  if (/\b(clear cart|empty cart|cart khali|bag khali|saaf karo|sab hatao|remove all)\b/.test(norm)) {
+    if (cart.length === 0) {
+      return {
+        intent: "cart_already_empty",
+        reply: "Aapka cart pehle se hi khali hai.",
+        stateAfter: "speaking"
+      };
+    }
+    return {
+      intent: "confirm_request_clear_cart",
+      pendingConfirmation: { type: "clear_cart", label: "Clear entire cart?" },
+      reply: `Kya aap sure hain ki cart ke sabhi ${cart.reduce((s, l) => s + l.qty, 0)} items hata doon? 'Haan' ya 'Nahi' boliye.`,
+      stateAfter: "speaking"
+    };
+  }
+
+  if (/\b(place my order|place order|order place|confirm order|order karo|checkout|proceed to checkout|pay now|payment karo|bill banao)\b/.test(norm)) {
+    if (cart.length === 0) {
+      return {
+        intent: "checkout_empty",
+        action: { type: "open_menu" },
+        reply: "Aapka cart abhi khali hai. Pehle koi chai ya snack add kar lijiye!",
+        stateAfter: "speaking"
+      };
+    }
+    const subtotal = cart.reduce((s, l) => s + l.unitPrice * l.qty, 0);
+    return {
+      intent: "confirm_request_checkout",
+      pendingConfirmation: { type: "checkout", label: `Proceed to checkout (${formatRupee(subtotal)})?` },
+      reply: `Aapke cart ka total ${formatRupee(subtotal)} hai. Kya checkout open kar doon? 'Haan' boliye proceed karne ke liye.`,
+      stateAfter: "speaking"
+    };
+  }
+
+  if (/\b(previous order|previous orders|past order|past orders|order history|purane order|puraane order|my orders|mere order)\b/.test(norm)) {
+    return {
+      intent: "previous_orders",
+      action: { type: "open_orders_page" },
+      reply: user
+        ? "Aapke pichhle orders aur invoices khol diye hain."
+        : "Orders dekhne ke liye pehle login kar lijiye — main Orders page khol raha hoon.",
+      stateAfter: "speaking"
+    };
+  }
+
+  if (/\b(track|order status|status batao|order kaha|order kahan|order detail|order details|mera order|rider kaha|delivery status)\b/.test(norm)) {
+    return {
+      intent: "track_order",
+      action: { type: "open_order_sidebar" },
+      reply: user
+        ? "Live order tracking sidebar khol diya hai. Yahan aapko kitchen status aur rider updates dikhenge."
+        : "Apna order track karne ke liye pehle login kar lijiye. Sidebar khol diya hai.",
+      stateAfter: "speaking"
+    };
+  }
+
+  // 5) Category D: Cart Inspection & Qty Adjustments
+  if (/\b(cart total|total batao|bill kitna|kitna hua|total kitna|amount batao|total amount|total price)\b/.test(norm)) {
+    if (cart.length === 0) {
+      return {
+        intent: "cart_total",
+        reply: "Aapka cart abhi khali hai. Total ₹0 hai.",
+        stateAfter: "speaking"
+      };
+    }
+    const count = cart.reduce((s, l) => s + l.qty, 0);
+    const subtotal = cart.reduce((s, l) => s + l.unitPrice * l.qty, 0);
+    return {
+      intent: "cart_total",
+      action: { type: "open_cart" },
+      reply: `Aapke cart mein ${count} item${count > 1 ? "s" : ""} hain aur subtotal ${formatRupee(subtotal)} hai.`,
+      stateAfter: "speaking"
+    };
+  }
+
+  if (/\b(open cart|show cart|view cart|cart dikhao|cart kholo|my cart|bag dikhao|mera cart|mera bag)\b/.test(norm)) {
+    const count = cart.reduce((s, l) => s + l.qty, 0);
+    const subtotal = cart.reduce((s, l) => s + l.unitPrice * l.qty, 0);
+    return {
+      intent: "open_cart",
+      action: { type: "open_cart" },
+      reply: count > 0
+        ? `Cart khol diya hai! ${count} item${count > 1 ? "s" : ""} · Subtotal ${formatRupee(subtotal)}.`
+        : "Cart khol diya hai, abhi ye khali hai. Kuch add karne ke liye bole jaise 'Ek adrak chai add karo'.",
+      stateAfter: "speaking"
+    };
+  }
+
+  if (/\b(increase|plus|badhao|badha|aur add|ek aur|add one more)\b/.test(norm) && (/\b(qty|quantity|item|count|cart)\b/.test(norm) || lastProduct || cart.length > 0)) {
+    const matchedLine = findMatchingCartItem(norm, cart) || (lastProduct ? cart.find((l) => l.menuItem?.id === lastProduct.id) : null) || cart[cart.length - 1];
+    if (!matchedLine) {
+      return {
+        intent: "increase_qty_empty",
+        reply: "Cart abhi khali hai, quantity badhane ke liye pehle koi item add kijiye.",
+        stateAfter: "speaking"
+      };
+    }
+    return {
+      intent: "increase_qty",
+      action: { type: "adjust_qty", cartKey: matchedLine.cartKey, delta: qty || 1 },
+      reply: `${matchedLine.menuItem.name} ki quantity ${matchedLine.qty + (qty || 1)} kar di gayi hai.`,
+      stateAfter: "speaking"
+    };
+  }
+
+  if (/\b(decrease|minus|kam karo|kam kar|ghatao|reduce)\b/.test(norm)) {
+    const matchedLine = findMatchingCartItem(norm, cart) || (lastProduct ? cart.find((l) => l.menuItem?.id === lastProduct.id) : null) || cart[cart.length - 1];
+    if (!matchedLine) {
+      return {
+        intent: "decrease_qty_empty",
+        reply: "Cart mein abhi koi item nahi hai.",
+        stateAfter: "speaking"
+      };
+    }
+    const newQty = matchedLine.qty - (qty || 1);
+    return {
+      intent: "decrease_qty",
+      action: { type: "adjust_qty", cartKey: matchedLine.cartKey, delta: -(qty || 1) },
+      reply: newQty > 0
+        ? `${matchedLine.menuItem.name} ki quantity ${newQty} kar di gayi hai.`
+        : `${matchedLine.menuItem.name} cart se hata diya gaya hai.`,
+      stateAfter: "speaking"
+    };
+  }
+
+  if (/\b(remove|hatao|hata|nikalo|delete)\b/.test(norm)) {
+    const matchedLine = findMatchingCartItem(norm, cart);
+    if (matchedLine) {
+      return {
+        intent: "remove_from_cart",
+        action: { type: "remove_from_cart", cartKey: matchedLine.cartKey },
+        reply: `${matchedLine.menuItem.name} cart se hata diya gaya hai.`,
+        stateAfter: "speaking"
+      };
+    }
+    if (isPronounRef(norm) && lastProduct) {
+      const line = cart.find((l) => l.menuItem?.id === lastProduct.id);
+      if (line) {
+        return {
+          intent: "remove_from_cart",
+          action: { type: "remove_from_cart", cartKey: line.cartKey },
+          reply: `${line.menuItem.name} cart se hata diya gaya hai.`,
+          stateAfter: "speaking"
+        };
+      }
+    }
+    if (cart.length > 0) {
+      return {
+        intent: "remove_not_found",
+        action: { type: "open_cart" },
+        reply: "Ye item cart mein nahi mila. Cart khol diya hai — naam bolkar ya tap karke hata sakte hain.",
+        stateAfter: "speaking"
+      };
+    }
+    return {
+      intent: "remove_empty",
+      reply: "Aapka cart abhi khali hai.",
+      stateAfter: "speaking"
+    };
+  }
+
+  // 6) Category C: Next / Previous product navigation
+  if (/\b(next product|next item|agla|agli|dusra|next dikhao)\b/.test(norm)) {
+    const list = lastMatchedProducts.length > 1 ? lastMatchedProducts : menuItems;
+    if (list.length === 0) {
+      return { intent: "no_products", reply: "Menu abhi load ho raha hai.", stateAfter: "speaking" };
+    }
+    const nextIdx = (lastProductIdx + 1) % list.length;
+    const item = list[nextIdx];
+    return {
+      intent: "next_product",
+      action: { type: "highlight_product", product: item },
+      lastProduct: item,
+      lastMatchedProducts: list,
+      lastProductIdx: nextIdx,
+      pendingConfirmation: item.isAvailable
+        ? { type: "add_last_product", product: item, qty: 1, label: `Add ${item.name} to cart?` }
+        : null,
+      reply: item.isAvailable
+        ? `Ye raha ${item.name} — ${formatRupee(getEffectivePrice(item))}. Kya ise cart mein add kar doon?`
+        : `${item.name} abhi out of stock hai.`,
+      stateAfter: "speaking"
+    };
+  }
+
+  if (/\b(previous product|previous item|pichla|pichhla|pichli|prev product)\b/.test(norm)) {
+    const list = lastMatchedProducts.length > 1 ? lastMatchedProducts : menuItems;
+    if (list.length === 0) {
+      return { intent: "no_products", reply: "Menu abhi load ho raha hai.", stateAfter: "speaking" };
+    }
+    const prevIdx = (lastProductIdx - 1 + list.length) % list.length;
+    const item = list[prevIdx];
+    return {
+      intent: "prev_product",
+      action: { type: "highlight_product", product: item },
+      lastProduct: item,
+      lastMatchedProducts: list,
+      lastProductIdx: prevIdx,
+      pendingConfirmation: item.isAvailable
+        ? { type: "add_last_product", product: item, qty: 1, label: `Add ${item.name} to cart?` }
+        : null,
+      reply: item.isAvailable
+        ? `Pichhla item: ${item.name} — ${formatRupee(getEffectivePrice(item))}. Kya ise cart mein add kar doon?`
+        : `${item.name} abhi out of stock hai.`,
+      stateAfter: "speaking"
+    };
+  }
+
+  // 7) Category C: Contextual "Price batao" / "Details batao" for lastProduct
+  const askingPrice = /\b(price|rate|cost|daam|dam|kitne ka|kitne ki|kitna hai|कीमत|प्राइस)\b/.test(norm);
+  const askingDetails = /\b(detail|details|description|ingredients|kya hai isme|iske baare|batao iske)\b/.test(norm);
+  const wantsAdd = /\b(add|daal|dal|lagao|order|chahiye|le lo|daaldo|dalo|cart mein)\b/.test(norm);
+
+  // Check for vague chai disambiguation ("ek wali chai dikhao", "kaunsi chai hai")
+  if (/\b(wali chai|kaunsi chai|kon si chai|chai options|chai batao)\b/.test(norm)) {
+    const chais = menuItems.filter((m) => normalizeRaw(m.category).includes("chai") || normalizeRaw(m.name).includes("chai"));
+    if (chais.length > 0) {
+      const names = chais.slice(0, 4).map((c) => c.name).join(", ");
+      return {
+        intent: "clarify_product",
+        action: { type: "filter_category", category: chais[0].category },
+        lastMatchedProducts: chais,
+        lastProductIdx: 0,
+        reply: `Aap kaunsi chai chahte hain? Hamare paas ye options hain: ${names}.`,
+        stateAfter: "speaking"
+      };
+    }
+  }
+
+  // Run dynamic product search
+  const productMatches = findMatchingProducts(norm, menuItems);
+  const bestMatch = productMatches[0]?.item || null;
+  const secondScore = productMatches[1]?.score || 0;
+  const isClearMatch = productMatches.length > 0 && (productMatches[0].score >= 55 || productMatches[0].score >= secondScore + 15);
+
+  // Contextual follow-up on lastProduct ("iski price kya hai?", "details batao", "do add kar do")
+  if ((askingPrice || askingDetails || wantsAdd) && !isClearMatch && lastProduct && (isPronounRef(norm) || productMatches.length === 0)) {
+    if (askingPrice) {
+      return {
+        intent: "product_price",
+        action: { type: "highlight_product", product: lastProduct },
+        reply: `${lastProduct.name} ki price ${formatRupee(getEffectivePrice(lastProduct))} hai.`,
+        stateAfter: "speaking"
+      };
+    }
+    if (askingDetails) {
+      return {
+        intent: "product_details",
+        action: { type: "highlight_product", product: lastProduct },
+        reply: `${lastProduct.name} (${formatRupee(getEffectivePrice(lastProduct))}): ${lastProduct.description || "Freshly prepared at Chai Pe Charcha kitchen."}`,
+        stateAfter: "speaking"
+      };
+    }
+    if (wantsAdd) {
+      if (!lastProduct.isAvailable) {
+        const alts = getAlternatives(lastProduct, menuItems);
+        const altMsg = alts.length > 0 ? ` Iske badle ${alts.map((a) => a.name).join(" ya ")} try kar sakte hain.` : "";
+        return {
+          intent: "product_unavailable",
+          reply: `Sorry, ${lastProduct.name} abhi available nahi hai.${altMsg}`,
+          stateAfter: "speaking"
+        };
+      }
+      return {
+        intent: "add_to_cart",
+        action: { type: "add_to_cart", product: lastProduct, qty: effectiveQty },
+        reply: `Done! ${effectiveQty} ${lastProduct.name} cart mein add kar ${effectiveQty > 1 ? "diye" : "diya"} hai (${formatRupee(getEffectivePrice(lastProduct) * effectiveQty)}).`,
+        stateAfter: "speaking"
+      };
+    }
+  }
+
+  // Direct Add to Cart with a matched product
+  if (wantsAdd && bestMatch) {
+    if (!bestMatch.isAvailable) {
+      const alts = getAlternatives(bestMatch, menuItems);
+      const altMsg = alts.length > 0 ? ` Iske badle ${alts.map((a) => a.name).join(", ")} available hain.` : "";
+      return {
+        intent: "product_unavailable",
+        action: { type: "highlight_product", product: bestMatch },
+        lastProduct: bestMatch,
+        reply: `Sorry, ${bestMatch.name} abhi out of stock hai.${altMsg}`,
+        stateAfter: "speaking"
+      };
+    }
+    return {
+      intent: "add_to_cart",
+      action: { type: "add_to_cart", product: bestMatch, qty: effectiveQty },
+      lastProduct: bestMatch,
+      lastMatchedProducts: productMatches.map((m) => m.item),
+      lastProductIdx: 0,
+      reply: `Bilkul! ${effectiveQty} ${bestMatch.name} cart mein add kar ${effectiveQty > 1 ? "diye" : "diya"} hai (${formatRupee(getEffectivePrice(bestMatch) * effectiveQty)}).`,
+      stateAfter: "speaking"
+    };
+  }
+
+  // Ask price or details for a specific product
+  if (askingPrice && bestMatch) {
+    return {
+      intent: "product_price",
+      action: { type: "highlight_product", product: bestMatch },
+      lastProduct: bestMatch,
+      reply: `${bestMatch.name} ki price ${formatRupee(getEffectivePrice(bestMatch))} hai.${bestMatch.isAvailable ? "" : " (Abhi out of stock)"}`,
+      stateAfter: "speaking"
+    };
+  }
+  if (askingDetails && bestMatch) {
+    return {
+      intent: "product_details",
+      action: { type: "highlight_product", product: bestMatch },
+      lastProduct: bestMatch,
+      reply: `${bestMatch.name} (${formatRupee(getEffectivePrice(bestMatch))}): ${bestMatch.description || "Freshly made at Chai Pe Charcha."}`,
+      stateAfter: "speaking"
+    };
+  }
+
+  // Explicit "Search <item>"
+  const searchMatch = norm.match(/\b(?:search|find|dhundo|khojo)\s+(.+)/);
+  if (searchMatch && searchMatch[1]) {
+    const q = searchMatch[1].trim();
+    if (bestMatch && isClearMatch) {
+      return {
+        intent: "show_product",
+        action: { type: "search_and_highlight", query: bestMatch.name, product: bestMatch },
+        lastProduct: bestMatch,
+        lastMatchedProducts: productMatches.map((m) => m.item),
+        lastProductIdx: 0,
+        pendingConfirmation: bestMatch.isAvailable
+          ? { type: "add_last_product", product: bestMatch, qty: 1, label: `Add ${bestMatch.name} to cart?` }
+          : null,
+        reply: bestMatch.isAvailable
+          ? `Ye raha ${bestMatch.name} (${formatRupee(getEffectivePrice(bestMatch))}). Kya ise cart mein add kar doon?`
+          : `${bestMatch.name} mila, par ye abhi out of stock hai.`,
+        stateAfter: "speaking"
+      };
+    }
+    return {
+      intent: "search_menu",
+      action: { type: "search_menu", query: q },
+      reply: `"${q}" ke liye menu search kar diya hai.`,
+      stateAfter: "speaking"
+    };
+  }
+
+  // 8) Category B: Menu & Category Filtering
+  if (/\b(kya available|available items|available hai|menu mein kya|stock mein kya)\b/.test(norm)) {
+    const avail = menuItems.filter((m) => m.isAvailable);
+    const sample = avail.slice(0, 4).map((m) => m.name).join(", ");
+    return {
+      intent: "whats_available",
+      action: { type: "open_menu", category: "All" },
+      reply: avail.length > 0
+        ? `Abhi ${avail.length} items available hain, jaise ${sample}${avail.length > 4 ? " aur bhi bahut kuch" : ""}. Menu khol diya hai!`
+        : "Abhi koi item available nahi hai. Kitchen timing check karein.",
+      stateAfter: "speaking"
+    };
+  }
+
+  if (/\b(open menu|show menu|show all|all items|menu dikhao|menu kholo|sab dikhao|pura menu|मेनू)\b/.test(norm)) {
+    return {
+      intent: "open_menu",
+      action: { type: "open_menu", category: "All" },
+      reply: `Ye raha complete Chai Pe Charcha menu — ${menuItems.filter((m) => m.isAvailable).length} items available hain.`,
+      stateAfter: "speaking"
+    };
+  }
+
+  // Broad category check: if the user asked for a single category word like "Chai dikhao", "Snacks dikhao", "Cold drinks dikhao"
+  const matchedCat = findMatchingCategory(norm, menuItems);
+  const effTokens = getEffectiveTokens(norm);
+  const isPureCategoryQuery =
+    matchedCat &&
+    effTokens.length > 0 &&
+    effTokens.every((t) =>
+      ["chai", "tea", "chay", "snack", "snacks", "nashta", "nasta", "khana", "food", "bite", "bites", "cold", "drink", "drinks", "beverage", "beverages", "combo", "combos", "thanda"].includes(singularize(t)) ||
+      normalizeRaw(matchedCat).includes(singularize(t))
+    );
+
+  if (isPureCategoryQuery) {
+    const catItems = menuItems.filter((m) => m.category === matchedCat);
+    return {
+      intent: "filter_category",
+      action: { type: "filter_category", category: matchedCat },
+      lastMatchedProducts: catItems,
+      lastProductIdx: 0,
+      lastProduct: catItems[0] || null,
+      reply: `${matchedCat} section khol diya hai (${catItems.filter((i) => i.isAvailable).length} items available). Kisi bhi item ka naam bolkar add kar sakte hain.`,
+      stateAfter: "speaking"
+    };
+  }
+
+  // If user clearly asked for a specific product (e.g., "Masala chai dikhao", "Elaichi chai")
+  if (isClearMatch && bestMatch) {
+    if (!bestMatch.isAvailable) {
+      const alts = getAlternatives(bestMatch, menuItems);
+      const altMsg = alts.length > 0 ? ` Available alternatives: ${alts.map((a) => a.name).join(", ")}.` : "";
+      return {
+        intent: "product_unavailable",
+        action: { type: "highlight_product", product: bestMatch },
+        lastProduct: bestMatch,
+        reply: `${bestMatch.name} abhi available nahi hai.${altMsg}`,
+        stateAfter: "speaking"
+      };
+    }
+    return {
+      intent: "show_product",
+      action: { type: "search_and_highlight", query: bestMatch.name, product: bestMatch },
+      lastProduct: bestMatch,
+      lastMatchedProducts: productMatches.map((m) => m.item),
+      lastProductIdx: 0,
+      pendingConfirmation: { type: "add_last_product", product: bestMatch, qty: 1, label: `Add ${bestMatch.name} to cart?` },
+      reply: `Bilkul! Ye raha ${bestMatch.name} (${formatRupee(getEffectivePrice(bestMatch))}). Kya ise cart mein add kar doon?`,
+      stateAfter: "speaking"
+    };
+  }
+
+  // Broad category fallback request
+  if (matchedCat) {
+    const catItems = menuItems.filter((m) => m.category === matchedCat);
+    return {
+      intent: "filter_category",
+      action: { type: "filter_category", category: matchedCat },
+      lastMatchedProducts: catItems,
+      lastProductIdx: 0,
+      lastProduct: catItems[0] || null,
+      reply: `${matchedCat} section khol diya hai (${catItems.filter((i) => i.isAvailable).length} items available). Kisi bhi item ka naam bolkar add kar sakte hain.`,
+      stateAfter: "speaking"
+    };
+  }
+
+  // Ambiguous partial match (2+ similar items) -> ask user politely
+  if (productMatches.length >= 2) {
+    const names = productMatches.slice(0, 3).map((m) => m.item.name).join(", ");
+    return {
+      intent: "clarify_product",
+      lastMatchedProducts: productMatches.map((m) => m.item),
+      lastProductIdx: 0,
+      reply: `Mujhe kuch matching items mile: ${names}. Aap kaunsa dekhna ya add karna chahenge?`,
+      stateAfter: "speaking"
+    };
+  }
+
+  // Single weak match fallback
+  if (bestMatch) {
+    return {
+      intent: "show_product",
+      action: { type: "search_and_highlight", query: bestMatch.name, product: bestMatch },
+      lastProduct: bestMatch,
+      lastMatchedProducts: [bestMatch],
+      lastProductIdx: 0,
+      pendingConfirmation: bestMatch.isAvailable
+        ? { type: "add_last_product", product: bestMatch, qty: 1, label: `Add ${bestMatch.name} to cart?` }
+        : null,
+      reply: `Kya aap ${bestMatch.name} (${formatRupee(getEffectivePrice(bestMatch))}) ki baat kar rahe hain? Add karne ke liye 'Haan' boliye.`,
+      stateAfter: "speaking"
+    };
+  }
+
+  // Honest fallback (no pretending to be Siri!)
+  return {
+    intent: "unknown",
+    reply: `Mujhe "${rawText}" samajh nahi aaya. Aap try karein: 'Chai dikhao', 'Snacks dikhao', 'Cart dikhao', 'Show offers', ya 'Track my order'.`,
+    stateAfter: "speaking"
+  };
+}
