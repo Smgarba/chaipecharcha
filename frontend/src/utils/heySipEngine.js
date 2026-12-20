@@ -133,16 +133,27 @@ function normalizeRaw(input) {
     .trim();
 }
 
-// Fuzzy phonetic wake word matcher covering common Indian-English & Hindi STT mishearings
-const WAKE_WORD_REGEX = /(?:^|\s)(?:(?:hey|hello|hi|he|hay|heyy|ok|okay|oye|sun|suno|a|eh)\s+)?(?:sip|ship|zip|seep|sep|tip|chip|seat|sic|sif|shep|sid|shib|sippi|सिप|सीप|शिप)\b/i;
-const STRICT_WAKE_PREFIX_REGEX = /(?:^|\s)(?:hey|hello|hi|he|hay|heyy|ok|okay|oye|sun|suno|eh)\s+(?:sip|ship|zip|seep|sep|tip|chip|seat|sic|sif|shep|sid|shib|sippi|सिप|सीप|शिप)\b/i;
+// Fuzzy phonetic wake word matcher covering common Indian-English, 1-word & Hindi STT mishearings
+const WAKE_WORD_REGEX = /(?:^|\s)(?:(?:hey|hello|hi|he|hay|heyy|ok|okay|oye|sun|suno|a|eh)\s+)?(?:sip|ship|zip|seep|sep|tip|chip|seat|sic|sif|shep|sid|shib|skip|sup|sit|sippi|सिप|सीप|शिप)\b|\b(?:heysip|hesip|heyship|haysip|hisip|hellosip|heycip)\b/i;
+const STRICT_WAKE_PREFIX_REGEX = /(?:^|\s)(?:hey|hello|hi|he|hay|heyy|ok|okay|oye|sun|suno|eh)\s+(?:sip|ship|zip|seep|sep|tip|chip|seat|sic|sif|shep|sid|shib|skip|sup|sit|sippi|सिप|सीप|शिप)\b|\b(?:heysip|hesip|heyship|haysip|hisip|hellosip|heycip)\b/i;
 const HINDI_WAKE_REGEX = /(हे|हाय|हेलो|ओके|सुनो)\s*(सिप|सीप|शिप)/i;
+
+export function getSiriGreeting(user) {
+  const hour = new Date().getHours();
+  let timeWord = "Hello";
+  if (hour >= 5 && hour < 12) timeWord = "Good morning";
+  else if (hour >= 12 && hour < 17) timeWord = "Good afternoon";
+  else if (hour >= 17 && hour < 22) timeWord = "Good evening";
+  const firstName = String(user?.fullName || "").trim().split(/\s+/)[0];
+  return firstName
+    ? `${timeWord} ${firstName}! Main aapki kaise help kar sakta hoon?`
+    : `${timeWord}! Main aapki kaise help kar sakta hoon?`;
+}
 
 export function isWakePhrase(input) {
   const norm = normalizeRaw(input);
   if (!norm) return false;
   if (STRICT_WAKE_PREFIX_REGEX.test(norm) || HINDI_WAKE_REGEX.test(norm)) return true;
-  // Also match standalone "hey sip" style without trailing unrelated word collision
   if (/^(hey|hello|hi|he|hay|a|ok|okay)?\s*(sip|ship|zip|seep|sep|sippi|सिप|सीप)$/.test(norm)) return true;
   return false;
 }
@@ -150,7 +161,6 @@ export function isWakePhrase(input) {
 export function extractCommandAfterWake(input) {
   const raw = normalizeRaw(input);
   if (!raw) return "";
-  // Try stripping Hindi wake phrase first
   if (HINDI_WAKE_REGEX.test(raw)) {
     return raw.replace(HINDI_WAKE_REGEX, " ").replace(/\s+/g, " ").trim();
   }
@@ -163,8 +173,8 @@ export function extractCommandAfterWake(input) {
 
 export function stripWakeWord(input) {
   let text = normalizeRaw(input);
-  text = text.replace(/^(?:(?:hey|hello|hi|he|hay|heyy|ok|okay|oye|sun|suno|eh)\s+)?(?:sip|ship|zip|seep|sep|tip|chip|seat|sic|sif|shep|sid|shib|sippi|सिप|सीप|शिप)\b\s*/i, "").trim();
-  // Remove leftover leading filler from Hindi wake phrases
+  text = text.replace(/\b(?:heysip|hesip|heyship|haysip|hisip|hellosip|heycip)\b\s*/i, "").trim();
+  text = text.replace(/^(?:(?:hey|hello|hi|he|hay|heyy|ok|okay|oye|sun|suno|eh)\s+)?(?:sip|ship|zip|seep|sep|tip|chip|seat|sic|sif|shep|sid|shib|skip|sup|sit|sippi|सिप|सीप|शिप)\b\s*/i, "").trim();
   if (WAKE_WORD_REGEX.test(text) && text.split(" ").length <= 2) {
     text = text.replace(HINDI_WAKE_REGEX, "").trim();
   }
@@ -386,11 +396,11 @@ export function parseHeySipCommand(rawText, ctx = {}) {
     };
   }
 
-  // Pure wake word
-  if (/^(hey|hello|hi|he|ok|okay)\s+(sip|ship|zip)$/.test(original) || original === "sip") {
+  // Pure wake word -> friendly Siri-style time & name greeting
+  if (isWakePhrase(original) && !extractCommandAfterWake(original)) {
     return {
       intent: "wake",
-      reply: "Hello! Bataiye, kya chahiye?",
+      reply: getSiriGreeting(user),
       stateAfter: "listening",
       listenNext: true
     };
@@ -1066,10 +1076,10 @@ export function parseHeySipCommand(rawText, ctx = {}) {
     };
   }
 
-  // Honest fallback (no pretending to be Siri!)
+  // Short, direct fallback requested by user
   return {
     intent: "unknown",
-    reply: `Mujhe "${rawText}" samajh nahi aaya. Aap try karein: 'Chai dikhao', 'Snacks dikhao', 'Cart dikhao', 'Show offers', ya 'Track my order'.`,
+    reply: "Mujhe samajh nahi aaya.",
     stateAfter: "speaking"
   };
 }
