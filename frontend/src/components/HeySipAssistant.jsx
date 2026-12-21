@@ -31,6 +31,7 @@ import {
   parseBestAlternative,
   parseHeySipCommand
 } from "../utils/heySipEngine.js";
+import { pickTtsLangAndVoice } from "../utils/heySipLanguage.js";
 
 const POS_STORAGE_KEY = "cpc_sip_orb_pos_v1";
 const SILENCE_TIMEOUT_MS = 8000; // Full 8 seconds of LIVE listening silence AFTER Sip stops speaking
@@ -224,6 +225,11 @@ export function HeySipAssistant({
   const handleAlternativesRef = useRef(null);
   const userRef = useRef(user);
   userRef.current = user;
+  const activeLangRef = useRef("hinglish");
+  const lockedLangRef = useRef(null);
+  const abuseCountRef = useRef(0);
+  const recentJokeIdsRef = useRef([]);
+  const lastGreetingIdxRef = useRef(-1);
 
   const contextRef = useRef({});
   contextRef.current = {
@@ -236,7 +242,12 @@ export function HeySipAssistant({
     lastProductIdx,
     pendingConfirmation,
     lastResponse,
-    user
+    user,
+    activeLang: activeLangRef.current,
+    lockedLang: lockedLangRef.current,
+    abuseCount: abuseCountRef.current,
+    recentJokeIds: recentJokeIdsRef.current,
+    lastGreetingIdx: lastGreetingIdxRef.current
   };
 
   useEffect(() => {
@@ -442,10 +453,12 @@ export function HeySipAssistant({
         setSipState("speaking");
 
         const utter = new SpeechSynthesisUtterance(text);
-        utter.lang = "en-IN";
+        const voices = window.speechSynthesis.getVoices() || [];
+        const { ttsLang, voice: langVoice } = pickTtsLangAndVoice(activeLangRef.current, voices);
+        utter.lang = ttsLang || "en-IN";
         utter.rate = 1.04;
         utter.pitch = 1.02;
-        const voice = getPreferredVoice();
+        const voice = langVoice || getPreferredVoice();
         if (voice) utter.voice = voice;
 
         let finished = false;
@@ -667,8 +680,22 @@ export function HeySipAssistant({
       setTranscript("");
       setSipState("processing");
 
-      const { text: bestText, result: res } = parseBestAlternative(list, contextRef.current);
+      const { text: bestText, result: res } = parseBestAlternative(list, {
+        ...contextRef.current,
+        activeLang: activeLangRef.current,
+        lockedLang: lockedLangRef.current,
+        abuseCount: abuseCountRef.current,
+        recentJokeIds: recentJokeIdsRef.current,
+        lastGreetingIdx: lastGreetingIdxRef.current
+      });
       const displayText = bestText || list[0];
+
+      // Persist language, abuse escalation, joke rotation & greeting rotation WITHOUT resetting cart/orders/pending state!
+      if (res.activeLang) activeLangRef.current = res.activeLang;
+      if (res.lockedLang !== undefined) lockedLangRef.current = res.lockedLang;
+      if (res.abuseCount !== undefined) abuseCountRef.current = res.abuseCount;
+      if (res.recentJokeIds !== undefined) recentJokeIdsRef.current = res.recentJokeIds;
+      if (res.greetingIdx !== undefined) lastGreetingIdxRef.current = res.greetingIdx;
 
       appendMessage("user", displayText);
 

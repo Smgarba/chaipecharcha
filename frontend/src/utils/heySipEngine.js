@@ -10,6 +10,16 @@ import {
   matchWakeCheckPhrase,
   UNCONFIRMED_INFO_REPLY
 } from "./heySipKnowledgeBase.js";
+import {
+  detectMessageLanguage,
+  getLocalizedPhrase,
+  matchLanguageSwitchCommand
+} from "./heySipLanguage.js";
+import {
+  matchAbuseOrThreat,
+  matchIndoriConversation,
+  matchMasterSpecPolicies
+} from "./heySipIndoriDataset.js";
 
 export const HEY_SIP_QUICK_CHIPS = [
   "Chai dikhao",
@@ -417,29 +427,59 @@ export function parseHeySipCommand(rawText, ctx = {}) {
     lastProductIdx = 0,
     pendingConfirmation = null,
     lastResponse = "",
-    user = null
+    user = null,
+    activeLang: prevLang = "hinglish",
+    lockedLang = null,
+    abuseCount = 0,
+    recentJokeIds = [],
+    lastGreetingIdx = -1
   } = ctx;
 
   const original = normalizeRaw(rawText);
   if (!original) {
     return {
       intent: "empty",
+      activeLang: prevLang || "hinglish",
       reply: "Kuch sunai nahi diya. Mic dabakar ya type karke dobara boliye.",
       stateAfter: "idle"
     };
   }
 
+  // Section 37: Explicit language switch command ("English mein baat karo", "Hindi mein bolo", "Indori mein bol", etc.)
+  const norm = stripWakeWord(original);
+  const langCmd = matchLanguageSwitchCommand(norm);
+  if (langCmd) return langCmd;
+
+  // Dynamic per-message language detection (never resets cart/orders/pending state!)
+  const activeLang = detectMessageLanguage(rawText, prevLang, lockedLang);
+  const withMeta = (res) => {
+    if (!res) return res;
+    return {
+      ...res,
+      activeLang: res.activeLang || activeLang
+    };
+  };
+
   // Pure wake word -> friendly Siri-style time & name greeting
   if (isWakePhrase(original) && !extractCommandAfterWake(original)) {
-    return {
+    return withMeta({
       intent: "wake",
       reply: getSiriGreeting(user),
       stateAfter: "listening",
       listenNext: true
-    };
+    });
   }
 
-  const norm = stripWakeWord(original);
+  // Section 4: "Hmm" is ALWAYS ambiguous — never confirm an order or payment!
+  if (/^(hmm+|hmmm+|hm+|uh+|um+)$/.test(norm)) {
+    return withMeta({
+      intent: "hmm_clarify",
+      reply: getLocalizedPhrase("hmm_clarify", activeLang),
+      stateAfter: "listening",
+      listenNext: true
+    });
+  }
+
   const qty = extractQuantity(norm);
   const effectiveQty = qty || 1;
 
@@ -584,25 +624,74 @@ export function parseHeySipCommand(rawText, ctx = {}) {
     };
   }
 
+  // 2a) Section 25: Abuse Handling, Threat De-escalation & Angry Customer Care
+  const abuseHit = matchAbuseOrThreat(norm, activeLang, abuseCount);
+  if (abuseHit) return withMeta(abuseHit);
+
   // 2b) Strict Off-Topic Refusals (Weather, News, Sports, Politics, Finance, GK)
   const offTopic = matchOffTopicRefusal(norm);
-  if (offTopic) return offTopic;
+  if (offTopic) return withMeta(offTopic);
+
+  // 2b1) Master Spec Policies: Chai Club 50, COD 10% cancellation, UPI refunds, Human Support
+  const policyHit = matchMasterSpecPolicies(norm, activeLang);
+  if (policyHit) return withMeta(policyHit);
 
   // 2b2) Live Kitchen Status (OPEN / CLOSED / PAUSED) & Scheduled Orders (Q151–170)
   const kitchen = matchKitchenAndSchedule(norm, storeSettings);
-  if (kitchen) return kitchen;
+  if (kitchen) {
+    if (kitchen.intent === "kitchen_open") {
+      return withMeta({
+        ...kitchen,
+        reply: getLocalizedPhrase("kitchen_open", activeLang, { close: storeSettings?.closeTime || "" })
+      });
+    }
+    if (kitchen.intent === "kitchen_closed") {
+      return withMeta({
+        ...kitchen,
+        reply: getLocalizedPhrase("kitchen_closed", activeLang, { open: storeSettings?.openTime || "" })
+      });
+    }
+    return withMeta(kitchen);
+  }
 
   // 2c) IPP Influencer Partnership Program (Q111–125 — never claim 1%+1%=2% on single order)
   const ipp = matchIppKnowledge(norm);
-  if (ipp) return ipp;
+  if (ipp) return withMeta(ipp);
 
   // 2d) Assistant Identity, Company, Services, Ordering Help, Trust/Udyam Registrations
   const companyInfo = matchIdentityOrCompany(norm, storeSettings);
-  if (companyInfo) return companyInfo;
+  if (companyInfo) return withMeta(companyInfo);
 
-  // 2e) Friendly Normal Conversation / Small Talk (Q16–30)
+  // 2d2) Separate Indori Conversation Dataset (all 8 sections, rotating greetings, non-repeating jokes)
+  const indoriHit = matchIndoriConversation(norm, {
+    lang: activeLang,
+    lastGreetingIdx,
+    user,
+    recentJokeIds
+  });
+  if (indoriHit) return withMeta(indoriHit);
+
+  // 2e) Friendly Normal Conversation / Small Talk (Q16–30 + language-aware English/Hindi replies)
+  if (/\b(hello how are you|hi how are you|how are you doing|how are you)\b/.test(norm) && activeLang === "en") {
+    return withMeta({
+      intent: "smalltalk_howareyou",
+      reply: "I'm doing great! How can I help you at Chai Pe Charcha today?",
+      stateAfter: "speaking"
+    });
+  }
   const smallTalk = matchSmallTalk(norm);
-  if (smallTalk) return smallTalk;
+  if (smallTalk) return withMeta(smallTalk);
+
+  // 2e2) Multilingual generic "want chai" (Hindi Devanagari / Gujarati / Indori)
+  if (/(मुझे चाय चाहिए|चाय चाहिए|चाय पीनी|ek chai lagao|kadak chai lagao)/.test(norm) || /\b(mane chai joiye|chai joiye)\b/.test(norm)) {
+    const chaiCat = menuItems.find((m) => normalizeRaw(m.category).includes("chai"))?.category || "All";
+    return withMeta({
+      intent: "chai_mood",
+      action: { type: "filter_category", category: chaiCat },
+      reply: getLocalizedPhrase("want_chai_generic", activeLang),
+      stateAfter: "speaking"
+    });
+  }
 
   // 2f) Best-selling / sugar-free / customization live menu queries
   if (/\b(best selling|best seller|bestseller|most popular|popular combo|sabse jyada bikne)\b/.test(norm)) {
@@ -696,25 +785,24 @@ export function parseHeySipCommand(rawText, ctx = {}) {
 
   if (/\b(delivery charge|delivery charges|delivery fee|shipping|delivery kitni|kitna charge|charge kya|charges kitne|free delivery)\b/.test(norm)) {
     if (storeSettings?.deliveryFee === undefined || storeSettings?.deliveryFee === null) {
-      return { intent: "delivery_charges", reply: UNCONFIRMED_INFO_REPLY, stateAfter: "speaking" };
+      return withMeta({ intent: "delivery_charges", reply: getLocalizedPhrase("unconfirmed", activeLang), stateAfter: "speaking" });
     }
-    const fee = storeSettings.deliveryFee;
-    const freeAbove = storeSettings?.freeDeliveryAbove;
-    const freeMsg = freeAbove ? ` Aur ₹${freeAbove} se upar free delivery milti hai.` : "";
-    return {
+    const fee = formatRupee(storeSettings.deliveryFee);
+    const freeAbove = storeSettings?.freeDeliveryAbove ? formatRupee(storeSettings.freeDeliveryAbove) : "";
+    return withMeta({
       intent: "delivery_charges",
-      reply: `Standard delivery charge ₹${fee} hai.${freeMsg}`,
+      reply: getLocalizedPhrase("delivery_charge", activeLang, { fee, freeAbove }),
       stateAfter: "speaking"
-    };
+    });
   }
 
   if (/\b(minimum order|min order|kam se kam|minimum kitna)\b/.test(norm)) {
-    const min = storeSettings?.minOrderSubtotal ?? 99;
-    return {
+    const min = formatRupee(storeSettings?.minOrderSubtotal ?? 99);
+    return withMeta({
       intent: "min_order",
-      reply: `Minimum order value ₹${min} hai.`,
+      reply: getLocalizedPhrase("min_order", activeLang, { min }),
       stateAfter: "speaking"
-    };
+    });
   }
 
   if (/\b(delivery timing|delivery timings|timing|timings|open time|close time|kab tak|kab khulta|hours|time kya|समय|टाइमिंग)\b/.test(norm)) {
@@ -1115,13 +1203,14 @@ export function parseHeySipCommand(rawText, ctx = {}) {
     };
   }
 
-  if (/\b(open menu|show menu|show all|all items|menu dikhao|menu kholo|sab dikhao|pura menu|मेनू)\b/.test(norm)) {
-    return {
+  if (/\b(open menu|show menu|show me the menu|show all|all items|menu dikhao|menu dikha|menu kholo|sab dikhao|pura menu|मेनू)\b/.test(norm)) {
+    const count = menuItems.filter((m) => m.isAvailable).length;
+    return withMeta({
       intent: "open_menu",
       action: { type: "open_menu", category: "All" },
-      reply: `Ye raha complete Chai Pe Charcha menu — ${menuItems.filter((m) => m.isAvailable).length} items available hain.`,
+      reply: getLocalizedPhrase("menu_open", activeLang, { count }),
       stateAfter: "speaking"
-    };
+    });
   }
 
   // Broad category check: if the user asked for a single category word like "Chai dikhao", "Snacks dikhao", "Cold drinks dikhao"
@@ -1215,12 +1304,12 @@ export function parseHeySipCommand(rawText, ctx = {}) {
     };
   }
 
-  // Short, direct fallback requested by user
-  return {
+  // Short, direct localized fallback
+  return withMeta({
     intent: "unknown",
-    reply: "Mujhe samajh nahi aaya.",
+    reply: getLocalizedPhrase("unknown", activeLang),
     stateAfter: "speaking"
-  };
+  });
 }
 
 /**
