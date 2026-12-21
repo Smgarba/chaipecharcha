@@ -17,8 +17,8 @@ export const SUPPORTED_LANGUAGES = [
 
 export const UI_TRANSLATIONS = {
   "hi-en": {
-    partnerBadge: "Chai Pe Charcha · Official Partner Program",
-    heroTitle: "Become a Chai Pe Charcha Partner",
+    partnerBadge: "Chuskify · Official Partner Program",
+    heroTitle: "Become a Chuskify Partner",
     heroSubtitle: "Indore ki sabse popular late-night kulhad chai ko promote karo, apna link/code share karo, aur har eligible delivered order par seedha commission kamao.",
     applyNow: "Apply Now",
     viewCommission: "Commission Structure Dekho",
@@ -45,8 +45,8 @@ export const UI_TRANSLATIONS = {
     staffLogin: "Staff Login"
   },
   en: {
-    partnerBadge: "Chai Pe Charcha · Official Partner Program",
-    heroTitle: "Become a Chai Pe Charcha Partner",
+    partnerBadge: "Chuskify · Official Partner Program",
+    heroTitle: "Become a Chuskify Partner",
     heroSubtitle: "Promote Indore's favorite late-night kulhad chai, share your personal referral link or code, and earn transparent commissions on every eligible delivered order.",
     applyNow: "Apply Now",
     viewCommission: "View Commission Structure",
@@ -305,7 +305,7 @@ export const IPP_TERMS_HINGLISH = [
     num: 1,
     title: "Definitions",
     body: [
-      "Company / Brand: Chai Pe Charcha — Powered by ITN (Indore).",
+      "Company / Brand: Chuskify (Indore).",
       "Influencer / Partner: Woh creator jo official application submit karke admin dwara Approve hota hai.",
       "Eligible Order: Successfully delivered, verified, non-cancelled aur non-refunded order jiska order subtotal commission calculation ke liye valid hai.",
       "Joining Date: Jis din Admin application ko Approve karta hai aur Partner ko unique referral code assign hota hai.",
@@ -316,7 +316,7 @@ export const IPP_TERMS_HINGLISH = [
     num: 2,
     title: "Program Overview & Purpose",
     body: [
-      "Influencer Partnership Program (IPP) ka maksad digital creators aur Chai Pe Charcha ke beech transparent, performance-based long-term collaboration banana hai.",
+      "Influencer Partnership Program (IPP) ka maksad digital creators aur Chuskify ke beech transparent, performance-based long-term collaboration banana hai.",
       "Partner apna unique referral link ya code promote karega aur verified delivered orders par agreed commission earn karega."
     ]
   },
@@ -399,7 +399,7 @@ export const IPP_TERMS_HINGLISH = [
     num: 12,
     title: "Independent Contractor Relationship",
     body: [
-      "Partner aur Chai Pe Charcha ka rishta independent contractor ka hai — yeh koi employment, franchise, ya legal joint venture nahi hai."
+      "Partner aur Chuskify ka rishta independent contractor ka hai — yeh koi employment, franchise, ya legal joint venture nahi hai."
     ]
   },
   {
@@ -436,7 +436,7 @@ export const IPP_TERMS_HINGLISH = [
     num: 17,
     title: "Intellectual Property Rights",
     body: [
-      "Chai Pe Charcha naam, logo, mascot couple, posters, recipes aur website content ka poora ownership Brand ke paas hi rahega."
+      "Chuskify naam, logo, mascot couple, posters, recipes aur website content ka poora ownership Brand ke paas hi rahega."
     ]
   },
   {
@@ -458,7 +458,7 @@ export const IPP_TERMS_HINGLISH = [
     num: 20,
     title: "Program Updates & Amendments",
     body: [
-      "Chai Pe Charcha program rules, rates ya operational policies ko advance dashboard notification ke sath update kar sakta hai."
+      "Chuskify program rules, rates ya operational policies ko advance dashboard notification ke sath update kar sakta hai."
     ]
   },
   {
@@ -480,14 +480,14 @@ export const IPP_TERMS_HINGLISH = [
     title: "Acceptance & Digital Consent",
     body: [
       "Application submit karte waqt checkbox accept karna aur Dashboard login karna is poore 23-section Agreement ki digital acceptance maani jayegi.",
-      "Chai Pe Charcha — Powered by ITN · Indore, Madhya Pradesh."
+      "Chuskify · Indore, Madhya Pradesh."
     ]
   }
 ];
 
 export const IPP_TERMS_ENGLISH = [
-  { num: 1, title: "Definitions", body: ["Company means Chai Pe Charcha — Powered by ITN (Indore).", "Partner means an approved creator under the IPP.", "Eligible Order means a delivered, verified, non-cancelled, non-refunded order.", "Joining Date means the date Admin approves the application and assigns a referral code.", "Performance Period means the first 90 days from Joining Date (included within the 24-month tenure)."] },
-  { num: 2, title: "Program Overview & Purpose", body: ["The IPP builds transparent, performance-based partnerships between creators and Chai Pe Charcha.", "Partners earn commissions on verified eligible orders tracked via their unique referral link or code."] },
+  { num: 1, title: "Definitions", body: ["Company means Chuskify (Indore).", "Partner means an approved creator under the IPP.", "Eligible Order means a delivered, verified, non-cancelled, non-refunded order.", "Joining Date means the date Admin approves the application and assigns a referral code.", "Performance Period means the first 90 days from Joining Date (included within the 24-month tenure)."] },
+  { num: 2, title: "Program Overview & Purpose", body: ["The IPP builds transparent, performance-based partnerships between creators and Chuskify.", "Partners earn commissions on verified eligible orders tracked via their unique referral link or code."] },
   { num: 3, title: "Eligibility & Registration", body: ["Applicants must be 18+ with active social media accounts.", "Submitted contact, follower, and audience data must be truthful and verifiable."] },
   { num: 4, title: "Partnership Duration (24 Months)", body: ["The partnership runs for 24 months from the Joining Date.", "The initial 90-day performance period is included inside those 24 months."] },
   { num: 5, title: "Initial 90-Day Performance Period", body: ["Target: 300 eligible delivered referral orders within 90 days.", "Stage 1 (Orders 1–150): 2% commission on eligible subtotal.", "Stage 2 (Orders 151–300): 3% commission on eligible subtotal."] },
@@ -502,7 +502,7 @@ export const IPP_TERMS_ENGLISH = [
   { num: 14, title: "Cancellations, Refunds & Reversals", body: ["Refunded or cancelled orders automatically trigger commission reversal."] },
   { num: 15, title: "Taxes & Compliance", body: ["Partners remain responsible for applicable income tax/GST obligations."] },
   { num: 16, title: "Confidentiality & Data Protection", body: ["Business metrics remain confidential. Bank account numbers are masked inside dashboards."] },
-  { num: 17, title: "Intellectual Property Rights", body: ["All trademarks, mascot artwork, posters, and platform code belong exclusively to Chai Pe Charcha."] },
+  { num: 17, title: "Intellectual Property Rights", body: ["All trademarks, mascot artwork, posters, and platform code belong exclusively to Chuskify."] },
   { num: 18, title: "Suspension & Termination", body: ["Breaches or fraud may lead to immediate suspension or termination."] },
   { num: 19, title: "Limitation of Liability", body: ["Company is not liable for indirect losses due to downtime or third-party payment delays."] },
   { num: 20, title: "Amendments", body: ["Program terms may be updated with dashboard notification."] },

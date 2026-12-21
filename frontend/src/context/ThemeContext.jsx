@@ -68,7 +68,7 @@ const DEFAULT_SETTINGS = {
   deliveryFee: 20,
   freeDeliveryAbove: 299,
   upiVpa: "indori.teanight@upi",
-  upiPayeeName: "Chai Pe Charcha ITN",
+  upiPayeeName: "chuskify",
   serviceAreas: ["Vijay Nagar", "Bhawarkuan", "Sarafa", "Palasia", "LIG", "Geeta Bhawan"],
   slots: ["22:00 - 23:00", "23:00 - 00:00", "00:00 - 01:00", "01:00 - 02:00", "02:00 - 03:00", "03:00 - 04:00"],
   socialLinks: []

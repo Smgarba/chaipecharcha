@@ -145,7 +145,7 @@ function IppLandingPage() {
             <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm dark:border-stone-800 dark:bg-stone-900">
               <img
                 src="/assets/ipp/ipp_mascot_couple.jpg"
-                alt="Chai Pe Charcha Brand Mascot Couple promoting late-night kulhad chai in Indore"
+                alt="Chuskify Brand Mascot Couple promoting late-night kulhad chai in Indore"
                 className="aspect-[4/3] w-full object-cover"
               />
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-200 px-5 py-3.5 text-xs dark:border-stone-800">

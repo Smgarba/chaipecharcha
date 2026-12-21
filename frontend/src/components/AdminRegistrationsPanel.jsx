@@ -306,7 +306,7 @@ export function AdminRegistrationsPanel() {
               type="text"
               value={form.description}
               onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-              placeholder="e.g. Registered micro-enterprise operating under Indori Tea Night."
+              placeholder="e.g. Registered micro-enterprise operating under Chuskify."
               className="mt-1 w-full rounded-xl border border-stone-300 bg-stone-50 px-3 py-2 text-xs text-stone-900 focus:border-amber-500 focus:bg-white focus:outline-none dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100"
             />
           </div>

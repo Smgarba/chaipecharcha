@@ -44,11 +44,11 @@ function IppLoginPage() {
           <LanguageSelector />
         </div>
 
-        <div className="mt-6 flex items-center gap-2.5">
-          <BrandLogo className="h-8 w-8 text-amber-700 dark:text-amber-400" />
+        <div className="mt-6 flex flex-col items-start gap-2">
+          <BrandLogo className="h-10 w-10" />
           <div>
-            <h1 className="font-display text-xl font-bold text-stone-950 dark:text-white">IPP Partner Login</h1>
-            <p className="text-xs text-stone-600 dark:text-stone-400">Chai Pe Charcha Influencer Dashboard</p>
+            <h1 className="font-display text-xl font-bold text-slate-950 dark:text-white">IPP Partner Login</h1>
+            <p className="text-xs text-slate-500 dark:text-stone-400">Chuskify Influencer Dashboard</p>
           </div>
         </div>
 

@@ -37,7 +37,7 @@ function IppTermsPage() {
         <header className="mt-6">
           <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-400">
             <FileText className="h-4 w-4" />
-            <span>Chai Pe Charcha — Powered by ITN</span>
+            <span>Chuskify</span>
           </div>
           <h1 className="mt-2 font-display text-2xl font-bold text-stone-950 sm:text-4xl dark:text-white">
             {t("termsTitle")}

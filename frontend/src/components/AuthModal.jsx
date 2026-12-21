@@ -1,40 +1,156 @@
-import { useEffect, useState } from "react";
-import { CheckCircle2, ExternalLink, Gift, MessageCircle, ShieldAlert, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  AtSign,
+  CheckCircle2,
+  Clock3,
+  Coins,
+  Eye,
+  EyeOff,
+  Gift,
+  Lock,
+  Mail,
+  Phone,
+  RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
+  User,
+  X
+} from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { apiRequest } from "../services/api.js";
+import { ChuskifyWordmark } from "./BrandLogo.jsx";
+
+function OtpDigitInput({ value, onChange, disabled }) {
+  const inputsRef = useRef([]);
+  const digits = Array.from({ length: 6 }, (_, i) => value[i] || "");
+
+  const updateAt = (index, nextChar) => {
+    const clean = nextChar.replace(/\D/g, "");
+    if (!clean) {
+      const arr = [...digits];
+      arr[index] = "";
+      onChange(arr.join(""));
+      return;
+    }
+    const arr = [...digits];
+    let cursor = index;
+    for (const ch of clean) {
+      if (cursor > 5) break;
+      arr[cursor] = ch;
+      cursor++;
+    }
+    onChange(arr.join(""));
+    const nextFocus = Math.min(5, cursor);
+    inputsRef.current[nextFocus]?.focus();
+  };
+
+  const handleKeyDown = (index, e) => {
+    if (e.key === "Backspace" && !digits[index] && index > 0) {
+      inputsRef.current[index - 1]?.focus();
+    } else if (e.key === "ArrowLeft" && index > 0) {
+      inputsRef.current[index - 1]?.focus();
+    } else if (e.key === "ArrowRight" && index < 5) {
+      inputsRef.current[index + 1]?.focus();
+    }
+  };
+
+  const handlePaste = (e) => {
+    e.preventDefault();
+    const pasted = (e.clipboardData?.getData("text") || "").replace(/\D/g, "").slice(0, 6);
+    if (!pasted) return;
+    onChange(pasted);
+    inputsRef.current[Math.min(5, pasted.length - 1)]?.focus();
+  };
+
+  return (
+    <div className="grid grid-cols-6 gap-2 sm:gap-2.5" onPaste={handlePaste}>
+      {digits.map((digit, index) => (
+        <input
+          key={index}
+          ref={(el) => {
+            inputsRef.current[index] = el;
+          }}
+          type="text"
+          inputMode="numeric"
+          autoComplete={index === 0 ? "one-time-code" : "off"}
+          maxLength={6}
+          disabled={disabled}
+          value={digit}
+          onChange={(e) => updateAt(index, e.target.value)}
+          onKeyDown={(e) => handleKeyDown(index, e)}
+          aria-label={`OTP digit ${index + 1}`}
+          className="h-12 w-full rounded-xl border border-slate-300 bg-slate-50 text-center font-mono text-lg font-bold text-slate-900 transition focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/25 disabled:opacity-60 sm:h-13 sm:text-xl dark:border-stone-700 dark:bg-stone-950 dark:text-white dark:focus:border-emerald-400"
+        />
+      ))}
+    </div>
+  );
+}
+
+const INPUT_CLASS =
+  "w-full rounded-xl border border-slate-300 bg-slate-50/70 py-2.5 pr-3.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100 dark:placeholder:text-stone-500 dark:focus:border-emerald-400";
+
 function AuthModal({ open, onClose, initialReferralCode }) {
-  const { login, register, refreshMe, setUser } = useAuth();
+  const { login, register } = useAuth();
   const [mode, setMode] = useState("login");
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [fullName, setFullName] = useState("");
   const [username, setUsername] = useState("");
   const [phone, setPhone] = useState("");
   const [contactEmail, setContactEmail] = useState("");
-  const [country, setCountry] = useState("India");
-  const [preferredLanguage, setPreferredLanguage] = useState("Hindi / English");
   const [referredByCode, setReferredByCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
-  const [whatsappStep, setWhatsappStep] = useState(null);
+  const [emailStep, setEmailStep] = useState(null);
   const [otpCode, setOtpCode] = useState("");
+  const [cooldown, setCooldown] = useState(0);
+
   useEffect(() => {
     if (initialReferralCode) {
       setReferredByCode(initialReferralCode.toUpperCase());
       setMode("register");
     }
   }, [initialReferralCode]);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setInterval(() => {
+      setCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [cooldown]);
+
   if (!open) return null;
-  const cleanUsernamePreview = username.trim().toLowerCase().replace(/@chaipecharcha\.in$/, "").replace(/@idealy\.in$/, "").replace(/[^a-z0-9._-]/g, "");
+
+  const cleanUsernamePreview = username
+    .trim()
+    .toLowerCase()
+    .replace(/@chuskify\.in$/, "")
+    .replace(/@chaipecharcha\.in$/, "")
+    .replace(/@idealy\.in$/, "")
+    .replace(/[^a-z0-9._-]/g, "");
+
   const handleCloseModal = () => {
-    setWhatsappStep(null);
+    setEmailStep(null);
     setOtpCode("");
+    setCooldown(0);
+    setShowPassword(false);
     setError("");
     setSuccessMsg("");
     onClose();
   };
+
+  const switchMode = (nextMode) => {
+    setMode(nextMode);
+    setError("");
+    setSuccessMsg("");
+    setShowPassword(false);
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
@@ -45,25 +161,32 @@ function AuthModal({ open, onClose, initialReferralCode }) {
         await login(identifier, password);
         handleCloseModal();
       } else if (mode === "register") {
+        const cleanEmail = contactEmail.trim().toLowerCase();
         const res = await register({
           fullName,
           username: cleanUsernamePreview,
           password,
           phone,
-          contactEmail: contactEmail || void 0,
-          country,
-          preferredLanguage,
+          contactEmail: cleanEmail,
+          country: "India",
+          preferredLanguage: "Hindi / English",
           referredByCode: referredByCode.trim() || void 0
         });
-        if (res.whatsappVerify?.required) {
-          setWhatsappStep({
-            phone: res.whatsappVerify.phone,
-            waLink: res.whatsappVerify.waLink,
-            message: res.whatsappVerify.message,
-            bonusCoins: res.whatsappVerify.bonusCoins,
-            devCodePreview: res.whatsappVerify.devCodePreview
+        if (res.emailVerify?.required) {
+          setEmailStep({
+            email: res.emailVerify.email || cleanEmail,
+            maskedEmail: res.emailVerify.maskedEmail || cleanEmail,
+            bonusCoins: res.emailVerify.bonusCoins || 10,
+            emailSent: res.emailVerify.emailSent,
+            expiryMinutes: Math.max(1, Math.round((res.emailVerify.expirySeconds || 300) / 60))
           });
-          setOtpCode(res.whatsappVerify.devCodePreview || "");
+          setOtpCode("");
+          setCooldown(res.emailVerify.emailSent ? res.emailVerify.cooldownSeconds || 60 : 0);
+          if (res.emailVerify.emailSent) {
+            setSuccessMsg(res.emailVerify.message);
+          } else {
+            setError(res.emailVerify.emailError || "OTP email could not be sent right now.");
+          }
         } else {
           handleCloseModal();
         }
@@ -76,384 +199,596 @@ function AuthModal({ open, onClose, initialReferralCode }) {
         setMode("login");
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Authentication failed");
+      if (err?.data?.requiresEmailVerification) {
+        const targetEmail =
+          err.data.email || err.data.rawEmail || contactEmail.trim().toLowerCase() || identifier.trim().toLowerCase();
+        setEmailStep({
+          email: targetEmail,
+          maskedEmail: err.data.maskedEmail || targetEmail,
+          bonusCoins: 10,
+          emailSent: false,
+          expiryMinutes: 5
+        });
+        setOtpCode("");
+        setCooldown(0);
+        setError(err.message || "Please verify your email OTP before signing in.");
+      } else {
+        setError(err instanceof Error ? err.message : "Authentication failed");
+      }
     } finally {
       setBusy(false);
     }
   };
-  const handleRequestNewWhatsappCode = async () => {
-    if (!whatsappStep) return;
-    setError("");
-    setBusy(true);
-    try {
-      const res = await apiRequest("/api/auth/whatsapp/request", {
-        method: "POST",
-        body: JSON.stringify({ phone: whatsappStep.phone })
-      });
-      setWhatsappStep({
-        phone: res.phone,
-        waLink: res.waLink,
-        message: res.message,
-        bonusCoins: res.bonusCoins,
-        devCodePreview: res.devCodePreview
-      });
-      if (res.devCodePreview) setOtpCode(res.devCodePreview);
-      setSuccessMsg("Fresh WhatsApp verification code prepared.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to send WhatsApp verification");
-      await refreshMe();
-    } finally {
-      setBusy(false);
-    }
-  };
-  const handleVerifyWhatsappOtp = async (e) => {
-    e.preventDefault();
-    if (!whatsappStep) return;
+
+  const handleResendEmailOtp = async () => {
+    if (!emailStep || cooldown > 0) return;
     setError("");
     setSuccessMsg("");
     setBusy(true);
     try {
-      const res = await apiRequest("/api/auth/whatsapp/verify", {
+      const res = await apiRequest("/api/auth/resend-otp", {
         method: "POST",
-        body: JSON.stringify({ phone: whatsappStep.phone, code: otpCode.trim() })
+        body: JSON.stringify({ email: emailStep.email })
       });
-      setUser(res.user);
-      setSuccessMsg(res.message);
-      setTimeout(() => {
-        handleCloseModal();
-      }, 900);
+      setEmailStep((prev) =>
+        prev
+          ? {
+              ...prev,
+              maskedEmail: res.maskedEmail || prev.maskedEmail,
+              emailSent: true
+            }
+          : prev
+      );
+      setCooldown(res.cooldownSeconds || 60);
+      setSuccessMsg(res.message || "Fresh 6-digit OTP sent to your email.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Verification failed");
-      await refreshMe();
+      if (err?.data?.retryAfterSeconds) {
+        setCooldown(Number(err.data.retryAfterSeconds));
+      }
+      setError(err instanceof Error ? err.message : "Unable to resend OTP right now.");
     } finally {
       setBusy(false);
     }
   };
-  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/60 p-4 backdrop-blur-xs">
-      <div className="relative max-h-[92vh] w-full max-w-md overflow-y-auto rounded-2xl border border-stone-200 bg-[#FAF7F2] p-6 shadow-2xl dark:border-stone-800 dark:bg-stone-900">
+
+  const handleVerifyEmailOtp = async (e) => {
+    e.preventDefault();
+    if (!emailStep) return;
+    const cleanOtp = otpCode.replace(/\D/g, "");
+    if (cleanOtp.length !== 6) {
+      setError("Please enter all 6 digits of your OTP.");
+      return;
+    }
+    setError("");
+    setSuccessMsg("");
+    setBusy(true);
+    try {
+      const res = await apiRequest("/api/auth/verify-otp", {
+        method: "POST",
+        body: JSON.stringify({ email: emailStep.email, otp: cleanOtp })
+      });
+      const loginTarget = emailStep.email;
+      setEmailStep(null);
+      setOtpCode("");
+      setCooldown(0);
+      setIdentifier(loginTarget);
+      setMode("login");
+      setSuccessMsg(res.message || "Email verified! Ab aap sign in kar sakte hain.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Invalid or expired OTP.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-3 backdrop-blur-sm sm:p-5"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Chuskify Account"
+    >
+      <div className="relative grid max-h-[94dvh] w-full max-w-[900px] overflow-hidden rounded-3xl bg-white shadow-2xl md:grid-cols-[360px_1fr] dark:bg-stone-900">
+        {/* Close button */}
         <button
-    type="button"
-    onClick={handleCloseModal}
-    className="absolute top-4 right-4 rounded-lg p-1.5 text-stone-500 hover:bg-stone-200 dark:hover:bg-stone-800"
-    aria-label="Close"
-  >
+          type="button"
+          onClick={handleCloseModal}
+          className="absolute top-3.5 right-3.5 z-20 flex h-9 w-9 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-white"
+          aria-label="Close"
+        >
           <X className="h-5 w-5" />
         </button>
 
-        {whatsappStep ? <div className="space-y-4">
-            <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400">
-              <MessageCircle className="h-5 w-5" />
-              <span className="font-mono text-xs font-bold uppercase tracking-wider">
-                WhatsApp Mobile Verification
-              </span>
-            </div>
+        {/* Left Brand Showcase (Desktop) */}
+        <aside className="relative hidden flex-col justify-between overflow-hidden bg-slate-950 p-8 text-white md:flex">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-24 -left-24 h-72 w-72 rounded-full bg-emerald-500/20 blur-3xl"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-20 -bottom-24 h-64 w-64 rounded-full bg-teal-500/15 blur-3xl"
+          />
 
-            <h2 className="font-display text-2xl font-bold text-stone-900 dark:text-stone-100">
-              Verify +91 {whatsappStep.phone} &amp; Earn +{whatsappStep.bonusCoins} Coins
-            </h2>
-            <p className="text-xs leading-relaxed text-stone-600 dark:text-stone-400">
-              Tap below to send your verification ping on WhatsApp, then enter the 6-digit code to unlock{" "}
-              <strong>+{whatsappStep.bonusCoins} Tapri Wallet Coins</strong>. Fake or repeated invalid numbers incur a{" "}
-              <strong>-1 Coin penalty</strong>.
+          <div className="relative z-10">
+            <ChuskifyWordmark variant="dark" className="h-9 w-auto" />
+            <h3 className="mt-8 font-display text-2xl leading-snug font-bold tracking-tight text-white">
+              Fresh chai, midnight snacks &amp; ideas in one place.
+            </h3>
+            <p className="mt-3 text-sm leading-relaxed text-slate-300">
+              Order steaming kulhad chai across Indore, earn Wallet Coins on every cup, and collaborate inside Charcha Hub.
             </p>
+          </div>
 
-            {error && <div className="flex items-start gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs font-medium text-red-800 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200">
-                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{error}</span>
-              </div>}
-            {successMsg && <div className="flex items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
-                <span>{successMsg}</span>
-              </div>}
-
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 dark:border-emerald-900 dark:bg-emerald-950/30">
-              <a
-    href={whatsappStep.waLink}
-    target="_blank"
-    rel="noopener noreferrer"
-    className="btn-3d-bevel inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-700"
-  >
-                <MessageCircle className="h-4 w-4" />
-                Open WhatsApp Verification
-                <ExternalLink className="h-3.5 w-3.5" />
-              </a>
-              {whatsappStep.devCodePreview && <p className="mt-2 text-center font-mono text-[11px] text-emerald-900 dark:text-emerald-200">
-                  Verification Code Preview: <strong>{whatsappStep.devCodePreview}</strong>
-                </p>}
+          <div className="relative z-10 space-y-4 border-t border-white/10 pt-6 text-sm">
+            <div className="flex items-start gap-3">
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+              <span className="text-slate-200">Verified accounts via 6-digit Email OTP</span>
             </div>
+            <div className="flex items-start gap-3">
+              <Coins className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+              <span className="text-slate-200">+10 Wallet Coins credited right after verification</span>
+            </div>
+            <div className="flex items-start gap-3">
+              <Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+              <span className="text-slate-200">Indore delivery · 10:00 PM – 4:00 AM daily</span>
+            </div>
+          </div>
+        </aside>
 
-            <form onSubmit={handleVerifyWhatsappOtp} className="space-y-3">
-              <div>
-                <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300">
-                  Enter 6-Digit WhatsApp Code
-                </label>
-                <input
-    type="text"
-    required
-    maxLength={6}
-    value={otpCode}
-    onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ""))}
-    placeholder="6-digit code"
-    className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 font-mono text-sm tracking-widest dark:border-stone-700 dark:bg-stone-950"
-  />
+        {/* Right Form Panel */}
+        <div className="overflow-y-auto px-5 py-6 sm:px-9 sm:py-8">
+          {/* Mobile Brand Header */}
+          <div className="mb-5 flex items-center md:hidden">
+            <ChuskifyWordmark className="h-8 w-auto" />
+          </div>
+
+          {emailStep ? (
+            <div className="mx-auto max-w-sm space-y-5 py-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setEmailStep(null);
+                  setOtpCode("");
+                  setError("");
+                  setSuccessMsg("");
+                  setMode("login");
+                }}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 transition hover:text-slate-900 dark:text-stone-400 dark:hover:text-white"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Back to Sign In
+              </button>
+
+              <div className="flex items-center gap-3">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400">
+                  <Mail className="h-6 w-6" />
+                </div>
+                <div>
+                  <h2 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
+                    Verify your email
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-stone-400">
+                    Code sent to <strong className="text-slate-800 dark:text-stone-200">{emailStep.maskedEmail}</strong>
+                  </p>
+                </div>
               </div>
 
-              <button
-    type="submit"
-    disabled={busy}
-    className="btn-3d-bevel w-full rounded-xl bg-amber-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-amber-800 disabled:opacity-60"
-  >
-                {busy ? "Verifying..." : `Verify & Claim +${whatsappStep.bonusCoins} Coins`}
-              </button>
-            </form>
+              <p className="text-sm leading-relaxed text-slate-600 dark:text-stone-300">
+                Enter the 6-digit OTP (valid for {emailStep.expiryMinutes} minutes) to activate your account and claim{" "}
+                <strong className="text-emerald-700 dark:text-emerald-400">+{emailStep.bonusCoins} Wallet Coins</strong>.
+              </p>
 
-            <div className="flex items-center justify-between pt-1 text-xs">
-              <button
-    type="button"
-    disabled={busy}
-    onClick={handleRequestNewWhatsappCode}
-    className="font-semibold text-amber-700 hover:underline dark:text-amber-400"
-  >
-                Regenerate WhatsApp Link
-              </button>
-              <button
-    type="button"
-    onClick={handleCloseModal}
-    className="font-medium text-stone-500 hover:text-stone-800 dark:hover:text-stone-200"
-  >
-                Verify later in Wallet
-              </button>
+              {error && (
+                <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800 dark:border-red-900/70 dark:bg-red-950/50 dark:text-red-200">
+                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{error}</span>
+                </div>
+              )}
+              {successMsg && (
+                <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800 dark:border-emerald-900/70 dark:bg-emerald-950/40 dark:text-emerald-200">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{successMsg}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleVerifyEmailOtp} className="space-y-4">
+                <div>
+                  <label className="mb-2 block text-xs font-semibold text-slate-700 dark:text-stone-300">
+                    6-Digit Verification Code
+                  </label>
+                  <OtpDigitInput value={otpCode} onChange={setOtpCode} disabled={busy} />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={busy || otpCode.replace(/\D/g, "").length !== 6}
+                  className="flex min-h-[44px] w-full items-center justify-center rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 disabled:opacity-50"
+                >
+                  {busy ? "Verifying OTP..." : `Verify & Claim +${emailStep.bonusCoins} Coins`}
+                </button>
+              </form>
+
+              <div className="flex items-center justify-between border-t border-slate-100 pt-4 text-xs dark:border-stone-800">
+                <span className="text-slate-500 dark:text-stone-400">Didn&apos;t receive the code?</span>
+                <button
+                  type="button"
+                  disabled={busy || cooldown > 0}
+                  onClick={handleResendEmailOtp}
+                  className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 transition hover:text-emerald-800 disabled:text-slate-400 dark:text-emerald-400"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend OTP"}
+                </button>
+              </div>
             </div>
-          </div> : <>
-            <h2 className="font-display text-2xl font-bold text-stone-900 dark:text-stone-100">
-              {mode === "login" ? "Sign In to Chai Pe Charcha" : mode === "register" ? "Claim Your @chaipecharcha.in ID" : "Reset Password"}
-            </h2>
-            <p className="mt-1 text-sm text-stone-600 dark:text-stone-400">
-              {mode === "register" ? "Verify your WhatsApp mobile after signup to unlock +10 Wallet Coins." : "Access late-night orders, Wallet coins, Idea Arena, and agreements."}
-            </p>
+          ) : (
+            <div className="space-y-5">
+              <div>
+                <h2 className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+                  {mode === "login"
+                    ? "Welcome back"
+                    : mode === "register"
+                      ? "Create your account"
+                      : "Reset your password"}
+                </h2>
+                <p className="mt-1 text-sm text-slate-500 dark:text-stone-400">
+                  {mode === "login"
+                    ? "Sign in with your email, username, or @chuskify.in ID."
+                    : mode === "register"
+                      ? "Verify your email with a 6-digit OTP and get +10 Wallet Coins."
+                      : "Enter your account ID and registered mobile number to set a new password."}
+                </p>
+              </div>
 
-            <div className="mt-4 flex gap-2 border-b border-stone-200 pb-3 dark:border-stone-800">
-              {["login", "register", "reset"].map((tab) => <button
-    key={tab}
-    type="button"
-    onClick={() => {
-      setMode(tab);
-      setError("");
-      setSuccessMsg("");
-    }}
-    className={`rounded-lg px-3 py-1.5 text-xs font-semibold capitalize ${mode === tab ? "bg-stone-900 text-white dark:bg-amber-500 dark:text-stone-950" : "text-stone-600 hover:bg-stone-200/70 dark:text-stone-300 dark:hover:bg-stone-800"}`}
-  >
-                  {tab === "login" ? "Sign In" : tab === "register" ? "Create Account" : "Forgot Password"}
-                </button>)}
-            </div>
+              {/* Clean Segmented Switcher */}
+              {mode !== "reset" ? (
+                <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 dark:bg-stone-800">
+                  <button
+                    type="button"
+                    onClick={() => switchMode("login")}
+                    className={`min-h-[38px] rounded-lg px-4 text-sm font-semibold transition ${
+                      mode === "login"
+                        ? "bg-white text-slate-900 shadow-sm dark:bg-stone-950 dark:text-white"
+                        : "text-slate-600 hover:text-slate-900 dark:text-stone-300 dark:hover:text-white"
+                    }`}
+                  >
+                    Sign In
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => switchMode("register")}
+                    className={`min-h-[38px] rounded-lg px-4 text-sm font-semibold transition ${
+                      mode === "register"
+                        ? "bg-white text-slate-900 shadow-sm dark:bg-stone-950 dark:text-white"
+                        : "text-slate-600 hover:text-slate-900 dark:text-stone-300 dark:hover:text-white"
+                    }`}
+                  >
+                    Create Account
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => switchMode("login")}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 dark:text-stone-400 dark:hover:text-white"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  Back to Sign In
+                </button>
+              )}
 
-            {error && <div className="mt-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs font-medium text-red-800 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200">
-                {error}
-              </div>}
-            {successMsg && <div className="mt-3 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
-                {successMsg}
-              </div>}
+              {error && (
+                <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800 dark:border-red-900/70 dark:bg-red-950/50 dark:text-red-200">
+                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{error}</span>
+                </div>
+              )}
+              {successMsg && (
+                <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800 dark:border-emerald-900/70 dark:bg-emerald-950/40 dark:text-emerald-200">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{successMsg}</span>
+                </div>
+              )}
 
-            <form onSubmit={handleSubmit} className="mt-4 space-y-3">
-              {mode === "login" && <>
-                  <div>
-                    <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300">
-                      Username or @chaipecharcha.in ID
-                    </label>
-                    <input
-    type="text"
-    required
-    value={identifier}
-    onChange={(e) => setIdentifier(e.target.value)}
-    placeholder="rahul or rahul@chaipecharcha.in"
-    className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100"
-  />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300">Password</label>
-                    <input
-    type="password"
-    required
-    value={password}
-    onChange={(e) => setPassword(e.target.value)}
-    placeholder="Enter password"
-    className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100"
-  />
-                  </div>
-                  <div className="rounded-lg border border-stone-200 bg-white p-2.5 text-xs text-stone-600 dark:border-stone-800 dark:bg-stone-950 dark:text-stone-400">
-                    <span className="font-semibold text-stone-800 dark:text-stone-200">Demo Member:</span>{" "}
-                    <button
-    type="button"
-    onClick={() => {
-      setIdentifier("rahul@chaipecharcha.in");
-      setPassword("Chai@2026");
-    }}
-    className="font-mono underline hover:text-amber-700"
-  >
-                      rahul@chaipecharcha.in / Chai@2026
-                    </button>
-                  </div>
-                </>}
-
-              {mode === "register" && <>
-                  {referredByCode && <div className="flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
-                      <Gift className="h-4 w-4 shrink-0 text-emerald-700" />
-                      <span>Referral Code Applied: <strong className="font-mono">{referredByCode}</strong></span>
-                    </div>}
-
-                  <div className="grid grid-cols-2 gap-3">
+              <form onSubmit={handleSubmit} className="space-y-3.5">
+                {mode === "login" && (
+                  <>
                     <div>
-                      <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300">Full Name</label>
-                      <input
-    type="text"
-    required
-    value={fullName}
-    onChange={(e) => setFullName(e.target.value)}
-    placeholder="Priya Deshmukh"
-    className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm dark:border-stone-700 dark:bg-stone-950"
-  />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300">10-Digit Phone</label>
-                      <input
-    type="tel"
-    required
-    value={phone}
-    onChange={(e) => setPhone(e.target.value)}
-    placeholder="9826012345"
-    className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm dark:border-stone-700 dark:bg-stone-950"
-  />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300">
-                      Choose Username
-                    </label>
-                    <input
-    type="text"
-    required
-    value={username}
-    onChange={(e) => setUsername(e.target.value)}
-    placeholder="priyabuilds"
-    className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm dark:border-stone-700 dark:bg-stone-950"
-  />
-                    {cleanUsernamePreview && <p className="mt-1 font-mono text-[11px] text-amber-800 dark:text-amber-400">
-                        Your ID: {cleanUsernamePreview}@chaipecharcha.in
-                      </p>}
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300">Password</label>
-                      <input
-    type="password"
-    required
-    minLength={6}
-    value={password}
-    onChange={(e) => setPassword(e.target.value)}
-    className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm dark:border-stone-700 dark:bg-stone-950"
-  />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300">
-                        Referral Code
+                      <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-stone-300">
+                        Email or Username
                       </label>
-                      <input
-    type="text"
-    value={referredByCode}
-    onChange={(e) => setReferredByCode(e.target.value.toUpperCase())}
-    placeholder="RAHUL40"
-    className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm uppercase dark:border-stone-700 dark:bg-stone-950"
-  />
+                      <div className="relative">
+                        <Mail className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        <input
+                          type="text"
+                          required
+                          autoComplete="username"
+                          value={identifier}
+                          onChange={(e) => setIdentifier(e.target.value)}
+                          placeholder="you@gmail.com or rahul"
+                          className={INPUT_CLASS}
+                        />
+                      </div>
                     </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300">Country</label>
-                      <input
-    type="text"
-    value={country}
-    onChange={(e) => setCountry(e.target.value)}
-    className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm dark:border-stone-700 dark:bg-stone-950"
-  />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300">Language</label>
-                      <input
-    type="text"
-    value={preferredLanguage}
-    onChange={(e) => setPreferredLanguage(e.target.value)}
-    className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm dark:border-stone-700 dark:bg-stone-950"
-  />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300">
-                      Backup Email (Optional)
-                    </label>
-                    <input
-    type="email"
-    value={contactEmail}
-    onChange={(e) => setContactEmail(e.target.value)}
-    placeholder="Optional recovery contact"
-    className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm dark:border-stone-700 dark:bg-stone-950"
-  />
-                  </div>
-                </>}
 
-              {mode === "reset" && <>
-                  <div>
-                    <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300">
-                      Your @chaipecharcha.in ID
-                    </label>
-                    <input
-    type="text"
-    required
-    value={identifier}
-    onChange={(e) => setIdentifier(e.target.value)}
-    placeholder="rahul@chaipecharcha.in"
-    className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm dark:border-stone-700 dark:bg-stone-950"
-  />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300">
-                      Registered Phone
-                    </label>
-                    <input
-    type="tel"
-    required
-    value={phone}
-    onChange={(e) => setPhone(e.target.value)}
-    placeholder="9826011223"
-    className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm dark:border-stone-700 dark:bg-stone-950"
-  />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300">
-                      New Password
-                    </label>
-                    <input
-    type="password"
-    required
-    minLength={6}
-    value={newPassword}
-    onChange={(e) => setNewPassword(e.target.value)}
-    className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm dark:border-stone-700 dark:bg-stone-950"
-  />
-                  </div>
-                </>}
+                    <div>
+                      <div className="mb-1.5 flex items-center justify-between">
+                        <label className="text-xs font-semibold text-slate-700 dark:text-stone-300">Password</label>
+                        <button
+                          type="button"
+                          onClick={() => switchMode("reset")}
+                          className="text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+                        >
+                          Forgot password?
+                        </button>
+                      </div>
+                      <div className="relative">
+                        <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        <input
+                          type={showPassword ? "text" : "password"}
+                          required
+                          autoComplete="current-password"
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          placeholder="Enter your password"
+                          className={`${INPUT_CLASS} pr-10`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((v) => !v)}
+                          aria-label={showPassword ? "Hide password" : "Show password"}
+                          className="absolute top-1/2 right-3 -translate-y-1/2 text-slate-400 transition hover:text-slate-700 dark:hover:text-stone-200"
+                        >
+                          {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                )}
 
-              <button
-    type="submit"
-    disabled={busy}
-    className="btn-3d-bevel w-full rounded-xl bg-amber-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-amber-800 disabled:opacity-60"
-  >
-                {busy ? "Please wait..." : mode === "login" ? "Sign In" : mode === "register" ? "Create @chaipecharcha.in Account (+10 Coins)" : "Reset Password"}
-              </button>
-            </form>
-          </>}
+                {mode === "register" && (
+                  <>
+                    {referredByCode && (
+                      <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
+                        <Gift className="h-4 w-4 shrink-0 text-emerald-600" />
+                        <span>
+                          Referral code applied: <strong className="font-mono">{referredByCode}</strong>
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-stone-300">
+                          Full Name
+                        </label>
+                        <div className="relative">
+                          <User className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                          <input
+                            type="text"
+                            required
+                            autoComplete="name"
+                            value={fullName}
+                            onChange={(e) => setFullName(e.target.value)}
+                            placeholder="Priya Deshmukh"
+                            className={INPUT_CLASS}
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-stone-300">
+                          Mobile Number
+                        </label>
+                        <div className="relative">
+                          <Phone className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                          <input
+                            type="tel"
+                            required
+                            autoComplete="tel"
+                            value={phone}
+                            onChange={(e) => setPhone(e.target.value)}
+                            placeholder="9826012345"
+                            className={INPUT_CLASS}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-stone-300">
+                        Email Address
+                      </label>
+                      <div className="relative">
+                        <Mail className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        <input
+                          type="email"
+                          required
+                          autoComplete="email"
+                          value={contactEmail}
+                          onChange={(e) => setContactEmail(e.target.value)}
+                          placeholder="you@gmail.com"
+                          className={INPUT_CLASS}
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="mb-1.5 flex items-center justify-between gap-2">
+                        <label className="text-xs font-semibold text-slate-700 dark:text-stone-300">Username</label>
+                        {cleanUsernamePreview && (
+                          <span className="truncate font-mono text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                            {cleanUsernamePreview}@chuskify.in
+                          </span>
+                        )}
+                      </div>
+                      <div className="relative">
+                        <AtSign className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        <input
+                          type="text"
+                          required
+                          value={username}
+                          onChange={(e) => setUsername(e.target.value)}
+                          placeholder="priyabuilds"
+                          className={INPUT_CLASS}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-stone-300">
+                          Password
+                        </label>
+                        <div className="relative">
+                          <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                          <input
+                            type={showPassword ? "text" : "password"}
+                            required
+                            minLength={6}
+                            autoComplete="new-password"
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            placeholder="Min. 6 characters"
+                            className={`${INPUT_CLASS} pr-10`}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowPassword((v) => !v)}
+                            aria-label={showPassword ? "Hide password" : "Show password"}
+                            className="absolute top-1/2 right-3 -translate-y-1/2 text-slate-400 transition hover:text-slate-700 dark:hover:text-stone-200"
+                          >
+                            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                          </button>
+                        </div>
+                      </div>
+                      <div>
+                        <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-stone-300">
+                          Referral Code (Optional)
+                        </label>
+                        <div className="relative">
+                          <Gift className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                          <input
+                            type="text"
+                            value={referredByCode}
+                            onChange={(e) => setReferredByCode(e.target.value.toUpperCase())}
+                            placeholder="RAHUL40"
+                            className={`${INPUT_CLASS} font-mono uppercase`}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {mode === "reset" && (
+                  <>
+                    <div>
+                      <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-stone-300">
+                        Email or @chuskify.in ID
+                      </label>
+                      <div className="relative">
+                        <Mail className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        <input
+                          type="text"
+                          required
+                          value={identifier}
+                          onChange={(e) => setIdentifier(e.target.value)}
+                          placeholder="you@gmail.com or rahul@chuskify.in"
+                          className={INPUT_CLASS}
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-stone-300">
+                        Registered Mobile Number
+                      </label>
+                      <div className="relative">
+                        <Phone className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        <input
+                          type="tel"
+                          required
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                          placeholder="9826011223"
+                          className={INPUT_CLASS}
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-stone-300">
+                        New Password
+                      </label>
+                      <div className="relative">
+                        <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        <input
+                          type={showPassword ? "text" : "password"}
+                          required
+                          minLength={6}
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          placeholder="Min. 6 characters"
+                          className={`${INPUT_CLASS} pr-10`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((v) => !v)}
+                          aria-label={showPassword ? "Hide password" : "Show password"}
+                          className="absolute top-1/2 right-3 -translate-y-1/2 text-slate-400 transition hover:text-slate-700 dark:hover:text-stone-200"
+                        >
+                          {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="mt-2 flex min-h-[44px] w-full items-center justify-center rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 disabled:opacity-60 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
+                >
+                  {busy
+                    ? "Please wait..."
+                    : mode === "login"
+                      ? "Sign In"
+                      : mode === "register"
+                        ? "Send Email OTP & Register (+10 Coins)"
+                        : "Update Password"}
+                </button>
+              </form>
+
+              <p className="text-center text-xs text-slate-500 dark:text-stone-400">
+                {mode === "login" ? (
+                  <>
+                    New to Chuskify?{" "}
+                    <button
+                      type="button"
+                      onClick={() => switchMode("register")}
+                      className="font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+                    >
+                      Create account &amp; earn +10 Coins
+                    </button>
+                  </>
+                ) : mode === "register" ? (
+                  <>
+                    Already have an account?{" "}
+                    <button
+                      type="button"
+                      onClick={() => switchMode("login")}
+                      className="font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+                    >
+                      Sign in
+                    </button>
+                  </>
+                ) : null}
+              </p>
+            </div>
+          )}
+        </div>
       </div>
-    </div>;
+    </div>
+  );
 }
-export {
-  AuthModal
-};
+
+export { AuthModal };

@@ -116,7 +116,7 @@ function CommunityAndIdeasHub({
   const [selectedAgreementId, setSelectedAgreementId] = useState(null);
   const [editingSplits, setEditingSplits] = useState([]);
   const [agreementEditNote, setAgreementEditNote] = useState("");
-  const [dmTarget, setDmTarget] = useState("ananya@chaipecharcha.in");
+  const [dmTarget, setDmTarget] = useState("ananya@chuskify.in");
   const [dmText, setDmText] = useState("");
   const [challengeSub, setChallengeSub] = useState({});
   const [profileBio, setProfileBio] = useState("");
@@ -643,14 +643,14 @@ function CommunityAndIdeasHub({
   };
   return <div className="min-h-screen overflow-x-hidden bg-[#FAF7F2] pb-24 text-stone-900 md:pb-8 dark:bg-stone-950 dark:text-stone-100">
       <SeoHead
-    title="Charcha Hub — Open Loops, Ideas & Projects | Chai Pe Charcha ITN"
+    title="Charcha Hub — Open Loops, Ideas & Projects | chuskify"
     description="Share Tapri Stories, post 300-char startup ideas, collaborate step-by-step on Open Loops, form cross-skill teams, and lock fair ownership rights at Charcha Hub."
-    keywords="charcha hub, idea collaboration india, startup cofounders indore, open loops, chai pe charcha community, project agreements"
+    keywords="charcha hub, idea collaboration india, startup cofounders indore, open loops, chuskify community, project agreements"
     canonicalPath="/community"
     schema={{
       "@context": "https://schema.org",
       "@type": "WebApplication",
-      name: "Charcha Hub \u2014 Chai Pe Charcha ITN",
+      name: "Charcha Hub \u2014 chuskify",
       applicationCategory: "SocialNetworkingApplication",
       operatingSystem: "All",
       description: "Open idea-to-execution community platform with Tapri Stories, 300-char Idea Arena, Open Loops, and 18-clause Agreement Builder."
@@ -667,7 +667,7 @@ function CommunityAndIdeasHub({
         <div className="mb-4 flex flex-col justify-between gap-3 border-b border-stone-200 pb-4 sm:mb-5 sm:flex-row sm:items-end dark:border-stone-800">
           <div className="min-w-0">
             <p className="font-mono text-[11px] uppercase tracking-widest text-amber-800 sm:text-xs dark:text-amber-400">
-              THE INTERNET OF PEOPLE · CHAI PE CHARCHA — POWERED BY ITN
+              THE INTERNET OF PEOPLE · Chuskify
             </p>
             <h1 className="mt-1 font-display text-xl font-bold sm:text-3xl">
               Don&apos;t Just Scroll. Create, Collaborate &amp; Achieve.
@@ -681,7 +681,7 @@ function CommunityAndIdeasHub({
     onClick={onOpenAuth}
     className="btn-3d-bevel inline-flex min-h-[44px] w-full shrink-0 items-center justify-center rounded-xl bg-amber-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-amber-800 sm:w-auto"
   >
-              Sign In / Claim @chaipecharcha.in ID
+              Sign In / Claim @chuskify.in ID
             </button> : <button
     type="button"
     onClick={() => {
@@ -789,7 +789,7 @@ function CommunityAndIdeasHub({
   }
           <div className={`min-w-0 ${isThreeColWorkspace ? "lg:col-span-6" : "lg:col-span-9"}`}>
             {loading ? <div className="rounded-2xl border border-stone-200 bg-white p-10 text-center text-sm text-stone-500 dark:border-stone-800 dark:bg-stone-900">
-                Loading Chai Pe Charcha Workspace...
+                Loading Chuskify Workspace...
               </div> : <>
                 {
     /* 1. OPEN LOOPS ("THE INTERNET OF PEOPLE") */
@@ -1175,7 +1175,7 @@ function CommunityAndIdeasHub({
   }
                 {tab === "feed" && <div className="space-y-6">
                     <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
-                      <strong>Open Community Square:</strong> Chat openly with any builder or stranger on Chai Pe Charcha — post updates, upload photos, like, reply, or block unwanted accounts.
+                      <strong>Open Community Square:</strong> Chat openly with any builder or stranger on Chuskify — post updates, upload photos, like, reply, or block unwanted accounts.
                     </div>
 
                     <form
@@ -1906,7 +1906,7 @@ function CommunityAndIdeasHub({
                     <div>
                       <h2 className="font-display text-2xl font-bold">Discover People &amp; Smart Skill Matching</h2>
                       <p className="text-xs text-stone-500">
-                        Connect across 20 professional domains with verified @chaipecharcha.in builders. You can block or unblock any user anytime.
+                        Connect across 20 professional domains with verified @chuskify.in builders. You can block or unblock any user anytime.
                       </p>
                     </div>
                     <div className="grid gap-4 md:grid-cols-2">
@@ -2248,7 +2248,7 @@ function CommunityAndIdeasHub({
     onClick={onOpenAuth}
     className="mt-4 rounded-xl bg-amber-700 px-5 py-2.5 text-xs font-semibold text-white"
   >
-                          Sign In / Create @chaipecharcha.in ID
+                          Sign In / Create @chuskify.in ID
                         </button>
                       </div> : <div className="grid gap-6 md:grid-cols-2">
                         <form

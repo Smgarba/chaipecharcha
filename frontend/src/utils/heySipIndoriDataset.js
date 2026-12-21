@@ -129,7 +129,7 @@ export function matchAbuseOrThreat(norm, lang = "hinglish", abuseCount = 0) {
     const next = abuseCount + 1;
     let reply = "I may make mistakes, but I'm here to help you better. Tell me what went wrong.";
     if (/\bshut the hell up\b/.test(norm)) reply = "I can pause, but please keep the conversation respectful.";
-    else if (/\bgo to hell\b/.test(norm)) reply = "I'll be here whenever you need help with Chai Pe Charcha.";
+    else if (/\bgo to hell\b/.test(norm)) reply = "I'll be here whenever you need help with Chuskify.";
     else if (/\buseless\b/.test(norm)) reply = "I'm sorry I couldn't help yet. Tell me what you need and I'll try again.";
     else if (/\bstupid bot\b/.test(norm)) reply = "I'm an AI assistant. Let's focus on what you need.";
     return { intent: "abuse_english_mild", abuseCount: next, reply, stateAfter: "speaking" };

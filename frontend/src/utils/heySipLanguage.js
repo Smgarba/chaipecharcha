@@ -450,7 +450,7 @@ export function getLocalizedPhrase(key, lang = "hinglish", vars = {}, style = "f
               ? `Sure! Kindly check our latest menu — ${count} items are currently available.`
               : `Of course! I'll open the menu for you — ${count} items are currently available.`,
       indori: `Hao maharaj! Aapke liye menu khol deta hoon — abhi ${count} items ready hain!`,
-      hinglish: `Bilkul! Ye raha Chai Pe Charcha menu — ${count} items available hain.`
+      hinglish: `Bilkul! Ye raha Chuskify menu — ${count} items available hain.`
     },
     delivery_charge: {
       en: `The standard delivery charge is ${fee}.${freeAbove ? ` Free delivery is available above ${freeAbove}.` : ""}`,

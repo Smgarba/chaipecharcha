@@ -4,13 +4,13 @@ import { StoreFooter } from "../components/StoreFooter.jsx";
 function RefundPolicyPage() {
   return <div className="min-h-screen bg-[#FAF7F2] dark:bg-stone-950">
       <SeoHead
-    title="Refund, Cancellation & Quality Policy | Chai Pe Charcha ITN"
-    description="Transparent self-cancellation window, COD fee rules, direct UPI refunds, and spill replacement guarantee at Chai Pe Charcha ITN Indore."
+    title="Refund, Cancellation & Quality Policy | chuskify"
+    description="Transparent self-cancellation window, COD fee rules, direct UPI refunds, and spill replacement guarantee at chuskify Indore."
     canonicalPath="/refund-policy"
   />
       <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
         <p className="font-mono text-xs uppercase tracking-wider text-amber-800 dark:text-amber-400">
-          CHAI PE CHARCHA — POWERED BY ITN
+          Chuskify
         </p>
         <h1 className="mt-2 font-display text-3xl font-bold text-stone-900 dark:text-stone-100">
           Refund, Cancellation &amp; Quality Assurance Policy

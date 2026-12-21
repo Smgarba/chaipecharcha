@@ -36,7 +36,7 @@ function RetryOrderPaymentModal({ order, user, onClose, onSuccess }) {
     const cleanNum = (order?.orderNumber || "Retry").replace(/[^\w-]/g, "").slice(0, 24);
     const params = new URLSearchParams({
       pa: safeVpa,
-      pn: storeSettings.upiPayeeName || "Chai Pe Charcha ITN",
+      pn: storeSettings.upiPayeeName || "chuskify",
       am: amount.toFixed(2),
       cu: "INR",
       tn: `Retry-${cleanNum}`

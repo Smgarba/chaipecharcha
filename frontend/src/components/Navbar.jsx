@@ -22,7 +22,7 @@ import {
 import { useAuth } from "../context/AuthContext.jsx";
 import { useUserLocation } from "../context/LocationContext.jsx";
 import { useStoreBootstrap } from "../context/ThemeContext.jsx";
-import { BrandLogo } from "./BrandLogo.jsx";
+import { ChuskifyWordmark } from "./BrandLogo.jsx";
 import { LanguageSelector } from "./LanguageSelector.jsx";
 import { NotificationBell } from "./NotificationBell.jsx";
 
@@ -83,12 +83,10 @@ function Navbar({
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <Link
               to="/"
-              className="flex min-w-0 shrink-0 items-center gap-2 text-stone-900 dark:text-stone-100"
+              aria-label="Chuskify Home"
+              className="flex min-w-0 shrink-0 items-center py-1"
             >
-              <BrandLogo className="h-7 w-7 shrink-0 text-amber-700 lg:h-8 lg:w-8 dark:text-amber-400" />
-              <span className="font-display text-base font-bold tracking-tight whitespace-nowrap sm:text-lg">
-                Chai Pe Charcha
-              </span>
+              <ChuskifyWordmark className="h-7 w-auto sm:h-8 lg:h-9" />
             </Link>
             <button
               type="button"
@@ -387,7 +385,7 @@ function Navbar({
             <div className="mb-3 flex items-center justify-between px-1">
               <div>
                 <p className="font-display text-base font-bold text-stone-900 dark:text-stone-100">
-                  {user ? user.fullName : "Chai Pe Charcha"}
+                  {user ? user.fullName : "Chuskify"}
                 </p>
                 <p className="text-xs text-stone-500 dark:text-stone-400">
                   {user ? user.email : "Sign in for Wallet Coins & Charcha Hub"}
@@ -427,7 +425,7 @@ function Navbar({
                 >
                   <span className="flex items-center gap-3">
                     <User className="h-4 w-4" />
-                    Sign In / Create @chaipecharcha.in ID
+                    Sign In / Create @chuskify.in ID
                   </span>
                   <ChevronRight className="h-4 w-4" />
                 </button>

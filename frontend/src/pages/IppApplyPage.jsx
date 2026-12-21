@@ -182,7 +182,7 @@ function IppApplyPage() {
             </div>
 
             <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300">
-              Aap Chai Pe Charcha ko kaise promote karoge?
+              Aap Chuskify ko kaise promote karoge?
               <textarea rows={3} value={form.whyJoin} onChange={(e) => setForm({ ...form, whyJoin: e.target.value })} className={inputCls} placeholder="Reels, Hostel stories, YouTube shorts, Indore food reviews..." />
             </label>
 

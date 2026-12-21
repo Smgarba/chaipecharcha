@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { Gift } from "lucide-react";
-import { BrandLogo } from "./BrandLogo.jsx";
+import { ChuskifyWordmark } from "./BrandLogo.jsx";
 import { LanguageSelector } from "./LanguageSelector.jsx";
 import { SocialMediaIconsBar } from "./SocialMediaIconsBar.jsx";
 
@@ -8,13 +8,9 @@ function StoreFooter({ onOpenReferralModal }) {
   return <footer className="mt-12 border-t border-stone-200 bg-stone-950 text-stone-300 sm:mt-16 dark:border-stone-800">
       <div className="mx-auto grid max-w-7xl grid-cols-2 gap-x-5 gap-y-8 px-4 py-9 sm:gap-8 sm:px-6 sm:py-12 md:grid-cols-4">
         <div className="col-span-2 flex flex-col items-center space-y-3 text-center md:col-span-1 md:items-start md:text-left">
-          <div className="flex items-center gap-2 text-amber-400">
-            <BrandLogo className="h-7 w-7 shrink-0" />
-            <span className="font-display text-lg font-bold tracking-tight text-white">CHAI PE CHARCHA</span>
+          <div className="flex items-center">
+            <ChuskifyWordmark variant="dark" className="h-9 w-auto" />
           </div>
-          <p className="font-mono text-[11px] uppercase tracking-widest text-amber-400">
-            Powered by ITN (Indori Tea Night)
-          </p>
           <p className="max-w-sm text-xs leading-relaxed text-stone-300">
             Sirf Charcha Nahi, Ab Kuch Karna Hai! Late-night kulhad chai &amp; snacks across Indore (10 PM – 4 AM) + Open Idea-to-Execution Hub.
           </p>
@@ -63,7 +59,7 @@ function StoreFooter({ onOpenReferralModal }) {
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-center gap-4 border-t border-stone-800 px-4 pt-4 pb-24 text-center text-[11px] leading-relaxed text-stone-300 lg:pb-5">
-        <span>© {(/* @__PURE__ */ new Date()).getFullYear()} CHAI PE CHARCHA — POWERED BY ITN · @chaipecharcha.in · Indore, MP</span>
+        <span>© {(/* @__PURE__ */ new Date()).getFullYear()} Chuskify · @chuskify.in · Indore, MP</span>
         <LanguageSelector variant="dark" />
       </div>
     </footer>;

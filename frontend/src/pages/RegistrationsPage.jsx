@@ -64,7 +64,7 @@ export function RegistrationsPage() {
             Business Registrations &amp; Licenses
           </h1>
           <p className="mt-2 max-w-2xl text-xs leading-relaxed text-stone-300 sm:text-sm">
-            Transparency and customer trust come first at <strong className="text-white">Chai Pe Charcha — Powered by Indori Tea Night</strong>. Verify our official government registrations, Udyam MSME record, food safety licenses, and compliance links below.
+            Transparency and customer trust come first at <strong className="text-white">Chuskify</strong>. Verify our official government registrations, Udyam MSME record, food safety licenses, and compliance links below.
           </p>
         </header>
 

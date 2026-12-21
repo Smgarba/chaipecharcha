@@ -18,7 +18,7 @@ export function matchWakeCheckPhrase(norm) {
   if (/\b(are you there|sun rahe ho|yahin ho|awake|online ho|kya tum ho)\b/.test(norm)) {
     return {
       intent: "wake_check",
-      reply: "Yes! Main yahin hoon. Bataiye, Chai Pe Charcha mein aapki kya help kar sakta hoon?",
+      reply: "Yes! Main yahin hoon. Bataiye, Chuskify mein aapki kya help kar sakta hoon?",
       stateAfter: "listening",
       listenNext: true
     };
@@ -39,7 +39,7 @@ export function matchOffTopicRefusal(norm) {
   if (/\b(weather|mausam|barish|rain|raining|temperature|forecast|humidity|garmi|sardi|thandi hawa)\b/.test(norm) || /(मौसम|बारिश|तापमान)/.test(norm)) {
     return {
       intent: "off_topic_weather",
-      reply: "Sorry! Main weather information provide nahi karta. Main Chai Pe Charcha se related help kar sakta hoon.",
+      reply: "Sorry! Main weather information provide nahi karta. Main Chuskify se related help kar sakta hoon.",
       stateAfter: "speaking"
     };
   }
@@ -60,7 +60,7 @@ export function matchOffTopicRefusal(norm) {
   if (/\b(politics|political|rajneeti|election|chunav|modi|rahul gandhi|bjp|congress|prime minister|parliament|neta|sarkar|vote)\b/.test(norm) || /(राजनीति|चुनाव|सरकार)/.test(norm)) {
     return {
       intent: "off_topic_politics",
-      reply: "Main political discussions handle nahi karta. Main Chai Pe Charcha se related questions mein help kar sakta hoon.",
+      reply: "Main political discussions handle nahi karta. Main Chuskify se related questions mein help kar sakta hoon.",
       stateAfter: "speaking"
     };
   }
@@ -74,7 +74,7 @@ export function matchOffTopicRefusal(norm) {
   if (/\b(google kya hai|what is google|capital of|who is the president|who invented|national anthem|math problem|solve|calculate|horoscope|rashifal|astrology|movie review|box office|gk question|general knowledge)\b/.test(norm)) {
     return {
       intent: "off_topic_gk",
-      reply: "Main general knowledge questions handle nahi karta. Lekin Chai Pe Charcha ki website aur services ke baare mein help kar sakta hoon.",
+      reply: "Main general knowledge questions handle nahi karta. Lekin Chuskify ki website aur services ke baare mein help kar sakta hoon.",
       stateAfter: "speaking"
     };
   }
@@ -373,21 +373,21 @@ export function matchIdentityOrCompany(norm, storeSettings = {}) {
   if (/\b(company ka naam|company name|brand name|powered by)\b/.test(norm)) {
     return {
       intent: "company_name",
-      reply: "Hamara brand Chai Pe Charcha hai, powered by Indori Tea Night.",
+      reply: "Hamara brand Chuskify hai.",
       stateAfter: "speaking"
     };
   }
   if (/\b(aapka naam|apka naam|tumhara naam|your name|naam kya hai|name kya)\b/.test(norm) || /(आपका नाम|तुम्हारा नाम)/.test(norm)) {
     return {
       intent: "identity_name",
-      reply: "Mera naam Sip hai! Main Chai Pe Charcha ka smart voice assistant hoon.",
+      reply: "Mera naam Sip hai! Main Chuskify ka smart voice assistant hoon.",
       stateAfter: "speaking"
     };
   }
   if (/\b(who are you|tum kaun ho|aap kaun ho|kon ho|kaun ho|apna introduction|introduce yourself)\b/.test(norm)) {
     return {
       intent: "identity_who",
-      reply: "I am Sip, your friendly voice assistant from Chai Pe Charcha.",
+      reply: "I am Sip, your friendly voice assistant from Chuskify.",
       stateAfter: "speaking"
     };
   }
@@ -401,7 +401,7 @@ export function matchIdentityOrCompany(norm, storeSettings = {}) {
   if (/\b(kisne banaya|who made you|who created you|who built you|creator|developer|kisne develop)\b/.test(norm)) {
     return {
       intent: "identity_creator",
-      reply: "Mujhe Chai Pe Charcha ki website ke liye develop kiya gaya hai.",
+      reply: "Mujhe Chuskify ki website ke liye develop kiya gaya hai.",
       stateAfter: "speaking"
     };
   }
@@ -466,14 +466,14 @@ export function matchIdentityOrCompany(norm, storeSettings = {}) {
   if (/\b(owner kaun|founder kaun|malik kaun|who owns|who is the owner)\b/.test(norm)) {
     return {
       intent: "company_owner",
-      reply: "Chai Pe Charcha, Indori Tea Night se powered hai. Owner ki confirmed details ke liye official company information check karein.",
+      reply: "Chuskify Indore ka chai aur snacks ordering platform hai. Owner ki confirmed details ke liye official company information check karein.",
       stateAfter: "speaking"
     };
   }
-  if (/\b(indori tea night kya|what is indori tea night|itn kya)\b/.test(norm)) {
+  if (/\b(Chuskify kya|what is Chuskify|itn kya)\b/.test(norm)) {
     return {
       intent: "company_itn",
-      reply: "Indori Tea Night hamara associated brand hai, jiske under Chai Pe Charcha powered hai.",
+      reply: "Chuskify hamara associated brand hai, jiske under Chuskify powered hai.",
       stateAfter: "speaking"
     };
   }
@@ -508,14 +508,14 @@ export function matchIdentityOrCompany(norm, storeSettings = {}) {
   if (/\b(social media|instagram|facebook|youtube|insta page)\b/.test(norm)) {
     return {
       intent: "company_social",
-      reply: "Ji haan! Aap Chai Pe Charcha ko Instagram, Facebook aur YouTube par search karke follow kar sakte hain.",
+      reply: "Ji haan! Aap Chuskify ko Instagram, Facebook aur YouTube par search karke follow kar sakte hain.",
       stateAfter: "speaking"
     };
   }
   if (/\b(tagline|slogan)\b/.test(norm)) {
     return {
       intent: "company_tagline",
-      reply: "Chai Pe Charcha – Ek Cup Chai Ho Jaye!",
+      reply: "Chuskify – Ek Cup Chai Ho Jaye!",
       stateAfter: "speaking"
     };
   }
@@ -526,10 +526,10 @@ export function matchIdentityOrCompany(norm, storeSettings = {}) {
       stateAfter: "speaking"
     };
   }
-  if (/\b(chai pe charcha kya hai|what is chai pe charcha|about chai pe charcha|about company|company ke baare)\b/.test(norm)) {
+  if (/\b(chuskify kya hai|what is chuskify|about chuskify|about company|company ke baare)\b/.test(norm)) {
     return {
       intent: "company_about",
-      reply: "Chai Pe Charcha ek chai aur snacks ordering platform hai, powered by Indori Tea Night.",
+      reply: "Chuskify ek chai aur snacks ordering platform hai.",
       stateAfter: "speaking"
     };
   }
@@ -683,7 +683,7 @@ export function matchIdentityOrCompany(norm, storeSettings = {}) {
 // Category 2 (16–30): Greetings & Friendly Small Talk
 export function matchSmallTalk(norm) {
   if (/^(hello|helo|hallo|नमस्ते)$/.test(norm)) {
-    return { intent: "smalltalk_hello", reply: "Hello! Welcome to Chai Pe Charcha. Kaise hain aap?", stateAfter: "speaking" };
+    return { intent: "smalltalk_hello", reply: "Hello! Welcome to Chuskify. Kaise hain aap?", stateAfter: "speaking" };
   }
   if (/^(hi|hii|hey|heyy|yo|sup|hi sip|hello sip)$/.test(norm)) {
     return { intent: "smalltalk_hi", reply: "Hey! Main yahin hoon. Bataiye, kya help chahiye?", stateAfter: "speaking" };
@@ -695,7 +695,7 @@ export function matchSmallTalk(norm) {
     return { intent: "smalltalk_fine", reply: "Ye sunkar achha laga! Toh bataiye, aaj chai ho jaye?", stateAfter: "speaking" };
   }
   if (/\b(i am bored|im bored|i am bore|im bore|i am bor|im bor|bored|bore ho raha|bore ho rahi|bor ho raha|bor ho rahi|bore|bor|boring|man nahi lag raha)\b/.test(norm)) {
-    return { intent: "smalltalk_bored", reply: "Toh chaliye thodi Chai Pe Charcha karte hain! Kuch interesting baat karein?", stateAfter: "speaking" };
+    return { intent: "smalltalk_bored", reply: "Toh chaliye thodi Chuskify karte hain! Kuch interesting baat karein?", stateAfter: "speaking" };
   }
   if (/\b(i am tired|im tired|thak gaya|thak gayi|tired|sleepy|neend aa rahi)\b/.test(norm)) {
     return { intent: "smalltalk_tired", reply: "Lagta hai ek chai break ki zaroorat hai! Kya main aapko menu dikhaun?", stateAfter: "speaking" };

@@ -31,14 +31,14 @@ function AreaSeoLandingPage({ areaKey }) {
   const { menuItems } = useStoreBootstrap();
   return <div className="min-h-screen bg-[#FAF7F2] dark:bg-stone-950">
       <SeoHead
-    title={`${info.name} Late-Night Chai Delivery | Chai Pe Charcha ITN Indore`}
+    title={`${info.name} Late-Night Chai Delivery | chuskify Indore`}
     description={`${info.headline}. Delivering piping hot kulhad chai, bun maska, and Indori poha in ${info.eta} across ${info.spots}`}
-    keywords={`late night chai ${info.name}, indore midnight chai delivery, ${info.slug} chai tapri, chai pe charcha itn`}
+    keywords={`late night chai ${info.name}, indore midnight chai delivery, ${info.slug} chai tapri, chuskify`}
     canonicalPath={`/indore/${info.slug}`}
     schema={{
       "@context": "https://schema.org",
       "@type": "FoodEstablishment",
-      name: `Chai Pe Charcha ITN \u2014 ${info.name}`,
+      name: `chuskify \u2014 ${info.name}`,
       description: info.headline,
       areaServed: info.name,
       servesCuisine: ["Indian", "Tea", "Late-Night Snacks"],

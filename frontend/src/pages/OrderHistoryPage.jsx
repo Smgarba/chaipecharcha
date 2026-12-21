@@ -229,7 +229,7 @@ function OrderHistoryPage({ onRepeatOrder, onOpenAuth, onOpenRewards }) {
   return (
     <div className="min-h-screen bg-[#FAF7F2] dark:bg-stone-950">
       <SeoHead
-        title="Track Order & Past Invoices | Chai Pe Charcha — Powered by ITN"
+        title="Track Order & Past Invoices | Chuskify"
         description="Track your live late-night chai delivery stage in Indore, view itemized GST invoices, or repeat past orders in one tap."
         canonicalPath="/orders"
       />
@@ -549,7 +549,7 @@ function OrderHistoryPage({ onRepeatOrder, onOpenAuth, onOpenRewards }) {
               <X className="h-5 w-5" />
             </button>
             <p className="font-mono text-[11px] uppercase tracking-widest text-amber-800">
-              CHAI PE CHARCHA — POWERED BY ITN
+              Chuskify
             </p>
             <h2 className="mt-1 font-display text-xl font-bold">
               Tax Invoice #{invoiceOrder.orderNumber}

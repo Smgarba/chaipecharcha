@@ -31,7 +31,7 @@ function PushPermissionPrompt() {
     setVisible(false);
     if (result === "granted") {
       await showNativeNotification({
-        title: "Chai Pe Charcha Alerts On! ☕",
+        title: "Chuskify Alerts On! ☕",
         body: "Live order acceptance, rider assignment, delivery & Mystery Box updates ab seedha milenge.",
         route: "/orders",
         tag: "cpc-opt-in"
@@ -52,7 +52,7 @@ function PushPermissionPrompt() {
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-xs font-bold text-stone-900 dark:text-stone-100">
-            Stay Updated with Chai Pe Charcha
+            Stay Updated with Chuskify
           </p>
           <p className="mt-0.5 text-[11px] leading-snug text-stone-600 dark:text-stone-300">
             Order accepted, rider assigned, delivered &amp; Mystery Box rewards ke live notifications paayen — bilkul free!

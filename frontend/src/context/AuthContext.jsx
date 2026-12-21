@@ -103,9 +103,11 @@ function AuthProvider({ children }) {
         method: "POST",
         body: JSON.stringify(payload)
       });
-      setAuthToken(res.token);
-      setUser(res.user);
-      return { user: res.user, whatsappVerify: res.whatsappVerify };
+      if (res.token && res.user?.emailVerified !== false) {
+        setAuthToken(res.token);
+        setUser(res.user);
+      }
+      return { user: res.user, emailVerify: res.emailVerify };
     },
     [setUser]
   );

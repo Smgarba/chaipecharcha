@@ -63,7 +63,7 @@ function WalletModal({ open, initialTab = "wallet", onClose, onOpenAuth }) {
     if (!open || !user?.walletUpiId) return;
     const uri = `upi://pay?pa=${encodeURIComponent(user.walletUpiId)}&pn=${encodeURIComponent(
       user.fullName
-    )}&cu=INR&tn=${encodeURIComponent("Chai Pe Charcha Wallet")}`;
+    )}&cu=INR&tn=${encodeURIComponent("Chuskify Wallet")}`;
     QRCode.toDataURL(uri, { width: 180, margin: 2 }).then(setQrUrl).catch(() => setQrUrl(""));
   }, [open, user?.walletUpiId, user?.fullName]);
   if (!open) return null;
@@ -89,7 +89,7 @@ function WalletModal({ open, initialTab = "wallet", onClose, onOpenAuth }) {
   };
   const cardHolderName = (user?.fullName || user?.username || "TAPRI MEMBER").toUpperCase();
   const cardValidThru = user?.loyaltyCardExpiry || "11/31";
-  const memberTierLabel = (user?.walletCoins ?? 0) >= 100 || user?.phoneVerified ? "ROYAL MEMBER" : (user?.walletCoins ?? 0) >= 40 ? "GOLD MEMBER" : "TAPRI MEMBER";
+  const memberTierLabel = (user?.walletCoins ?? 0) >= 100 || user?.emailVerified !== false ? "ROYAL MEMBER" : (user?.walletCoins ?? 0) >= 40 ? "GOLD MEMBER" : "CHUSKIFY MEMBER";
   const handleRequestWhatsapp = async () => {
     setWaError("");
     setWaMsg("");
@@ -173,7 +173,7 @@ function WalletModal({ open, initialTab = "wallet", onClose, onOpenAuth }) {
     }}
     className="btn-3d-bevel rounded-xl bg-amber-700 px-5 py-2.5 text-xs font-semibold text-white hover:bg-amber-800"
   >
-              Sign In / Create @chaipecharcha.in ID
+              Sign In / Create @chuskify.in ID
             </button>
           </div> : <div className="flex-1 space-y-3.5 overflow-x-hidden overflow-y-auto p-3 sm:space-y-4 sm:p-5">
             {
@@ -547,7 +547,7 @@ function WalletModal({ open, initialTab = "wallet", onClose, onOpenAuth }) {
                 <span>Max 50 Coins usable per order</span>
                 <span aria-hidden="true">·</span>
                 <span>
-                  {user.phoneVerified ? "WhatsApp Verified" : "Mobile Unverified"}
+                  {user.emailVerified !== false ? "Email Verified" : "Email Pending"}
                 </span>
                 {(user.penaltyPoints ?? 0) > 0 && <>
                     <span aria-hidden="true">·</span>
@@ -572,73 +572,6 @@ function WalletModal({ open, initialTab = "wallet", onClose, onOpenAuth }) {
                 </div>}
             </div>
 
-            {
-    /* WhatsApp Verification Card if not verified */
-  }
-            {!user.phoneVerified && <div className="rounded-2xl border border-emerald-300 bg-emerald-50/70 p-3.5 sm:p-4 dark:border-emerald-900 dark:bg-emerald-950/30">
-                <div className="flex items-center gap-2 text-xs font-bold text-emerald-900 dark:text-emerald-200">
-                  <MessageCircle className="h-4 w-4 shrink-0 text-emerald-700" />
-                  <span>Verify Mobile on WhatsApp &amp; Claim +10 Coins</span>
-                </div>
-                <p className="mt-1 text-[11px] text-emerald-800/90 dark:text-emerald-300">
-                  Fake or invalid phone numbers incur a -1 Coin wallet penalty.
-                </p>
-
-                {waError && <p className="mt-2 text-[11px] font-semibold text-red-700">{waError}</p>}
-                {waMsg && <p className="mt-2 text-[11px] font-semibold text-emerald-800">{waMsg}</p>}
-
-                <div className="mt-2.5 flex flex-col gap-2 sm:flex-row">
-                  <input
-    type="tel"
-    value={waPhone}
-    onChange={(e) => setWaPhone(e.target.value)}
-    placeholder="10-digit WhatsApp mobile"
-    className="min-h-[40px] flex-1 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs dark:border-emerald-800 dark:bg-stone-950"
-  />
-                  <button
-    type="button"
-    disabled={waBusy}
-    onClick={handleRequestWhatsapp}
-    className="min-h-[40px] shrink-0 rounded-lg bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
-  >
-                    {waLink ? "Refresh" : "Send Code"}
-                  </button>
-                </div>
-
-                {waLink && <div className="mt-2.5 space-y-2">
-                    <a
-    href={waLink}
-    target="_blank"
-    rel="noopener noreferrer"
-    className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-lg border border-emerald-500 bg-white px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-50 dark:bg-stone-900 dark:text-emerald-300"
-  >
-                      Open WhatsApp Ping
-                      <ExternalLink className="h-3.5 w-3.5" />
-                    </a>
-                    {devCodePreview && <p className="font-mono text-[11px] text-emerald-900 dark:text-emerald-200">
-                        Code: <strong>{devCodePreview}</strong>
-                      </p>}
-                    <div className="flex flex-col gap-2 sm:flex-row">
-                      <input
-    type="text"
-    maxLength={6}
-    value={waCode}
-    onChange={(e) => setWaCode(e.target.value.replace(/\D/g, ""))}
-    placeholder="6-digit OTP"
-    className="min-h-[40px] flex-1 rounded-lg border border-stone-300 bg-white px-3 py-1.5 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
-  />
-                      <button
-    type="button"
-    disabled={waBusy}
-    onClick={handleVerifyWhatsapp}
-    className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1 rounded-lg bg-amber-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-amber-800 disabled:opacity-50"
-  >
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        Verify
-                      </button>
-                    </div>
-                  </div>}
-              </div>}
 
             {
     /* Unique Wallet UPI & QR */

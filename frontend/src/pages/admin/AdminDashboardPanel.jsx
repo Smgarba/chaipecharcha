@@ -213,8 +213,8 @@ function AdminDashboardPanel() {
       return;
     }
     const uri = `upi://pay?pa=${encodeURIComponent(outletUpiVpa.trim())}&pn=${encodeURIComponent(
-      outletUpiPayee.trim() || "Chai Pe Charcha ITN"
-    )}&am=150.00&cu=INR&tn=${encodeURIComponent("Chai Pe Charcha Order")}`;
+      outletUpiPayee.trim() || "chuskify"
+    )}&am=150.00&cu=INR&tn=${encodeURIComponent("Chuskify Order")}`;
     QRCode.toDataURL(uri, { width: 170, margin: 2 }).then(setOutletQrPreview).catch(() => setOutletQrPreview(""));
   }, [outletUpiVpa, outletUpiPayee]);
   const lastDirectOrderPatchRef = useRef({});
@@ -822,7 +822,7 @@ function AdminDashboardPanel() {
   ];
   return <div className="min-h-screen bg-[#F5F6F8] text-stone-900 dark:bg-stone-950 dark:text-stone-100">
       <SeoHead
-    title="Admin Operations & KDS | Chai Pe Charcha ITN"
+    title="Admin Operations & KDS | chuskify"
     description="Internal kitchen display, fleet dispatch, and store management console."
     canonicalPath="/admin"
     noIndex
@@ -841,7 +841,7 @@ function AdminDashboardPanel() {
               <ShieldCheck className="h-5 w-5" />
             </span>
             <div>
-              <p className="text-sm font-bold text-stone-900 dark:text-white">CHAI PE CHARCHA · Partner Ops</p>
+              <p className="text-sm font-bold text-stone-900 dark:text-white">CHUSKIFY · Partner Ops</p>
               <p className="font-mono text-[10px] text-stone-500">{user.email} ({user.role})</p>
             </div>
           </div>
@@ -2970,8 +2970,8 @@ function AdminDashboardPanel() {
                             <p className="font-bold">{u.fullName}</p>
                             <p className="font-mono text-[10px] text-stone-500">{u.email} · {u.phone}</p>
                             <div className="mt-1 flex flex-wrap gap-1 font-mono text-[10px]">
-                              <span className={u.phoneVerified ? "text-emerald-700 font-semibold" : "text-amber-700"}>
-                                {u.phoneVerified ? "WhatsApp Verified" : "Unverified"}
+                              <span className={u.emailVerified !== false ? "text-emerald-700 font-semibold" : "text-amber-700"}>
+                                {u.emailVerified !== false ? "Email Verified" : "Email Pending"}
                               </span>
                               {u.codBlocked && <span className="font-bold text-red-600">· COD Blocked ({u.codCancelCount || 0} cancels)</span>}
                               {(u.penaltyPoints || 0) > 0 && <span className="text-red-700">· Penalty Pts: {u.penaltyPoints}</span>}
@@ -3144,13 +3144,13 @@ function AdminDashboardPanel() {
       setAgentUsername("");
       setAgentPhone("");
       await loadOverview();
-      notify(`Hired Support Agent (${agentUsername}@chaipecharcha.in)`);
+      notify(`Hired Support Agent (${agentUsername}@chuskify.in)`);
     }}
     className="grid gap-3 rounded-2xl border border-stone-200 bg-white p-5 sm:grid-cols-5 dark:border-stone-800 dark:bg-stone-900"
   >
                 <div className="sm:col-span-5 flex items-center gap-2 text-xs font-bold uppercase text-stone-500">
                   <UserPlus className="h-4 w-4 text-amber-700" />
-                  Hire / Create Support Agent ID (@chaipecharcha.in)
+                  Hire / Create Support Agent ID (@chuskify.in)
                 </div>
                 <input
     type="text"
@@ -3305,7 +3305,7 @@ function AdminDashboardPanel() {
                               },
                               {
                                 label: "Apology + Coupon",
-                                text: "We sincerely apologize for the delay tonight. Please enjoy this special Chai Pe Charcha coupon on your next order!"
+                                text: "We sincerely apologize for the delay tonight. Please enjoy this special Chuskify coupon on your next order!"
                               }
                             ].map((tpl) => (
                               <button
@@ -3786,7 +3786,7 @@ function AdminDashboardPanel() {
       await patchStoreSettings({
         minOrderSubtotal: Number(outletMinSubtotal) || 0,
         upiVpa: outletUpiVpa.trim(),
-        upiPayeeName: outletUpiPayee.trim() || "Chai Pe Charcha ITN"
+        upiPayeeName: outletUpiPayee.trim() || "chuskify"
       });
     }}
     className="space-y-4 lg:col-span-8"
@@ -3810,7 +3810,7 @@ function AdminDashboardPanel() {
     required
     value={outletUpiPayee}
     onChange={(e) => setOutletUpiPayee(e.target.value)}
-    placeholder="Chai Pe Charcha ITN"
+    placeholder="chuskify"
     className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 placeholder:text-stone-400 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100 dark:placeholder:text-stone-400"
   />
                     </div>
@@ -3838,7 +3838,7 @@ function AdminDashboardPanel() {
                 <div className="flex flex-col items-center justify-center rounded-2xl border border-stone-200 bg-stone-50 p-4 text-center lg:col-span-4 dark:border-stone-800 dark:bg-stone-950">
                   <p className="font-mono text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-400">Live Customer UPI QR Preview</p>
                   {outletQrPreview ? <img src={outletQrPreview} alt="Customer Checkout UPI QR Preview" className="mt-2 h-36 w-36 rounded-xl border bg-white p-1" /> : <span className="mt-4 text-xs text-stone-400">Enter UPI VPA to preview QR</span>}
-                  <p className="mt-2 font-mono text-[11px] font-bold text-stone-900 dark:text-stone-100">{outletUpiPayee || "Chai Pe Charcha ITN"}</p>
+                  <p className="mt-2 font-mono text-[11px] font-bold text-stone-900 dark:text-stone-100">{outletUpiPayee || "chuskify"}</p>
                   <p className="font-mono text-[10px] text-stone-500 dark:text-stone-400">{outletUpiVpa}</p>
                 </div>
               </div>

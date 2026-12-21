@@ -200,7 +200,7 @@ export function isOtherAssistantCall(input) {
 
 export function getOtherAssistantReply(lang = "hinglish") {
   if (lang === "en") {
-    return "My name is Sip! I'm not Siri or Alexa. How can I help you at Chai Pe Charcha?";
+    return "My name is Sip! I'm not Siri or Alexa. How can I help you at Chuskify?";
   }
   return "Mera naam Sip hai! Main Siri ya Alexa nahi hoon.";
 }
@@ -647,7 +647,7 @@ export function parseHeySipCommand(rawText, ctx = {}) {
     if (/\b(what can you do)\b/.test(norm)) {
       return withMeta({
         intent: "identity_capabilities",
-        reply: "I can help you explore the menu, place orders, track deliveries and answer questions about Chai Pe Charcha. What would you like to do?",
+        reply: "I can help you explore the menu, place orders, track deliveries and answer questions about Chuskify. What would you like to do?",
         stateAfter: "speaking"
       });
     }
@@ -767,7 +767,7 @@ export function parseHeySipCommand(rawText, ctx = {}) {
       intent: "close_all",
       action: { type: "close_all" },
       clearPending: true,
-      reply: "Bye! Phir milenge, Chai Pe Charcha par!",
+      reply: "Bye! Phir milenge, Chuskify par!",
       stateAfter: "idle"
     };
   }
@@ -880,7 +880,7 @@ export function parseHeySipCommand(rawText, ctx = {}) {
   if (/\b(hello how are you|hi how are you|how are you doing|how are you)\b/.test(norm) && activeLang === "en") {
     return withMeta({
       intent: "smalltalk_howareyou",
-      reply: "I'm doing great! How can I help you at Chai Pe Charcha today?",
+      reply: "I'm doing great! How can I help you at Chuskify today?",
       stateAfter: "speaking"
     });
   }
@@ -1090,7 +1090,7 @@ export function parseHeySipCommand(rawText, ctx = {}) {
     const close = storeSettings?.closeTime || "4:00 AM";
     return {
       intent: "delivery_timings",
-      reply: `Chai Pe Charcha kitchen ka delivery time ${open} se ${close} tak hai.`,
+      reply: `Chuskify kitchen ka delivery time ${open} se ${close} tak hai.`,
       stateAfter: "speaking"
     };
   }
@@ -1108,7 +1108,7 @@ export function parseHeySipCommand(rawText, ctx = {}) {
 
   if (/\b(contact|phone|number|helpline|support|whatsapp|call|email|संपर्क)\b/.test(norm)) {
     const phone = storeSettings?.supportPhone || storeSettings?.upiPayeePhone || "";
-    const email = storeSettings?.supportEmail || "support@chaipecharcha.in";
+    const email = storeSettings?.supportEmail || "support@chuskify.in";
     return {
       intent: "contact_info",
       reply: `Aap right corner mein Support & FAQ button se live chat kar sakte hain${phone ? `, phone: ${phone}` : ""}, ya email karein: ${email}.`,
@@ -1116,10 +1116,10 @@ export function parseHeySipCommand(rawText, ctx = {}) {
     };
   }
 
-  if (/\b(about|chai pe charcha kya|brand|who are you|tum kaun|apne baare|story)\b/.test(norm)) {
+  if (/\b(about|chuskify kya|brand|who are you|tum kaun|apne baare|story)\b/.test(norm)) {
     return {
       intent: "about_brand",
-      reply: "Chai Pe Charcha — Powered by ITN, Indore ka late-night fresh kulhad chai, snacks aur Charcha Hub platform hai. Har cup garma-garam deliver hota hai!",
+      reply: "Chuskify, Indore ka late-night fresh kulhad chai, snacks aur Charcha Hub platform hai. Har cup garma-garam deliver hota hai!",
       stateAfter: "speaking"
     };
   }
@@ -1384,7 +1384,7 @@ export function parseHeySipCommand(rawText, ctx = {}) {
       return {
         intent: "product_details",
         action: { type: "highlight_product", product: lastProduct },
-        reply: `${lastProduct.name} (${formatRupee(getEffectivePrice(lastProduct))}): ${lastProduct.description || "Freshly prepared at Chai Pe Charcha kitchen."}`,
+        reply: `${lastProduct.name} (${formatRupee(getEffectivePrice(lastProduct))}): ${lastProduct.description || "Freshly prepared at Chuskify kitchen."}`,
         stateAfter: "speaking"
       };
     }
@@ -1450,7 +1450,7 @@ export function parseHeySipCommand(rawText, ctx = {}) {
       intent: "product_details",
       action: { type: "highlight_product", product: bestMatch },
       lastProduct: bestMatch,
-      reply: `${bestMatch.name} (${formatRupee(getEffectivePrice(bestMatch))}): ${bestMatch.description || "Freshly made at Chai Pe Charcha."}`,
+      reply: `${bestMatch.name} (${formatRupee(getEffectivePrice(bestMatch))}): ${bestMatch.description || "Freshly made at Chuskify."}`,
       stateAfter: "speaking"
     };
   }

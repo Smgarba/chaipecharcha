@@ -202,7 +202,7 @@ function IppDashboardPage({ initialTab = "overview" }) {
       <div className="mx-auto max-w-2xl px-4 py-16 text-center">
         <h1 className="font-display text-2xl font-bold text-stone-950 dark:text-white">Aapki IPP Application Abhi Nahi Mili</h1>
         <p className="mt-2 text-sm text-stone-600 dark:text-stone-300">
-          Chai Pe Charcha Influencer Partnership Program join karne ke liye apni application submit karein.
+          Chuskify Influencer Partnership Program join karne ke liye apni application submit karein.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Link to="/ipp/apply" className="rounded-xl bg-amber-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-amber-800 dark:bg-amber-500 dark:text-stone-950">
@@ -233,7 +233,7 @@ function IppDashboardPage({ initialTab = "overview" }) {
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-stone-200 pb-4 dark:border-stone-800">
           <div>
             <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-amber-800 dark:text-amber-400">
-              Chai Pe Charcha · Influencer Partner Dashboard
+              Chuskify · Influencer Partner Dashboard
             </p>
             <h1 className="font-display text-2xl font-bold text-stone-950 dark:text-white">
               Namaste, {partner.fullName}
@@ -420,7 +420,7 @@ function IppDashboardPage({ initialTab = "overview" }) {
                         </div>
                       </div>
                       <a
-                        href={`https://wa.me/?text=${encodeURIComponent(`Indore ki best late-night kulhad chai! Order from Chai Pe Charcha using my code ${partner.referralCode}: ${referralUrl}`)}`}
+                        href={`https://wa.me/?text=${encodeURIComponent(`Indore ki best late-night kulhad chai! Order from Chuskify using my code ${partner.referralCode}: ${referralUrl}`)}`}
                         target="_blank"
                         rel="noreferrer"
                         className="inline-flex items-center gap-2 rounded-lg border border-emerald-600 px-4 py-2 text-xs font-bold text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/30"

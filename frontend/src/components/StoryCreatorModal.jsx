@@ -1669,7 +1669,7 @@ function StoryCreatorModal({ open, onClose, onCreated, editingStory = null }) {
                   type="text"
                   value={hashtagText}
                   onChange={(e) => setHashtagText(e.target.value)}
-                  placeholder="#ChaiPeCharcha"
+                  placeholder="#Chuskify"
                   className="w-full rounded-xl bg-[#272b30] px-3 py-2 text-xs text-white placeholder:text-white/50"
                 />
               </div>

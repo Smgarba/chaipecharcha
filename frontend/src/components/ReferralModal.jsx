@@ -95,7 +95,7 @@ function ReferralModal({ open, onClose, onOpenAuth }) {
               </div>}
           </div> : <div className="mt-4 rounded-xl border border-stone-200 bg-white p-5 text-center dark:border-stone-800 dark:bg-stone-950">
             <p className="text-xs text-stone-600 dark:text-stone-400">
-              Sign in or create your @chaipecharcha.in account to unlock your instant shareable referral link &amp; Wallet.
+              Sign in or create your @chuskify.in account to unlock your instant shareable referral link &amp; Wallet.
             </p>
             <button
     type="button"

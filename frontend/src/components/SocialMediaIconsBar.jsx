@@ -113,7 +113,7 @@ function SocialMediaIconsBar({ variant = "footer", testId = "social-links-bar" }
   return (
     <div className="w-full pt-2">
       <p className="mb-2.5 text-[10px] font-semibold uppercase tracking-widest text-stone-400">
-        Follow Chai Pe Charcha
+        Follow Chuskify
       </p>
       <div className="flex flex-wrap items-center justify-center gap-2.5 md:justify-start" data-testid={testId}>
         {socialLinks.map((soc) => (

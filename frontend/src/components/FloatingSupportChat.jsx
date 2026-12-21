@@ -18,11 +18,11 @@ const FAQS = [
   },
   {
     q: "Can promo coupons be reused on another account or phone number?",
-    a: "Single-use coupons are locked to both your @chaipecharcha.in account and 10-digit mobile number so each customer gets fair 1-time access."
+    a: "Single-use coupons are locked to both your @chuskify.in account and 10-digit mobile number so each customer gets fair 1-time access."
   },
   {
     q: "How do Charcha Hub Open Loops, Projects & Challenges work?",
-    a: "Create a free @chaipecharcha.in ID to share Tapri Stories, post 300-char ideas in Idea Arena, contribute step-by-step updates to Open Loops, launch Projects or Challenges, and lock versioned Ownership Agreements."
+    a: "Create a free @chuskify.in ID to share Tapri Stories, post 300-char ideas in Idea Arena, contribute step-by-step updates to Open Loops, launch Projects or Challenges, and lock versioned Ownership Agreements."
   }
 ];
 const CUSTOMER_SUPPORT_TEMPLATES = [

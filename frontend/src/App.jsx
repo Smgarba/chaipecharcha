@@ -55,7 +55,7 @@ function AppShell() {
     }
   }, [user]);
   if (authLoading && bootstrapLoading) {
-    return <BrandedLoader label="Opening Chai Pe Charcha — Powered by ITN..." />;
+    return <BrandedLoader label="Opening Chuskify..." />;
   }
   const cartCount = cart.reduce((acc, item) => acc + item.qty, 0);
   const handleRepeatOrder = (linesOrOrder) => {

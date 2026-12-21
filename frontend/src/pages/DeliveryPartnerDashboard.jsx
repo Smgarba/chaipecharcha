@@ -28,7 +28,7 @@ function DeliveryPartnerDashboard() {
   const [orders, setOrders] = useState([]);
   const [notices, setNotices] = useState([]);
   const [upiVpa, setUpiVpa] = useState("indori.teanight@upi");
-  const [upiPayeeName, setUpiPayeeName] = useState("Chai Pe Charcha ITN");
+  const [upiPayeeName, setUpiPayeeName] = useState("chuskify");
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
@@ -170,8 +170,8 @@ function DeliveryPartnerDashboard() {
   }, [partner?.isOnline, soundEnabled, pendingAcceptCount]);
   return <div className="min-h-screen bg-[#FAF7F2] text-stone-900 dark:bg-stone-950 dark:text-stone-100">
       <SeoHead
-    title="Delivery Partner Shift Console | Chai Pe Charcha ITN"
-    description="Night delivery partner portal for Chai Pe Charcha ITN Indore."
+    title="Delivery Partner Shift Console | chuskify"
+    description="Night delivery partner portal for chuskify Indore."
     canonicalPath="/delivery-partner"
     noIndex
   />
@@ -463,7 +463,7 @@ function DeliveryPartnerDashboard() {
 
                       <a
     href={`https://wa.me/91${ord.customerPhone}?text=${encodeURIComponent(
-      `Namaste ${ord.customerName}, I am ${partner.name} from Chai Pe Charcha ITN with your order ${ord.orderNumber}. Please share your live pin if needed!`
+      `Namaste ${ord.customerName}, I am ${partner.name} from chuskify with your order ${ord.orderNumber}. Please share your live pin if needed!`
     )}`}
     target="_blank"
     rel="noreferrer"

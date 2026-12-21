@@ -439,14 +439,14 @@ function CustomerStorefront({
   const currentSlidePhoto = currentSlide.imageUrl || HERO_SLIDE_FALLBACK_IMAGES[currentSlide.id] || HERO_SLIDE_FALLBACK_IMAGES[currentSlide.visualTheme] || heroKulhadChaiImg;
   return <div className="min-h-screen overflow-x-hidden bg-[#FAF7F2] text-stone-900 dark:bg-stone-950 dark:text-stone-100">
       <SeoHead
-    title="Chai Pe Charcha — Powered by ITN | Late-Night Chai Indore & Collaboration Hub"
+    title="Chuskify | Late-Night Chai Indore & Collaboration Hub"
     description="Order hot kulhad chai, charcoal bun maska & Indori poha across Indore (10 PM – 4 AM) or collaborate on projects at Charcha Hub. Sirf Charcha Nahi, Ab Kuch Karna Hai!"
-    keywords="late night chai indore, chai delivery vijay nagar, bhawarkuan midnight chai, sarafa poha, chai pe charcha itn, indori tea night"
+    keywords="late night chai indore, chai delivery vijay nagar, bhawarkuan midnight chai, sarafa poha, chuskify"
     canonicalPath="/"
     schema={{
       "@context": "https://schema.org",
       "@type": "FoodEstablishment",
-      name: "Chai Pe Charcha \u2014 Powered by ITN",
+      name: "Chuskify",
       description: "Late-night kulhad chai & Indori snacks delivered 10 PM \u2013 4 AM in Indore, paired with an open idea-to-execution hub.",
       servesCuisine: ["Indian", "Tea", "Indori Street Food", "Late-Night Snacks"],
       priceRange: "\u20B9",
@@ -507,7 +507,7 @@ function CustomerStorefront({
 
             <div className="min-w-0 space-y-3 lg:col-span-7 lg:space-y-4">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-amber-200/95">
-                <span className="font-mono font-semibold tracking-wide">POWERED BY ITN</span>
+                <span className="font-mono font-semibold tracking-wide">Chuskify</span>
                 <span aria-hidden="true">·</span>
                 <span className="font-medium text-emerald-200">
                   {storeSettings.isKitchenOpen && !storeSettings.isPaused
