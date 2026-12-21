@@ -201,9 +201,6 @@ export function getOtherAssistantReply(lang = "hinglish") {
   if (lang === "en") {
     return "My name is Sip! I'm not Siri or Alexa. How can I help you at Chai Pe Charcha?";
   }
-  if (lang === "hi") {
-    return "मेरा नाम सिप है! मैं सिरी या अलेक्सा नहीं हूँ। बताइए क्या मदद करूँ?";
-  }
   return "Mera naam Sip hai! Main Siri ya Alexa nahi hoon.";
 }
 
@@ -488,7 +485,7 @@ export function buildCartBillBreakup(cart = [], storeSettings = {}, user = null,
       ? " (Coupons, Wallet Coins & tip adjust at checkout.)"
       : " (Coupon, Wallet Coins ya tip checkout par adjust honge.)";
 
-  const isIndori = lang === "hi" && style === "indori";
+  const isIndori = lang === "hinglish" && style === "indori";
   const summary =
     lang === "en"
       ? `Bill breakup (${count} item${count > 1 ? "s" : ""}): ${itemLines}${moreItems}. Item Subtotal: ${formatRupee(subtotal)} · Delivery Charge: ${deliveryText}${penaltyText}${taxNote} · Estimated Total Payable: ${formatRupee(totalAmount)}.${minNote}${adjustNote}`
@@ -603,27 +600,27 @@ export function parseHeySipCommand(rawText, ctx = {}) {
     });
   }
 
-  // Section 2: Preserve Indori/Hindi greetings that contain "sip" / "सिप" BEFORE stripWakeWord removes it!
+  // Section 2: Preserve Indori greetings that contain "sip" BEFORE stripWakeWord removes it!
   if (/\b(hao sip baba|hov sip baba|haan sip baba|han sip baba|ram ram sip|jai shree mahakal sip|jai shri mahakal sip|kai haal hai sip|are sip sun riya|o sip baba|sip kai kar riya|maharaj sip)\b/.test(original)) {
-    const indoriWake = matchIndoriConversation(original, { lang: "hi", lastGreetingIdx, user, recentJokeIds });
-    if (indoriWake) return { ...indoriWake, activeLang: "hi", activeStyle: "indori" };
+    const indoriWake = matchIndoriConversation(original, { lang: "hinglish", lastGreetingIdx, user, recentJokeIds });
+    if (indoriWake) return { ...indoriWake, activeLang: "hinglish", activeStyle: "indori" };
   }
 
-  // Section 3: Hindi Devanagari greeting & listening phrases
+  // Section 3: Devanagari Hindi inputs -> reply naturally in Hinglish!
   if (/(हाँ\s*हे\s*सिप|हां\s*हे\s*सिप|हाँ\s*सिप|हां\s*सिप)/.test(original)) {
-    return { intent: "hindi_greeting", activeLang: "hi", reply: "जी, बताइए! आपके लिए क्या कर सकता हूँ?", stateAfter: "listening", listenNext: true };
+    return { intent: "greeting", activeLang: "hinglish", activeStyle: "friendly_hinglish", reply: "Ji, bataiye! Aapke liye kya kar sakta hoon?", stateAfter: "listening", listenNext: true };
   }
   if (/(सिप\s*सुन\s*रहे\s*हो|सुन\s*रहे\s*हो)/.test(original)) {
-    return { intent: "hindi_greeting", activeLang: "hi", reply: "जी हाँ, मैं सुन रहा हूँ। बताइए क्या मदद चाहिए?", stateAfter: "listening", listenNext: true };
+    return { intent: "greeting", activeLang: "hinglish", activeStyle: "friendly_hinglish", reply: "Ji haan, main sun raha hoon. Bataiye kya madad chahiye?", stateAfter: "listening", listenNext: true };
   }
   if (/(कैसे\s*हो\s*सिप|कैसे\s*हो|आप\s*कैसे\s*हैं)/.test(original)) {
-    return { intent: "hindi_greeting", activeLang: "hi", reply: "मैं बढ़िया हूँ! आप बताइए, आज क्या मदद करूँ?", stateAfter: "speaking" };
+    return { intent: "greeting", activeLang: "hinglish", activeStyle: "friendly_hinglish", reply: "Main badhiya hoon! Aap bataiye, aaj kya madad karun?", stateAfter: "speaking" };
   }
   if (/(क्या\s*कर\s*रहे\s*हो)/.test(original)) {
-    return { intent: "hindi_greeting", activeLang: "hi", reply: "मैं आपकी मदद के लिए तैयार हूँ। बताइए क्या करना है?", stateAfter: "speaking" };
+    return { intent: "greeting", activeLang: "hinglish", activeStyle: "friendly_hinglish", reply: "Main aapki madad ke liye taiyaar hoon. Bataiye kya karna hai?", stateAfter: "speaking" };
   }
   if (/(मेरी\s*मदद\s*करोगे|मदद\s*कर\s*सकते\s*हो)/.test(original)) {
-    return { intent: "hindi_greeting", activeLang: "hi", reply: "बिल्कुल! बताइए आपको किस चीज़ में मदद चाहिए?", stateAfter: "speaking" };
+    return { intent: "greeting", activeLang: "hinglish", activeStyle: "friendly_hinglish", reply: "Bilkul! Bataiye aapko kis cheez mein madad chahiye?", stateAfter: "speaking" };
   }
 
   // Section 4: English natural greeting & capabilities (NO forced Indori slang!)
