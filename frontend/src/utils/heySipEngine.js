@@ -15,6 +15,7 @@ import {
   getLocalizedPhrase,
   matchLanguageSwitchCommand
 } from "./heySipLanguage.js";
+import { normalizeHinglishText } from "./heySipNormalizer.js";
 import {
   matchAbuseOrThreat,
   matchIndoriConversation,
@@ -411,7 +412,8 @@ function getAlternatives(item, menuItems = []) {
 }
 
 function isAffirmative(norm) {
-  return /^(haan|han|ha|yes|yeah|yep|yup|sure|ok|okay|confirm|kar do|kardo|daal do|add kar do|add karo|haan add karo|haan kar do|ji|bilkul|done|proceed|हाँ|हां|जी)\b/.test(norm);
+  // Never treat ambiguous "hmm", "hm", "k", "ok", or "okay" as confirmation for irreversible actions!
+  return /^(haan|han|ha|yes|yeah|yep|yup|sure|confirm|kar do|kardo|daal do|add kar do|add karo|haan add karo|haan kar do|ji|bilkul|done|proceed|हाँ|हां|जी)\b/.test(norm);
 }
 
 function isNegative(norm) {
@@ -523,26 +525,43 @@ export function parseHeySipCommand(rawText, ctx = {}) {
   if (!original) {
     return {
       intent: "empty",
+      originalText: "",
+      normalizedText: "",
       activeLang: prevLang || "hinglish",
       activeStyle: prevStyle || "friendly_hinglish",
+      englishVariant: prevLang === "en" ? "standard" : null,
+      confidence: 0,
       reply: "Kuch sunai nahi diya. Mic dabakar ya type karke dobara boliye.",
       stateAfter: "idle"
     };
   }
 
-  // Section 37: Explicit language switch command ("English mein baat karo", "Hindi mein bolo", "Indori mein bol", etc.)
-  const norm = stripWakeWord(original);
-  const langCmd = matchLanguageSwitchCommand(norm);
-  if (langCmd) return langCmd;
+  // Layer 1: Extensible Hinglish / Indori / informal English spelling normalization (preserves originalText!)
+  const { originalText, normalizedText } = normalizeHinglishText(rawText);
+  const norm = stripWakeWord(normalizedText || original);
 
-  // Dynamic per-message language + speaking style detection (Indori is a style of Hindi!)
-  const { language: activeLang, style: activeStyle } = detectLanguageAndStyle(rawText, prevLang, prevStyle, lockedLang);
+  // Explicit language switch command ("English mein baat karo", "Indori mein bol", etc.)
+  const langCmd = matchLanguageSwitchCommand(norm);
+  if (langCmd) return { ...langCmd, originalText, normalizedText };
+
+  // Layer 2: Dynamic per-message language + speaking style detection (ONLY "en" & "hinglish" — NO "hi"!)
+  const {
+    language: activeLang,
+    style: activeStyle,
+    englishVariant,
+    confidence
+  } = detectLanguageAndStyle(rawText, prevLang, prevStyle, lockedLang);
+
   const withMeta = (res) => {
     if (!res) return res;
     return {
       ...res,
+      originalText,
+      normalizedText,
       activeLang: res.activeLang || activeLang,
-      activeStyle: res.activeStyle || activeStyle
+      activeStyle: res.activeStyle || activeStyle,
+      englishVariant: res.englishVariant !== undefined ? res.englishVariant : englishVariant,
+      confidence: res.confidence !== undefined ? res.confidence : confidence
     };
   };
 
@@ -648,11 +667,19 @@ export function parseHeySipCommand(rawText, ctx = {}) {
     }
   }
 
-  // Section 4: "Hmm" is ALWAYS ambiguous — never confirm an order or payment!
+  // Layer 3: Ambiguous short words ("hmm", "hm", "k", "okay") NEVER confirm pending order/payment/clear actions!
+  if (/^(hmm+|hm+|uh+|um+|okay|ok)$/.test(norm) && pendingConfirmation) {
+    return withMeta({
+      intent: "hmm_clarify",
+      reply: getLocalizedPhrase("hmm_clarify", activeLang, {}, activeStyle),
+      stateAfter: "listening",
+      listenNext: true
+    });
+  }
   if (/^(hmm+|hmmm+|hm+|uh+|um+)$/.test(norm)) {
     return withMeta({
       intent: "hmm_clarify",
-      reply: getLocalizedPhrase("hmm_clarify", activeLang),
+      reply: getLocalizedPhrase("hmm_clarify", activeLang, {}, activeStyle),
       stateAfter: "listening",
       listenNext: true
     });
@@ -899,8 +926,44 @@ export function parseHeySipCommand(rawText, ctx = {}) {
     });
   }
 
-  // 2e2) Multilingual generic "want chai" (Hindi Devanagari / Indori)
-  if (/(मुझे चाय चाहिए|चाय चाहिए|चाय पीनी|ek chai lagao|kadak chai lagao)/.test(norm)) {
+  // Extra normalized Hinglish / Indori conversational meanings (Parts 10, 11, 14)
+  if (/\b(koni baba abhi nako|abhi nako|abhi nahi chahiye|nhi chahiye abhi|nako abhi)\b/.test(norm)) {
+    return withMeta({
+      intent: "indori_decline",
+      reply: activeStyle === "indori"
+        ? "Koi baat koni baba! Jab zaroorat ho tab bol dena."
+        : "Koi baat nahi! Jab mann ho tab order kar lena.",
+      stateAfter: "speaking"
+    });
+  }
+  if (/\b(phir kya karna hai|ab kya karna hai|what karna hai ab)\b/.test(norm)) {
+    return withMeta({
+      intent: "next_step_prompt",
+      reply: "Abhi aap bataiye kya karna hai—menu dikhaun, offers check karein, ya order track karein?",
+      stateAfter: "speaking"
+    });
+  }
+  if (/\b(can you change my address|change my address)\b/.test(norm)) {
+    return withMeta({
+      intent: "help_address",
+      reply: "Sure! Let me check whether your current order allows an address change. You can update your address in checkout or from the header location picker before confirmation.",
+      stateAfter: "speaking"
+    });
+  }
+  if (/\b(what hai aaj ka offer|aaj ka offer)\b/.test(norm)) {
+    const active = Array.isArray(publicCoupons) ? publicCoupons : [];
+    return withMeta({
+      intent: "show_offers",
+      action: active.length > 0 ? { type: "show_offers", coupons: active.slice(0, 5) } : { type: "open_rewards" },
+      reply: active.length > 0
+        ? `Aaj ke active offers check kar liye: ${active.slice(0, 3).map((c) => c.code).join(", ")}. Checkout par code apply kar sakte hain.`
+        : "Abhi koi public coupon active nahi hai, par Wallet Coins aur Tapri Club se savings available hain.",
+      stateAfter: "speaking"
+    });
+  }
+
+  // 2e2) Multilingual generic "want chai" (Hindi Devanagari / Indori / normalized "muje chai chye" / "bhiya ek chai laga do")
+  if (/(मुझे चाय चाहिए|चाय चाहिए|चाय पीनी|\b(?:ek\s+)?(?:kadak\s+)?chai\s+laga(?:\s*do|o)\b)/.test(norm)) {
     const chaiCat = menuItems.find((m) => normalizeRaw(m.category).includes("chai"))?.category || "All";
     return withMeta({
       intent: "chai_mood",
@@ -1107,7 +1170,7 @@ export function parseHeySipCommand(rawText, ctx = {}) {
     });
   }
 
-  if (/\b(track|order status|status batao|order kaha|order kahan|order detail|order details|mera order|rider kaha|delivery status)\b/.test(norm)) {
+  if (/\b(track|order status|status batao|order kaha|order kahan|order kidhar|order detail|order details|mera order|rider kaha|delivery status|kahan tak aaya|kahan tak pahuncha|kidhar tak aayo|kidhar tak)\b/.test(norm)) {
     return withMeta({
       intent: "track_order",
       action: { type: "open_order_sidebar" },

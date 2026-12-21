@@ -458,7 +458,7 @@ export function HeySipAssistant({
 
         const utter = new SpeechSynthesisUtterance(text);
         const voices = window.speechSynthesis.getVoices() || [];
-        const { ttsLang, voice: langVoice } = pickTtsLangAndVoice(activeLangRef.current, voices);
+        const { ttsLang, voice: langVoice } = pickTtsLangAndVoice(activeLangRef.current, voices, activeStyleRef.current);
         utter.lang = ttsLang || "en-IN";
         utter.rate = 1.04;
         utter.pitch = 1.02;

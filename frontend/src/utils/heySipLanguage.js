@@ -1,15 +1,21 @@
-// Sip — Language & Speaking Style Detection System
+// Sip — Layer 2: Language & Regional Style Detection System
+// STRICTLY NO Hindi language category!
 // Response languages: "en" (English) and "hinglish" (Hinglish — Roman script)
-// Hindi/Devanagari inputs reply naturally in Hinglish so voice & text stay consistent.
-// Indori is a REGIONAL SPEAKING STYLE ("indori") of Hinglish — NOT a separate language!
-// Speaking styles: "friendly_hinglish" | "indori" | "normal_english" | "formal_english"
+// Indori is a REGIONAL SPEAKING STYLE ("indori") of Hinglish.
+// English regional varieties detected as style: "indian_english" | "us_english" | "uk_english" | "formal_english" | "normal_english"
+
+import { normalizeHinglishText } from "./heySipNormalizer.js";
 
 export const SUPPORTED_LANGS = ["en", "hinglish"];
 export const SUPPORTED_STYLES = [
   "friendly_hinglish",
   "indori",
+  "formal_hinglish",
   "normal_english",
-  "formal_english"
+  "formal_english",
+  "indian_english",
+  "us_english",
+  "uk_english"
 ];
 
 const EXPLICIT_LOCK_PATTERNS = [
@@ -35,17 +41,14 @@ const EXPLICIT_LOCK_PATTERNS = [
   }
 ];
 
-// Strong Indori regional style indicators
+// Indori / Malwi regional style indicators (applied AFTER normalization!)
 const INDORI_STRONG_INDICATORS = new Set([
-  "hao", "hov", "kai", "koni", "nako", "riyaa", "riya", "bhiya"
+  "hao", "hov", "kai", "koni", "nako", "riya", "bhiya"
 ]);
-
-// Supporting Indori indicators (NEVER trigger Indori alone from a single common word like "baba" / "bhiya" / "hello")
 const INDORI_SUPPORTING_INDICATORS = new Set([
-  "baba", "maharaj", "guru", "bhidu", "jhakaas", "jhakas", "bawal", "bhankas",
-  "khamma", "ghani", "poha", "sarafa", "chappan", "mahakal", "apun", "riyi", "ri"
+  "baba", "maharaj", "guru", "bhidu", "jhakaas", "bawal", "bhankas",
+  "khamma", "ghani", "poha", "sarafa", "chappan", "mahakal", "apun", "riyi"
 ]);
-
 const INDORI_PHRASE_INDICATORS = [
   /\bek\s+number\b/,
   /\btension\s+nako\s+le\b/,
@@ -54,32 +57,43 @@ const INDORI_PHRASE_INDICATORS = [
   /\bram\s+ram\b/,
   /\bsun\s+riya\b/,
   /\bkar\s+riya\b/,
-  /\bho\s+riya\b/
+  /\bho\s+riya\b/,
+  /\bchal\s+riya\b/,
+  /\bja\s+riya\b/
 ];
 
 const SHORT_CONTEXT_MESSAGES = new Set([
-  "hello", "hi", "hey", "ok", "okay", "haan", "han", "ha", "yes", "no", "nahi",
-  "achha", "accha", "theek", "thik", "baba", "bhiya", "maharaj", "ram", "nako"
+  "hello", "hi", "hey", "ok", "okay", "haan", "yes", "no", "nahi",
+  "achha", "theek", "baba", "bhiya", "maharaj", "ram", "nako", "hmm", "hm"
 ]);
 
-const FORMAL_ENGLISH_MARKERS = /\b(could you please|would you please|kindly|thank you very much|i would like to|please provide|may i know|appreciate)\b/;
+const FORMAL_HINGLISH_MARKERS = /\b(kripaya|dhanyawad|namaskar|kripya|pradan|sahayata|bataiye)\b/;
+const FORMAL_ENGLISH_MARKERS = /\b(could you please|would you please|thank you very much|i would like to|please provide|may i know|appreciate)\b/;
+
+// English regional variety markers (US / UK / Indian English)
+const UK_ENGLISH_MARKERS = /\b(colour|flavour|favourite|centre|cheque|mum|flat|takeaway|fizzy|chips|biscuit|mate|cheers|brilliant|lovely|queue|quid|petrol|bloke|reckon|sorted|cuppa|biscuits|lift|loo|mobile number)\b/;
+const US_ENGLISH_MARKERS = /\b(color|flavor|favorite|center|mom|apartment|takeout|soda|fries|awesome|gotta|wanna|yall|buddy|guys|totally|bucks|dollar|dollars|trash|sidewalk|vacation|truck|cookie|cookies|cell phone)\b/;
+const INDIAN_ENGLISH_MARKERS = /\b(prepone|revert|do the needful|out of station|pass out|good name|same to same|one doubt|confirm once|rupees|lakh|crore|tiffin|rs\.?|inr|kindly|timings|itself|today only|veg only|now only|what is your good name|please revert|please tell fast)\b/;
 
 const HINGLISH_GRAMMAR_MARKERS = new Set([
-  "hai", "hain", "hoon", "hu", "ho", "tha", "thi", "kya", "kyun", "kyu", "kaise",
-  "kaisa", "kaisi", "kidhar", "kahan", "kaha", "kab", "kaun", "kon", "kitna", "kitni", "kitne",
-  "mujhe", "mujhko", "mera", "meri", "mere", "tum", "tumhara", "tumhari", "aap", "aapka",
-  "aapki", "apna", "apni", "hum", "hamara", "hamari", "main", "mein", "nahi", "nahin",
-  "nai", "na", "mat", "haan", "han", "ha", "ji", "abhi", "aaj", "kal", "par", "pe", "se",
+  "hai", "hain", "hoon", "ho", "tha", "thi", "kya", "kyun", "kaise",
+  "kaisa", "kaisi", "kidhar", "kahan", "kab", "kaun", "kitna", "kitni", "kitne",
+  "mujhe", "mujhko", "mera", "meri", "mere", "tum", "tumhe", "tumhara", "tumhari", "aap", "aapka",
+  "aapki", "apna", "apni", "hum", "hamara", "hamari", "main", "nahi",
+  "na", "mat", "haan", "ji", "abhi", "aaj", "kal", "par", "pe", "se",
   "ko", "ka", "ki", "ke", "aur", "ya", "lekin", "magar", "toh", "bhi", "bahut", "thoda",
-  "batao", "bata", "bataiye", "dikhao", "dikha", "kholo", "khol", "karo", "kar", "kardo",
+  "batao", "bata", "bataiye", "dikhao", "dikha", "kholo", "khol", "karo", "kar",
   "chahiye", "milegi", "milega", "milta", "mil", "sakti", "sakta", "sakte", "hota", "hoti",
   "hote", "raha", "rahi", "rahe", "gaya", "gayi", "gaye", "liya", "diya", "diye", "de",
   "lagao", "laga", "daalo", "dalo", "hatao", "bhejo", "baat", "yaar", "dost", "bhai", "bilkul",
-  "accha", "achha", "badhiya", "badiya", "mast", "theek", "thik", "ek", "do", "teen",
-  "subah", "raat", "shaam", "chai", "khana", "khaana", "neend", "bhookh", "bhook", "pani",
+  "achha", "badhiya", "mast", "theek", "ek", "do", "teen",
+  "subah", "raat", "shaam", "chai", "khana", "khaana", "neend", "bhookh", "pani",
   "sasti", "kadak", "garam", "thanda", "chini", "paisa", "paise", "kat", "band", "khula",
   "khulega", "ruko", "ruk", "chhodo", "suno", "sun", "bolo", "bol", "boliye", "samajh",
-  "arey", "are", "o", "oye", "haal", "chaal", "dijiye", "karna", "karni", "karne"
+  "arey", "are", "o", "oye", "haal", "chaal", "dijiye", "karna", "karni", "karne",
+  "phir", "dobara", "samjha", "tak", "pahuncha", "pata", "zaroor", "shayad", "jaldi",
+  "dheere", "waise", "isliye", "kyunki", "kisliye", "filhaal", "yahan", "wahan", "kaam",
+  "woh", "ye", "isko", "usko", "unko", "tera", "teri", "dekho", "chalo", "aao", "jao", "mila", "pasand", "ab", "aayo"
 ]);
 
 const ENGLISH_GRAMMAR = new Set([
@@ -94,7 +108,10 @@ const ENGLISH_GRAMMAR = new Set([
   "bored", "joke", "funny", "sorry", "thank", "thanks", "welcome", "hello", "doing", "going",
   "looking", "much", "many", "more", "some", "any", "there", "here", "now", "very", "just",
   "not", "yes", "yeah", "sure", "because", "really", "actually", "speak", "switch",
-  "english", "language", "human", "manager", "complaint", "explore", "place", "answer"
+  "english", "language", "human", "manager", "complaint", "explore", "place", "answer",
+  "colour", "color", "flavour", "flavor", "favourite", "favorite", "mate", "awesome",
+  "cheers", "takeaway", "takeout", "chips", "fries", "soda", "fizzy", "biscuit", "cuppa",
+  "apartment", "flat", "prepone", "revert", "kindly", "rupees", "lakh", "crore"
 ]);
 
 // Common English loanwords frequently used inside Hinglish sentences
@@ -109,8 +126,16 @@ const NEUTRAL_LOAN_WORDS = new Set([
   "location", "pincode", "area", "indore", "gst", "fssai", "udyam", "msme", "free",
   "discount", "bill", "total", "subtotal", "qty", "quantity", "item", "items", "product",
   "products", "next", "back", "stop", "cancel", "done", "confirm", "repeat", "help", "home",
-  "joke", "payment", "rate", "time", "timing", "timings"
+  "joke", "payment", "rate", "time", "timing"
 ]);
+
+function detectEnglishVariant(joined) {
+  if (UK_ENGLISH_MARKERS.test(joined)) return { style: "uk_english", englishVariant: "uk" };
+  if (US_ENGLISH_MARKERS.test(joined)) return { style: "us_english", englishVariant: "us" };
+  if (INDIAN_ENGLISH_MARKERS.test(joined)) return { style: "indian_english", englishVariant: "indian" };
+  if (FORMAL_ENGLISH_MARKERS.test(joined)) return { style: "formal_english", englishVariant: "standard" };
+  return { style: "normal_english", englishVariant: "standard" };
+}
 
 export function matchLanguageSwitchCommand(norm) {
   for (const entry of EXPLICIT_LOCK_PATTERNS) {
@@ -121,6 +146,7 @@ export function matchLanguageSwitchCommand(norm) {
           lockedLang: null,
           activeLang: "hinglish",
           activeStyle: "friendly_hinglish",
+          englishVariant: null,
           reply: "Done! Ab main automatically aapki language aur style detect karke usi mein reply karunga.",
           stateAfter: "speaking"
         };
@@ -136,6 +162,7 @@ export function matchLanguageSwitchCommand(norm) {
         lockedLang: entry.lang,
         activeLang: entry.lang,
         activeStyle: entry.style,
+        englishVariant: entry.lang === "en" ? "standard" : null,
         reply: replies[key],
         stateAfter: "speaking"
       };
@@ -145,55 +172,81 @@ export function matchLanguageSwitchCommand(norm) {
 }
 
 /**
- * Core Language + Speaking Style detector.
- * Returns { language: "en" | "hinglish", style: "friendly_hinglish" | "indori" | "normal_english" | "formal_english" }
- *
- * Rules:
- * - Separate Hindi category is removed: Hindi/Devanagari inputs ALWAYS map to language="hinglish"!
- * - Indori is ALWAYS language="hinglish", style="indori".
- * - Single common word like "baba", "bhiya", or "hello" does NOT force Indori style.
- * - English loanwords inside a Hinglish sentence do NOT flip language to English.
- * - Short messages preserve recent conversation context.
+ * Layer 2: Detect language ("en" | "hinglish" ONLY — NEVER "hi"!),
+ * regional speaking style ("indori" | "friendly_hinglish" | "formal_hinglish" | "indian_english" | "us_english" | "uk_english" | "formal_english" | "normal_english"),
+ * English variant ("indian" | "us" | "uk" | "standard" | null), and confidence.
  */
 export function detectLanguageAndStyle(rawText, prevLang = "hinglish", prevStyle = "friendly_hinglish", lockedLang = null) {
   const safePrevLang = SUPPORTED_LANGS.includes(prevLang) ? prevLang : "hinglish";
   const safePrevStyle = SUPPORTED_STYLES.includes(prevStyle) ? prevStyle : "friendly_hinglish";
 
-  const text = String(rawText || "").trim();
-  if (!text) return { language: safePrevLang, style: safePrevStyle };
-
-  // Devanagari script -> Hinglish response category (consistent Hinglish voice & text!)
-  const devanagariChars = (text.match(/[\u0900-\u097F]/g) || []).length;
-  const latinChars = (text.match(/[a-zA-Z]/g) || []).length;
-  if (devanagariChars >= 2 && devanagariChars >= latinChars * 0.4) {
-    if (lockedLang === "en") {
-      return { language: "en", style: "normal_english" };
-    }
-    return { language: "hinglish", style: safePrevStyle === "indori" ? "indori" : "friendly_hinglish" };
+  const { originalText, normalizedText, tokens, matchedVariants } = normalizeHinglishText(rawText);
+  if (!originalText) {
+    return {
+      originalText: "",
+      normalizedText: "",
+      language: safePrevLang,
+      style: safePrevStyle,
+      englishVariant: safePrevLang === "en" ? "standard" : null,
+      confidence: 0.5,
+      matchedVariants: []
+    };
   }
 
-  const tokens = text
-    .toLowerCase()
-    .replace(/[\u2018\u2019'`]/g, "")
-    .replace(/[^a-z0-9\s]/g, " ")
-    .split(/\s+/)
-    .filter(Boolean);
-
-  if (tokens.length === 0) return { language: safePrevLang, style: safePrevStyle };
-
-  const joined = tokens.join(" ");
-
-  // Handle locked language preference
-  if (lockedLang && SUPPORTED_LANGS.includes(lockedLang)) {
+  // Devanagari input is NEVER classified as "hi" — ALWAYS maps to "hinglish"!
+  const devanagariChars = (originalText.match(/[\u0900-\u097F]/g) || []).length;
+  const latinChars = (originalText.match(/[a-zA-Z]/g) || []).length;
+  if (devanagariChars >= 2 && devanagariChars >= latinChars * 0.4) {
     if (lockedLang === "en") {
       return {
+        originalText,
+        normalizedText,
         language: "en",
-        style: FORMAL_ENGLISH_MARKERS.test(joined) ? "formal_english" : "normal_english"
+        style: "normal_english",
+        englishVariant: "standard",
+        confidence: 0.9,
+        matchedVariants
       };
     }
     return {
+      originalText,
+      normalizedText,
       language: "hinglish",
-      style: safePrevStyle === "indori" ? "indori" : "friendly_hinglish"
+      style: safePrevStyle === "indori" ? "indori" : "friendly_hinglish",
+      englishVariant: null,
+      confidence: 0.92,
+      matchedVariants
+    };
+  }
+
+  if (tokens.length === 0) {
+    return {
+      originalText,
+      normalizedText,
+      language: safePrevLang,
+      style: safePrevStyle,
+      englishVariant: safePrevLang === "en" ? "standard" : null,
+      confidence: 0.5,
+      matchedVariants
+    };
+  }
+
+  const joined = normalizedText;
+
+  // Respect explicit locked preference
+  if (lockedLang && SUPPORTED_LANGS.includes(lockedLang)) {
+    if (lockedLang === "en") {
+      const { style, englishVariant } = detectEnglishVariant(joined);
+      return { originalText, normalizedText, language: "en", style, englishVariant, confidence: 0.96, matchedVariants };
+    }
+    return {
+      originalText,
+      normalizedText,
+      language: "hinglish",
+      style: safePrevStyle === "indori" ? "indori" : "friendly_hinglish",
+      englishVariant: null,
+      confidence: 0.96,
+      matchedVariants
     };
   }
 
@@ -207,7 +260,7 @@ export function detectLanguageAndStyle(rawText, prevLang = "hinglish", prevStyle
     if (re.test(joined)) indoriPhraseHit = true;
   }
 
-  if (/\b(show me|tell me|give me|help me|can you|could you|would you|what is|where is|how are|are you|i am|i want|i need|please show)\b/.test(joined)) {
+  if (/\b(show me|tell me|give me|help me|can you|could you|would you|what is|where is|how are|are you|i am|i want|i need|please show|track my|change my|my order)\b/.test(joined)) {
     englishStrongScore += 1.6;
   }
 
@@ -230,6 +283,14 @@ export function detectLanguageAndStyle(rawText, prevLang = "hinglish", prevStyle
     }
   }
 
+  // Regional English boost (even if a sentence uses Indian/UK/US specific terms)
+  if (UK_ENGLISH_MARKERS.test(joined) || US_ENGLISH_MARKERS.test(joined)) {
+    englishStrongScore += 1.5;
+  }
+  if (INDIAN_ENGLISH_MARKERS.test(joined) && hinglishScore === 0) {
+    englishStrongScore += 1.5;
+  }
+
   const isSingleCommonIndoriWord =
     tokens.length <= 3 &&
     indoriStrongCount === 0 &&
@@ -243,31 +304,71 @@ export function detectLanguageAndStyle(rawText, prevLang = "hinglish", prevStyle
       indoriSupportCount >= 2 ||
       (indoriStrongCount >= 1 && tokens.length === 1 && (tokens[0] === "hao" || tokens[0] === "hov" || tokens[0] === "nako" || tokens[0] === "koni")));
 
+  // Short ambiguous words keep recent conversational language & style
   if (tokens.length <= 2 && !isTrulyIndori && englishStrongScore === 0) {
     const allShort = tokens.every((t) => SHORT_CONTEXT_MESSAGES.has(t) || NEUTRAL_LOAN_WORDS.has(t));
     if (allShort) {
-      return { language: safePrevLang, style: safePrevStyle };
+      return {
+        originalText,
+        normalizedText,
+        language: safePrevLang,
+        style: safePrevStyle,
+        englishVariant: safePrevLang === "en" ? "standard" : null,
+        confidence: 0.65,
+        matchedVariants
+      };
     }
   }
 
   const hasBhiyaWithHinglish = tokens.includes("bhiya") && hinglishScore >= 2.2;
+  const hasMixedHinglishOpener = /^(bhai|yaar|dost|bhaiya|arey|oye)\b/.test(joined) && tokens.length >= 3;
 
-  if ((isTrulyIndori || hasBhiyaWithHinglish) && hinglishScore >= englishStrongScore * 0.9) {
-    return { language: "hinglish", style: "indori" };
+  // English wins ONLY when clearly dominant (prevents single loanwords or mixed Hinglish openers from flipping Hinglish!)
+  if (englishStrongScore >= 1.3 && englishStrongScore > hinglishScore * 1.15 && !isTrulyIndori && !hasMixedHinglishOpener) {
+    const { style, englishVariant } = detectEnglishVariant(joined);
+    const confidence = Math.min(0.98, 0.72 + Math.min(0.26, (englishStrongScore - hinglishScore) * 0.08));
+    return { originalText, normalizedText, language: "en", style, englishVariant, confidence, matchedVariants };
   }
 
-  if (englishStrongScore >= 1.3 && englishStrongScore > hinglishScore * 1.15) {
+  // Indori is a REGIONAL STYLE of Hinglish (language = "hinglish", style = "indori")
+  if ((isTrulyIndori || hasBhiyaWithHinglish) && hinglishScore >= englishStrongScore * 0.9) {
+    const confidence = indoriPhraseHit || indoriStrongCount >= 1 ? 0.94 : 0.85;
     return {
-      language: "en",
-      style: FORMAL_ENGLISH_MARKERS.test(joined) ? "formal_english" : "normal_english"
+      originalText,
+      normalizedText,
+      language: "hinglish",
+      style: "indori",
+      englishVariant: null,
+      confidence,
+      matchedVariants
     };
   }
 
+  // Hinglish (formal or friendly)
   if (hinglishScore > 0) {
-    return { language: "hinglish", style: "friendly_hinglish" };
+    const isFormal = FORMAL_HINGLISH_MARKERS.test(joined);
+    const confidence = Math.min(0.95, 0.72 + Math.min(0.23, hinglishScore * 0.06));
+    return {
+      originalText,
+      normalizedText,
+      language: "hinglish",
+      style: isFormal ? "formal_hinglish" : "friendly_hinglish",
+      englishVariant: null,
+      confidence,
+      matchedVariants
+    };
   }
 
-  return { language: safePrevLang, style: safePrevStyle };
+  // Fallback: preserve recent conversational language & style
+  return {
+    originalText,
+    normalizedText,
+    language: safePrevLang,
+    style: safePrevStyle,
+    englishVariant: safePrevLang === "en" ? "standard" : null,
+    confidence: 0.55,
+    matchedVariants
+  };
 }
 
 export function detectMessageLanguage(rawText, prevLang = "hinglish", lockedLang = null) {
@@ -275,11 +376,31 @@ export function detectMessageLanguage(rawText, prevLang = "hinglish", lockedLang
 }
 
 /**
- * Pick matching TTS BCP-47 lang code and browser SpeechSynthesisVoice.
+ * Pick matching TTS BCP-47 lang code and browser SpeechSynthesisVoice (supports US / UK / Indian English + Hinglish!).
  */
-export function pickTtsLangAndVoice(lang, voices = []) {
+export function pickTtsLangAndVoice(lang, voices = [], style = "friendly_hinglish") {
   const list = Array.isArray(voices) ? voices : [];
   if (lang === "en") {
+    if (style === "uk_english") {
+      return {
+        ttsLang: "en-GB",
+        voice:
+          list.find((v) => /en[-_]GB/i.test(v.lang)) ||
+          list.find((v) => /en[-_]IN/i.test(v.lang)) ||
+          list.find((v) => /en[-_]US/i.test(v.lang)) ||
+          null
+      };
+    }
+    if (style === "us_english") {
+      return {
+        ttsLang: "en-US",
+        voice:
+          list.find((v) => /en[-_]US/i.test(v.lang)) ||
+          list.find((v) => /en[-_]IN/i.test(v.lang)) ||
+          list.find((v) => /en[-_]GB/i.test(v.lang)) ||
+          null
+      };
+    }
     return {
       ttsLang: "en-IN",
       voice:
@@ -301,8 +422,8 @@ export function pickTtsLangAndVoice(lang, voices = []) {
 }
 
 /**
- * Localize standard dynamic engine responses in English ("en") or Hinglish ("hinglish"),
- * adding Indori flavour ONLY when style === "indori".
+ * Layer 3 helper: Localize standard dynamic responses using ONLY "en" (with US/UK/Indian English flavour!)
+ * or "hinglish" (with Indori flavour ONLY when style === "indori").
  */
 export function getLocalizedPhrase(key, lang = "hinglish", vars = {}, style = "friendly_hinglish") {
   const { name = "", price = "", open = "", close = "", fee = "", freeAbove = "", min = "", areas = "", count = 0 } = vars;
@@ -310,7 +431,7 @@ export function getLocalizedPhrase(key, lang = "hinglish", vars = {}, style = "f
 
   const table = {
     unknown: {
-      en: "Sorry, I didn't understand that.",
+      en: style === "uk_english" ? "Sorry mate, I didn't quite catch that." : style === "us_english" ? "Sorry, I didn't catch that!" : "Sorry, I didn't understand that.",
       indori: "Koni samjha baba! Ek baar phir bolo?",
       hinglish: "Mujhe samajh nahi aaya."
     },
@@ -320,7 +441,14 @@ export function getLocalizedPhrase(key, lang = "hinglish", vars = {}, style = "f
       hinglish: "Hmm ka matlab clear nahi hua—kya main proceed karun, menu dikhaun, ya cancel karun?"
     },
     menu_open: {
-      en: `Of course! I'll open the menu for you — ${count} items are currently available.`,
+      en:
+        style === "uk_english"
+          ? `Brilliant! Here's our latest menu — ${count} items are available right now.`
+          : style === "us_english"
+            ? `Awesome! Here's our latest menu — ${count} items are available right now.`
+            : style === "indian_english"
+              ? `Sure! Kindly check our latest menu — ${count} items are currently available.`
+              : `Of course! I'll open the menu for you — ${count} items are currently available.`,
       indori: `Hao maharaj! Aapke liye menu khol deta hoon — abhi ${count} items ready hain!`,
       hinglish: `Bilkul! Ye raha Chai Pe Charcha menu — ${count} items available hain.`
     },
@@ -350,7 +478,7 @@ export function getLocalizedPhrase(key, lang = "hinglish", vars = {}, style = "f
       hinglish: "Mujhe is information ka confirmed answer abhi available nahi hai. Aap hamari website par details check kar sakte hain."
     },
     want_chai_generic: {
-      en: "Sure! Which chai would you like to order?",
+      en: style === "uk_english" ? "Lovely! Fancy a particular cuppa from our menu?" : "Sure! Which chai would you like to order?",
       indori: "Hao bhiya! Kaunsi chai mangwana chahenge?",
       hinglish: "Bilkul! Kaunsi chai order karna chahenge?"
     },
