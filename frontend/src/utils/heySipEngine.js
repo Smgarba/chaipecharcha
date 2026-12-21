@@ -11,7 +11,7 @@ import {
   UNCONFIRMED_INFO_REPLY
 } from "./heySipKnowledgeBase.js";
 import {
-  detectMessageLanguage,
+  detectLanguageAndStyle,
   getLocalizedPhrase,
   matchLanguageSwitchCommand
 } from "./heySipLanguage.js";
@@ -184,11 +184,27 @@ const WAKE_WORD_REGEX = /(?:^|\s)(?:(?:hey|hello|hi|he|hay|heyy|ok|okay|oye|sun|
 const STRICT_WAKE_PREFIX_REGEX = /(?:^|\s)(?:hey|hello|hi|he|hay|heyy|ok|okay|oye|sun|suno|eh)\s+(?:sip|ship|sirf|zip|seep|sep|tip|chip|seat|sic|sif|shep|sid|shib|skip|sup|sit|sippi|सिप|सीप|शिप|सिर्फ|सिर्फ़)\b|\b(?:heysip|hesip|heyship|haysip|hisip|hellosip|heycip|heysirf|hysirf|hisirf|haysirf|hellosirf)\b/i;
 const HINDI_WAKE_REGEX = /(हे|हाय|हेलो|ओके|सुनो)\s*(सिप|सीप|शिप|सिर्फ|सिर्फ़)/i;
 
-export function getSiriGreeting(user) {
-  const firstName = String(user?.fullName || "").trim().split(/\s+/)[0];
-  return firstName
-    ? `Ji ${firstName}, boliye! Main sun raha hoon.`
-    : "Ji, boliye! Main sun raha hoon.";
+export function getSiriGreeting() {
+  return "Hello! I'm Sip, and I'm ready to help you. What can I do for you?";
+}
+
+// Detect when user mistakenly calls Siri, Alexa, Alex, or Google Assistant
+const OTHER_ASSISTANT_REGEX = /(?:^|\s)(?:(?:hey|hi|hello|ok|okay|oye|sun|suno)\s+)(?:siri|alexa|alex|google|cortana|bixby|सिरी|अलेक्सा|एलेक्स)\b|^(?:siri|alexa|alex|सिरी|अलेक्सा|एलेक्स)$/i;
+
+export function isOtherAssistantCall(input) {
+  const norm = normalizeRaw(input);
+  if (!norm) return false;
+  return OTHER_ASSISTANT_REGEX.test(norm);
+}
+
+export function getOtherAssistantReply(lang = "hinglish") {
+  if (lang === "en") {
+    return "My name is Sip! I'm not Siri or Alexa. How can I help you at Chai Pe Charcha?";
+  }
+  if (lang === "hi") {
+    return "मेरा नाम सिप है! मैं सिरी या अलेक्सा नहीं हूँ। बताइए क्या मदद करूँ?";
+  }
+  return "Mera naam Sip hai! Main Siri ya Alexa nahi hoon.";
 }
 
 export function isWakePhrase(input) {
@@ -414,6 +430,76 @@ function formatRupee(n) {
 }
 
 /**
+ * Exact itemized bill breakup matching CustomerStorefront.jsx formula.
+ * NEVER labels subtotal as total!
+ */
+export function buildCartBillBreakup(cart = [], storeSettings = {}, user = null, lang = "hinglish", style = "friendly_hinglish") {
+  const count = cart.reduce((s, l) => s + Number(l.qty || 0), 0);
+  const subtotal = cart.reduce((s, l) => s + Number(l.unitPrice || 0) * Number(l.qty || 0), 0);
+  const freeAbove = Number(storeSettings?.freeDeliveryAbove ?? 0);
+  const baseDeliveryFee = Number(storeSettings?.deliveryFee ?? 0);
+  const minOrder = Number(storeSettings?.minOrderSubtotal ?? 0);
+  const gstPct = Number(storeSettings?.gstRatePct ?? 0);
+
+  const deliveryFee = subtotal === 0 ? 0 : freeAbove > 0 && subtotal >= freeAbove ? 0 : baseDeliveryFee;
+  const pendingPenalty = user && Number(user.walletCoins) < 0 ? Math.abs(Number(user.walletCoins)) : 0;
+  const totalAmount = Math.max(0, subtotal + deliveryFee + pendingPenalty);
+  const remainingForFree = freeAbove > 0 && subtotal > 0 && subtotal < freeAbove ? freeAbove - subtotal : 0;
+  const belowMin = minOrder > 0 && subtotal > 0 && subtotal < minOrder ? minOrder - subtotal : 0;
+
+  const itemLines = cart
+    .slice(0, 4)
+    .map((l) => `${l.qty}× ${l.menuItem?.name || "Item"} = ${formatRupee(Number(l.unitPrice || 0) * Number(l.qty || 0))}`)
+    .join(", ");
+  const moreItems = cart.length > 4 ? ` (+${cart.length - 4} more)` : "";
+
+  const deliveryText =
+    deliveryFee === 0
+      ? lang === "en"
+        ? `FREE (above ${formatRupee(freeAbove)})`
+        : `FREE (${formatRupee(freeAbove)} se upar)`
+      : lang === "en"
+        ? `${formatRupee(deliveryFee)}${remainingForFree > 0 ? ` (add ${formatRupee(remainingForFree)} more for free delivery)` : ""}`
+        : `${formatRupee(deliveryFee)}${remainingForFree > 0 ? ` (${formatRupee(remainingForFree)} aur add karne par free delivery)` : ""}`;
+
+  const penaltyText =
+    pendingPenalty > 0
+      ? lang === "en"
+        ? ` · Pending dues/cancellation charge: ${formatRupee(pendingPenalty)}`
+        : ` · Pending cancellation/dues charge: ${formatRupee(pendingPenalty)}`
+      : "";
+
+  const taxNote =
+    gstPct > 0
+      ? lang === "en"
+        ? ` · GST (${gstPct}%): included in listed prices (no extra tax added)`
+        : ` · GST (${gstPct}%): menu price mein included hai (extra tax nahi lag raha)`
+      : "";
+
+  const minNote =
+    belowMin > 0
+      ? lang === "en"
+        ? ` · Note: Minimum order is ${formatRupee(minOrder)} (add ${formatRupee(belowMin)} more).`
+        : ` · Note: Minimum order ${formatRupee(minOrder)} hai (${formatRupee(belowMin)} aur add karein).`
+      : "";
+
+  const adjustNote =
+    lang === "en"
+      ? " (Coupons, Wallet Coins & tip adjust at checkout.)"
+      : " (Coupon, Wallet Coins ya tip checkout par adjust honge.)";
+
+  const isIndori = lang === "hi" && style === "indori";
+  const summary =
+    lang === "en"
+      ? `Bill breakup (${count} item${count > 1 ? "s" : ""}): ${itemLines}${moreItems}. Item Subtotal: ${formatRupee(subtotal)} · Delivery Charge: ${deliveryText}${penaltyText}${taxNote} · Estimated Total Payable: ${formatRupee(totalAmount)}.${minNote}${adjustNote}`
+      : isIndori
+        ? `Hao baba, ye raha poora bill breakup (${count} item${count > 1 ? "s" : ""}): ${itemLines}${moreItems}. Item Subtotal: ${formatRupee(subtotal)} · Delivery Charge: ${deliveryText}${penaltyText}${taxNote} · Estimated Total Payable: ${formatRupee(totalAmount)}.${minNote}${adjustNote}`
+        : `Poora bill breakup (${count} item${count > 1 ? "s" : ""}): ${itemLines}${moreItems}. Item Subtotal: ${formatRupee(subtotal)} · Delivery Charge: ${deliveryText}${penaltyText}${taxNote} · Estimated Total Payable: ${formatRupee(totalAmount)}.${minNote}${adjustNote}`;
+
+  return { count, subtotal, deliveryFee, pendingPenalty, totalAmount, summary };
+}
+
+/**
  * Parse a spoken or typed command into a structured action for HeySipAssistant.
  */
 export function parseHeySipCommand(rawText, ctx = {}) {
@@ -429,6 +515,7 @@ export function parseHeySipCommand(rawText, ctx = {}) {
     lastResponse = "",
     user = null,
     activeLang: prevLang = "hinglish",
+    activeStyle: prevStyle = "friendly_hinglish",
     lockedLang = null,
     abuseCount = 0,
     recentJokeIds = [],
@@ -440,6 +527,7 @@ export function parseHeySipCommand(rawText, ctx = {}) {
     return {
       intent: "empty",
       activeLang: prevLang || "hinglish",
+      activeStyle: prevStyle || "friendly_hinglish",
       reply: "Kuch sunai nahi diya. Mic dabakar ya type karke dobara boliye.",
       stateAfter: "idle"
     };
@@ -450,24 +538,117 @@ export function parseHeySipCommand(rawText, ctx = {}) {
   const langCmd = matchLanguageSwitchCommand(norm);
   if (langCmd) return langCmd;
 
-  // Dynamic per-message language detection (never resets cart/orders/pending state!)
-  const activeLang = detectMessageLanguage(rawText, prevLang, lockedLang);
+  // Dynamic per-message language + speaking style detection (Indori is a style of Hindi!)
+  const { language: activeLang, style: activeStyle } = detectLanguageAndStyle(rawText, prevLang, prevStyle, lockedLang);
   const withMeta = (res) => {
     if (!res) return res;
     return {
       ...res,
-      activeLang: res.activeLang || activeLang
+      activeLang: res.activeLang || activeLang,
+      activeStyle: res.activeStyle || activeStyle
     };
   };
 
-  // Pure wake word -> friendly Siri-style time & name greeting
-  if (isWakePhrase(original) && !extractCommandAfterWake(original)) {
+  // Explicit guard: "Hey Siri" / "Hey Alexa" / "Hey Alex" / "Hey Google"
+  if (isOtherAssistantCall(original)) {
     return withMeta({
-      intent: "wake",
-      reply: getSiriGreeting(user),
+      intent: "other_assistant_identity",
+      reply: getOtherAssistantReply(activeLang),
       stateAfter: "listening",
       listenNext: true
     });
+  }
+
+  // Section 1: Pure wake / activation greetings (neutral, NO forced Indori slang!)
+  if (/^(hello\s+hey\s+sip|hello\s+sip|hello\s+hey\s+ship|hello\s+hey\s+sirf)$/.test(original)) {
+    return withMeta({
+      intent: "wake",
+      reply: "Hello! How are you? I'm ready to help you. What would you like to know?",
+      stateAfter: "listening",
+      listenNext: true
+    });
+  }
+  if (/^(hi\s+sip|hi\s+ship|hi\s+sirf)$/.test(original)) {
+    return withMeta({
+      intent: "wake",
+      reply: "Hi! I'm here to help. What can I do for you?",
+      stateAfter: "listening",
+      listenNext: true
+    });
+  }
+  if (/^(hey|hey there)$/.test(original)) {
+    return withMeta({
+      intent: "wake",
+      reply: "Hello! I'm listening. How can I help you?",
+      stateAfter: "listening",
+      listenNext: true
+    });
+  }
+  if (/\b(are you there|are you listening)\b/.test(original) && !/\b(stop|band|ruk|close)\b/.test(original)) {
+    return withMeta({
+      intent: "wake_check",
+      reply: /\blistening\b/.test(original)
+        ? "Yes, I'm listening. How can I help you?"
+        : "Yes! I'm here and ready to help you. What do you need?",
+      stateAfter: "listening",
+      listenNext: true
+    });
+  }
+  if (isWakePhrase(original) && !extractCommandAfterWake(original)) {
+    return withMeta({
+      intent: "wake",
+      reply: getSiriGreeting(),
+      stateAfter: "listening",
+      listenNext: true
+    });
+  }
+
+  // Section 2: Preserve Indori/Hindi greetings that contain "sip" / "सिप" BEFORE stripWakeWord removes it!
+  if (/\b(hao sip baba|hov sip baba|haan sip baba|han sip baba|ram ram sip|jai shree mahakal sip|jai shri mahakal sip|kai haal hai sip|are sip sun riya|o sip baba|sip kai kar riya|maharaj sip)\b/.test(original)) {
+    const indoriWake = matchIndoriConversation(original, { lang: "hi", lastGreetingIdx, user, recentJokeIds });
+    if (indoriWake) return { ...indoriWake, activeLang: "hi", activeStyle: "indori" };
+  }
+
+  // Section 3: Hindi Devanagari greeting & listening phrases
+  if (/(हाँ\s*हे\s*सिप|हां\s*हे\s*सिप|हाँ\s*सिप|हां\s*सिप)/.test(original)) {
+    return { intent: "hindi_greeting", activeLang: "hi", reply: "जी, बताइए! आपके लिए क्या कर सकता हूँ?", stateAfter: "listening", listenNext: true };
+  }
+  if (/(सिप\s*सुन\s*रहे\s*हो|सुन\s*रहे\s*हो)/.test(original)) {
+    return { intent: "hindi_greeting", activeLang: "hi", reply: "जी हाँ, मैं सुन रहा हूँ। बताइए क्या मदद चाहिए?", stateAfter: "listening", listenNext: true };
+  }
+  if (/(कैसे\s*हो\s*सिप|कैसे\s*हो|आप\s*कैसे\s*हैं)/.test(original)) {
+    return { intent: "hindi_greeting", activeLang: "hi", reply: "मैं बढ़िया हूँ! आप बताइए, आज क्या मदद करूँ?", stateAfter: "speaking" };
+  }
+  if (/(क्या\s*कर\s*रहे\s*हो)/.test(original)) {
+    return { intent: "hindi_greeting", activeLang: "hi", reply: "मैं आपकी मदद के लिए तैयार हूँ। बताइए क्या करना है?", stateAfter: "speaking" };
+  }
+  if (/(मेरी\s*मदद\s*करोगे|मदद\s*कर\s*सकते\s*हो)/.test(original)) {
+    return { intent: "hindi_greeting", activeLang: "hi", reply: "बिल्कुल! बताइए आपको किस चीज़ में मदद चाहिए?", stateAfter: "speaking" };
+  }
+
+  // Section 4: English natural greeting & capabilities (NO forced Indori slang!)
+  if (activeLang === "en") {
+    if (/\b(what can you do)\b/.test(norm)) {
+      return withMeta({
+        intent: "identity_capabilities",
+        reply: "I can help you explore the menu, place orders, track deliveries and answer questions about Chai Pe Charcha. What would you like to do?",
+        stateAfter: "speaking"
+      });
+    }
+    if (/\b(can you help me|help me please|could you help)\b/.test(norm)) {
+      return withMeta({
+        intent: "identity_help_promise",
+        reply: "Absolutely! Tell me what you need help with.",
+        stateAfter: "speaking"
+      });
+    }
+    if (/\b(how are you|how are you doing)\b/.test(norm)) {
+      return withMeta({
+        intent: "smalltalk_howareyou",
+        reply: "I'm doing great! How are you doing today?",
+        stateAfter: "speaking"
+      });
+    }
   }
 
   // Section 4: "Hmm" is ALWAYS ambiguous — never confirm an order or payment!
@@ -682,13 +863,52 @@ export function parseHeySipCommand(rawText, ctx = {}) {
   const smallTalk = matchSmallTalk(norm);
   if (smallTalk) return withMeta(smallTalk);
 
-  // 2e2) Multilingual generic "want chai" (Hindi Devanagari / Gujarati / Indori)
-  if (/(मुझे चाय चाहिए|चाय चाहिए|चाय पीनी|ek chai lagao|kadak chai lagao)/.test(norm) || /\b(mane chai joiye|chai joiye)\b/.test(norm)) {
+  // Exact phrasing coverage for mixed Hinglish / Hindi / Indori style examples
+  if (/\b(what kar rahe ho|what kar rahi ho|what kar rahe)\b/.test(norm)) {
+    return withMeta({
+      intent: "smalltalk_doing",
+      reply: "Bas, I'm here to help you! What do you need?",
+      stateAfter: "speaking"
+    });
+  }
+  if (/\b(bhiya|bhaiya)\b.*\bkadak chai\b.*\b(laga|lagao|chahiye)\b/.test(norm)) {
     const chaiCat = menuItems.find((m) => normalizeRaw(m.category).includes("chai"))?.category || "All";
     return withMeta({
       intent: "chai_mood",
       action: { type: "filter_category", category: chaiCat },
-      reply: getLocalizedPhrase("want_chai_generic", activeLang),
+      reply: "Hao bhiya! Kaunsi kadak chai order karni hai?",
+      stateAfter: "speaking"
+    });
+  }
+  if (/\b(what hai delivery charge|delivery charge what)\b/.test(norm)) {
+    if (storeSettings?.deliveryFee === undefined || storeSettings?.deliveryFee === null) {
+      return withMeta({ intent: "delivery_charges", reply: getLocalizedPhrase("unconfirmed", activeLang, {}, activeStyle), stateAfter: "speaking" });
+    }
+    return withMeta({
+      intent: "delivery_charges",
+      reply: `Delivery charge ${formatRupee(storeSettings.deliveryFee)} hai${storeSettings?.freeDeliveryAbove ? ` (${formatRupee(storeSettings.freeDeliveryAbove)} se upar free delivery).` : "."}`,
+      stateAfter: "speaking"
+    });
+  }
+  if (/^(arey\s+)?mujhe\s+(chai|tea)\s+(chahiye|order karni hai|order karna hai)$/.test(norm)) {
+    const chaiCat = menuItems.find((m) => normalizeRaw(m.category).includes("chai"))?.category || "All";
+    return withMeta({
+      intent: "chai_mood",
+      action: { type: "filter_category", category: chaiCat },
+      reply: /\btea\b/.test(norm)
+        ? "Bilkul! Aap kaunsi tea order karna chahenge?"
+        : "Bilkul! Kaunsi chai chahiye?",
+      stateAfter: "speaking"
+    });
+  }
+
+  // 2e2) Multilingual generic "want chai" (Hindi Devanagari / Indori)
+  if (/(मुझे चाय चाहिए|चाय चाहिए|चाय पीनी|ek chai lagao|kadak chai lagao)/.test(norm)) {
+    const chaiCat = menuItems.find((m) => normalizeRaw(m.category).includes("chai"))?.category || "All";
+    return withMeta({
+      intent: "chai_mood",
+      action: { type: "filter_category", category: chaiCat },
+      reply: getLocalizedPhrase("want_chai_generic", activeLang, {}, activeStyle),
       stateAfter: "speaking"
     });
   }
@@ -863,74 +1083,84 @@ export function parseHeySipCommand(rawText, ctx = {}) {
 
   if (/\b(place my order|place order|order place|confirm order|order karo|checkout|proceed to checkout|pay now|payment karo|bill banao)\b/.test(norm)) {
     if (cart.length === 0) {
-      return {
+      return withMeta({
         intent: "checkout_empty",
         action: { type: "open_menu" },
         reply: "Aapka cart abhi khali hai. Pehle koi chai ya snack add kar lijiye!",
         stateAfter: "speaking"
-      };
+      });
     }
-    const subtotal = cart.reduce((s, l) => s + l.unitPrice * l.qty, 0);
-    return {
+    const bill = buildCartBillBreakup(cart, storeSettings, user, activeLang, activeStyle);
+    return withMeta({
       intent: "confirm_request_checkout",
-      pendingConfirmation: { type: "checkout", label: `Proceed to checkout (${formatRupee(subtotal)})?` },
-      reply: `Aapke cart ka total ${formatRupee(subtotal)} hai. Kya checkout open kar doon? 'Haan' boliye proceed karne ke liye.`,
+      pendingConfirmation: { type: "checkout", label: `Proceed to checkout (Est. ${formatRupee(bill.totalAmount)})?` },
+      reply: `${bill.summary} Kya checkout open kar doon? Proceed karne ke liye 'Haan' boliye.`,
       stateAfter: "speaking"
-    };
+    });
   }
 
   if (/\b(previous order|previous orders|past order|past orders|order history|purane order|puraane order|my orders|mere order)\b/.test(norm)) {
-    return {
+    return withMeta({
       intent: "previous_orders",
       action: { type: "open_orders_page" },
       reply: user
         ? "Aapke pichhle orders aur invoices khol diye hain."
         : "Orders dekhne ke liye pehle login kar lijiye — main Orders page khol raha hoon.",
       stateAfter: "speaking"
-    };
+    });
   }
 
   if (/\b(track|order status|status batao|order kaha|order kahan|order detail|order details|mera order|rider kaha|delivery status)\b/.test(norm)) {
-    return {
+    return withMeta({
       intent: "track_order",
       action: { type: "open_order_sidebar" },
       reply: user
         ? "Live order tracking sidebar khol diya hai. Yahan aapko kitchen status aur rider updates dikhenge."
         : "Apna order track karne ke liye pehle login kar lijiye. Sidebar khol diya hai.",
       stateAfter: "speaking"
-    };
+    });
   }
 
-  // 5) Category D: Cart Inspection & Qty Adjustments
-  if (/\b(cart total|total batao|bill kitna|kitna hua|total kitna|amount batao|total amount|total price)\b/.test(norm)) {
+  // 5) Category D: Cart Inspection & Qty Adjustments (ALWAYS full itemized bill breakup, never subtotal-as-total!)
+  if (/\b(cart total|total batao|bill kitna|kitna hua|total kitna|amount batao|total amount|total price|bill breakup|bill description|charges batao|kon kon se charges|kaun kaun se charges|extra charges|final total|final bill|total payable|poora bill|pura bill|subtotal)\b/.test(norm)) {
     if (cart.length === 0) {
-      return {
+      return withMeta({
         intent: "cart_total",
-        reply: "Aapka cart abhi khali hai. Total ₹0 hai.",
+        reply: activeLang === "en"
+          ? "Your cart is currently empty. Total payable is ₹0."
+          : "Aapka cart abhi khali hai. Total payable ₹0 hai.",
         stateAfter: "speaking"
-      };
+      });
     }
-    const count = cart.reduce((s, l) => s + l.qty, 0);
-    const subtotal = cart.reduce((s, l) => s + l.unitPrice * l.qty, 0);
-    return {
+    const bill = buildCartBillBreakup(cart, storeSettings, user, activeLang, activeStyle);
+    return withMeta({
       intent: "cart_total",
       action: { type: "open_cart" },
-      reply: `Aapke cart mein ${count} item${count > 1 ? "s" : ""} hain aur subtotal ${formatRupee(subtotal)} hai.`,
+      reply: bill.summary,
       stateAfter: "speaking"
-    };
+    });
   }
 
   if (/\b(open cart|show cart|view cart|cart dikhao|cart kholo|my cart|bag dikhao|mera cart|mera bag)\b/.test(norm)) {
-    const count = cart.reduce((s, l) => s + l.qty, 0);
-    const subtotal = cart.reduce((s, l) => s + l.unitPrice * l.qty, 0);
-    return {
+    if (cart.length === 0) {
+      return withMeta({
+        intent: "open_cart",
+        action: { type: "open_cart" },
+        reply: activeLang === "en"
+          ? "I've opened your cart — it's empty right now. Add an item to get started!"
+          : "Cart khol diya hai, abhi ye khali hai. Kuch add karne ke liye bole jaise 'Ek adrak chai add karo'.",
+        stateAfter: "speaking"
+      });
+    }
+    const bill = buildCartBillBreakup(cart, storeSettings, user, activeLang, activeStyle);
+    return withMeta({
       intent: "open_cart",
       action: { type: "open_cart" },
-      reply: count > 0
-        ? `Cart khol diya hai! ${count} item${count > 1 ? "s" : ""} · Subtotal ${formatRupee(subtotal)}.`
-        : "Cart khol diya hai, abhi ye khali hai. Kuch add karne ke liye bole jaise 'Ek adrak chai add karo'.",
+      reply: activeLang === "en"
+        ? `Opened your cart! ${bill.summary}`
+        : `Cart khol diya hai! ${bill.summary}`,
       stateAfter: "speaking"
-    };
+    });
   }
 
   if (/\b(increase|plus|badhao|badha|aur add|ek aur|add one more)\b/.test(norm) && (/\b(qty|quantity|item|count|cart)\b/.test(norm) || lastProduct || cart.length > 0)) {
@@ -1130,15 +1360,19 @@ export function parseHeySipCommand(rawText, ctx = {}) {
         stateAfter: "speaking"
       };
     }
-    return {
+    return withMeta({
       intent: "add_to_cart",
       action: { type: "add_to_cart", product: bestMatch, qty: effectiveQty },
       lastProduct: bestMatch,
       lastMatchedProducts: productMatches.map((m) => m.item),
       lastProductIdx: 0,
-      reply: `Bilkul! ${effectiveQty} ${bestMatch.name} cart mein add kar ${effectiveQty > 1 ? "diye" : "diya"} hai (${formatRupee(getEffectivePrice(bestMatch) * effectiveQty)}).`,
+      reply: getLocalizedPhrase("added_to_cart", activeLang, {
+        count: effectiveQty,
+        name: bestMatch.name,
+        price: formatRupee(getEffectivePrice(bestMatch) * effectiveQty)
+      }),
       stateAfter: "speaking"
-    };
+    });
   }
 
   // Ask price or details for a specific product
@@ -1203,12 +1437,12 @@ export function parseHeySipCommand(rawText, ctx = {}) {
     };
   }
 
-  if (/\b(open menu|show menu|show me the menu|show all|all items|menu dikhao|menu dikha|menu kholo|sab dikhao|pura menu|मेनू)\b/.test(norm)) {
+  if (/\b(open menu|show menu|show me the menu|show me menu|show all|all items|menu dikhao|menu dikha|menu kholo|sab dikhao|pura menu|मेनू)\b/.test(norm)) {
     const count = menuItems.filter((m) => m.isAvailable).length;
     return withMeta({
       intent: "open_menu",
       action: { type: "open_menu", category: "All" },
-      reply: getLocalizedPhrase("menu_open", activeLang, { count }),
+      reply: getLocalizedPhrase("menu_open", activeLang, { count }, activeStyle),
       stateAfter: "speaking"
     });
   }
@@ -1307,7 +1541,7 @@ export function parseHeySipCommand(rawText, ctx = {}) {
   // Short, direct localized fallback
   return withMeta({
     intent: "unknown",
-    reply: getLocalizedPhrase("unknown", activeLang),
+    reply: getLocalizedPhrase("unknown", activeLang, {}, activeStyle),
     stateAfter: "speaking"
   });
 }

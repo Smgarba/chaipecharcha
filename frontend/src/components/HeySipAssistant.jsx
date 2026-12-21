@@ -24,9 +24,11 @@ import { useAuth } from "../context/AuthContext.jsx";
 import { useStoreBootstrap } from "../context/ThemeContext.jsx";
 import {
   extractCommandAfterWake,
+  getOtherAssistantReply,
   getSiriGreeting,
   HEY_SIP_COMMAND_GROUPS,
   HEY_SIP_QUICK_CHIPS,
+  isOtherAssistantCall,
   isWakePhrase,
   parseBestAlternative,
   parseHeySipCommand
@@ -226,6 +228,7 @@ export function HeySipAssistant({
   const userRef = useRef(user);
   userRef.current = user;
   const activeLangRef = useRef("hinglish");
+  const activeStyleRef = useRef("friendly_hinglish");
   const lockedLangRef = useRef(null);
   const abuseCountRef = useRef(0);
   const recentJokeIdsRef = useRef([]);
@@ -244,6 +247,7 @@ export function HeySipAssistant({
     lastResponse,
     user,
     activeLang: activeLangRef.current,
+    activeStyle: activeStyleRef.current,
     lockedLang: lockedLangRef.current,
     abuseCount: abuseCountRef.current,
     recentJokeIds: recentJokeIdsRef.current,
@@ -683,6 +687,7 @@ export function HeySipAssistant({
       const { text: bestText, result: res } = parseBestAlternative(list, {
         ...contextRef.current,
         activeLang: activeLangRef.current,
+        activeStyle: activeStyleRef.current,
         lockedLang: lockedLangRef.current,
         abuseCount: abuseCountRef.current,
         recentJokeIds: recentJokeIdsRef.current,
@@ -690,8 +695,9 @@ export function HeySipAssistant({
       });
       const displayText = bestText || list[0];
 
-      // Persist language, abuse escalation, joke rotation & greeting rotation WITHOUT resetting cart/orders/pending state!
+      // Persist language, speaking style, abuse escalation, joke rotation & greeting rotation WITHOUT resetting cart/orders/pending state!
       if (res.activeLang) activeLangRef.current = res.activeLang;
+      if (res.activeStyle) activeStyleRef.current = res.activeStyle;
       if (res.lockedLang !== undefined) lockedLangRef.current = res.lockedLang;
       if (res.abuseCount !== undefined) abuseCountRef.current = res.abuseCount;
       if (res.recentJokeIds !== undefined) recentJokeIdsRef.current = res.recentJokeIds;
@@ -798,6 +804,34 @@ export function HeySipAssistant({
           const buf = rollingBufferRef.current;
           const combined = now - buf.at < 3000 ? `${buf.text} ${primaryRaw}`.trim() : primaryRaw;
           rollingBufferRef.current = { text: primaryRaw, at: now };
+
+          const matchedOtherAssistant =
+            alternatives.find((t) => isOtherAssistantCall(t)) ||
+            (isOtherAssistantCall(combined) ? combined : null);
+
+          if (matchedOtherAssistant) {
+            if (isFinal) {
+              if (
+                lastHandledRef.current.text === "__other_assistant__" &&
+                now - lastHandledRef.current.at < 2000
+              ) {
+                continue;
+              }
+              lastHandledRef.current = { text: "__other_assistant__", at: now };
+              rollingBufferRef.current = { text: "", at: 0 };
+              playWakeChime();
+              const msg = getOtherAssistantReply(activeLangRef.current);
+              sessionModeRef.current = "active";
+              setHudVisible(true);
+              setTranscript("");
+              setSipState("activated");
+              setLastResponse(msg);
+              appendMessage("user", matchedOtherAssistant);
+              appendMessage("assistant", msg);
+              speak(msg, { keepListening: true });
+              return;
+            }
+          }
 
           const matchedWakeText =
             alternatives.find((t) => isWakePhrase(t)) ||

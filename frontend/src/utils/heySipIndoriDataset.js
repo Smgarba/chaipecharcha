@@ -260,25 +260,56 @@ export function matchMasterSpecPolicies(norm, lang = "hinglish") {
  * Leaves live menu/timing/offers/orders/cart to heySipEngine so backend data is always used.
  */
 export function matchIndoriConversation(norm, { lang = "hinglish", lastGreetingIdx = -1, user = null, recentJokeIds = [] } = {}) {
-  // Section 8: Special greeting variations (only for pure Indori/regional greetings)
-  if (
-    /^(ram ram baba|ram ram maharaj|ram ram|jai shree mahakal|mahakal|khamma ghani|radhe radhe|maharaj kya haal[- ]?chaal|maharaj kya haal|kai haal hai bhiya|kai haal hai guru|kai haal[- ]?chaal|hao baba|hao bhiya|hao maharaj)$/.test(norm)
-  ) {
-    if (norm === "ram ram baba" || norm === "ram ram") {
-      return { intent: "indori_greeting", reply: "Ram Ram Maharaj! Khamma ghani, sab badhiya?", stateAfter: "speaking" };
-    }
-    if (/^maharaj kya haal/.test(norm)) {
+  // Section 2 & 8: Indori wake greetings & short greetings (no forced Ram Ram / Mahakal repetition)
+  if (/\b(jai shree mahakal|jai shri mahakal|mahakal)\b/.test(norm) && norm.split(" ").length <= 5) {
+    return { intent: "indori_greeting", reply: "Jai Shree Mahakal maharaj! Boliye, kai seva karu?", stateAfter: "speaking" };
+  }
+  if (/\b(ram ram)\b/.test(norm) && norm.split(" ").length <= 5) {
+    return {
+      intent: "indori_greeting",
+      reply: /\bsip\b/.test(norm)
+        ? "Ram Ram maharaj! Kai haal-chaal? Aapke liye kai karu?"
+        : "Ram Ram Maharaj! Khamma ghani, sab badhiya?",
+      stateAfter: "speaking"
+    };
+  }
+  if (/\b(hov sip baba|hov baba|hov sip|hov maharaj)\b/.test(norm) || norm === "hov") {
+    return { intent: "indori_greeting", reply: "Hov maharaj! Boliye, aapki kai seva karu?", stateAfter: "speaking" };
+  }
+  if (/\b(hao sip baba|hao sip|hao baba|hao bhiya|hao maharaj)\b/.test(norm) && norm.split(" ").length <= 4) {
+    return { intent: "indori_greeting", reply: "Hao maharaj! Boliye, aapke liye kai karu?", stateAfter: "speaking" };
+  }
+  if (/\b(haan sip baba|han sip baba|ha sip baba)\b/.test(norm)) {
+    return { intent: "indori_greeting", reply: "Hao baba! Bolo, kai kaam hai apun ko?", stateAfter: "speaking" };
+  }
+  if (/\b(are sip sun riya|sun riya hai|sun riya)\b/.test(norm)) {
+    return { intent: "indori_greeting", reply: "Hao bhiya! Ekdum sun riya hoon, bolo kai baat hai?", stateAfter: "speaking" };
+  }
+  if (/\b(o sip baba|oye sip baba|o baba)\b/.test(norm)) {
+    return { intent: "indori_greeting", reply: "Hao maharaj! Hukum karo, kai karna hai?", stateAfter: "speaking" };
+  }
+  if (/\b(kai kar riya|sip kai kar riya)\b/.test(norm)) {
+    return { intent: "indori_greeting", reply: "Apun aapki help ke liye haazir hai baba! Bolo kai chahiye?", stateAfter: "speaking" };
+  }
+  if (/\b(maharaj sip|maharaj)\b/.test(norm) && norm.split(" ").length <= 2) {
+    return { intent: "indori_greeting", reply: "Hao maharaj! Boliye, aapki kya madad kar sakta hoon?", stateAfter: "speaking" };
+  }
+  if (/^(baba|bhiya|bhidu)$/.test(norm)) {
+    return { intent: "indori_greeting", reply: "Hao baba! Bolo, kai seva karu?", stateAfter: "speaking" };
+  }
+  if (/\b(kai haal hai sip|kai haal hai baba|kai haal[- ]?chaal|maharaj kya haal[- ]?chaal|maharaj kya haal|hao baba kai haal)\b/.test(norm)) {
+    if (/\bmaharaj kya haal/.test(norm)) {
       return { intent: "indori_greeting", reply: "Hao baba! Sab ek number, aap sunao kai haal-chaal?", stateAfter: "speaking" };
     }
-    if (norm === "kai haal hai bhiya") {
-      return { intent: "indori_greeting", reply: "Jhakaas bhiya! Aap batao, sab kushal-mangal?", stateAfter: "speaking" };
-    }
-    if (norm === "kai haal hai guru") {
-      return { intent: "indori_greeting", reply: "Ek number guru! Aaj ka din kaisa ja riya hai?", stateAfter: "speaking" };
-    }
-    if (norm === "hao baba" || norm === "hao bhiya" || norm === "hao maharaj") {
-      return { intent: "indori_slang", reply: "Hao maharaj! Bolo kai seva karein?", stateAfter: "speaking" };
-    }
+    return { intent: "indori_greeting", reply: "Ek number baba! Aap sunao, kai haal-chaal?", stateAfter: "speaking" };
+  }
+  if (/\b(kai haal hai bhiya)\b/.test(norm)) {
+    return { intent: "indori_greeting", reply: "Jhakaas bhiya! Aap batao, sab kushal-mangal?", stateAfter: "speaking" };
+  }
+  if (/\b(kai haal hai guru)\b/.test(norm)) {
+    return { intent: "indori_greeting", reply: "Ek number guru! Aaj ka din kaisa ja riya hai?", stateAfter: "speaking" };
+  }
+  if (/^(khamma ghani|radhe radhe)$/.test(norm)) {
     const { greeting, greetingIdx } = pickRotatingGreeting(lastGreetingIdx, user);
     return { intent: "indori_greeting", reply: greeting, greetingIdx, stateAfter: "speaking" };
   }
