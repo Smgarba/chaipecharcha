@@ -52,6 +52,7 @@ function StoreFooter({ onOpenReferralModal }) {
             <li><Link to="/influencer-partnership" className="inline-flex min-h-[36px] items-center py-1 text-amber-400 hover:underline">Influencer Partnership</Link></li>
             <li><Link to="/ipptermsandcondition" className="inline-flex min-h-[36px] items-center py-1 hover:text-amber-400">IPP Terms (23 Sections)</Link></li>
             <li><Link to="/ipp/login" className="inline-flex min-h-[36px] items-center py-1 hover:text-amber-400">Partner Login</Link></li>
+            <li><Link to="/terms" className="inline-flex min-h-[36px] items-center py-1 hover:text-emerald-400">Terms &amp; Conditions</Link></li>
             <li><Link to="/refund-policy" className="inline-flex min-h-[36px] items-center py-1 hover:text-amber-400">Refund &amp; Cancellation</Link></li>
             <li><Link to="/registrations" className="inline-flex min-h-[36px] items-center py-1 text-emerald-400 hover:underline">Udyam &amp; Licenses</Link></li>
             <li><Link to="/admin/login" className="inline-flex min-h-[36px] items-center py-1 hover:text-amber-400">Staff &amp; Ops Sign In</Link></li>

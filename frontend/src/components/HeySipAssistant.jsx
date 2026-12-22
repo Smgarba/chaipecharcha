@@ -34,6 +34,21 @@ import {
   parseHeySipCommand
 } from "../utils/heySipEngine.js";
 import { pickTtsLangAndVoice } from "../utils/heySipLanguage.js";
+import { getLoginRequiredReply } from "../utils/heySipFestivals.js";
+import { apiRequest } from "../services/api.js";
+
+function logSipAudit(payload) {
+  try {
+    apiRequest("/api/sip/audit", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    }).catch(() => {
+      // Non-blocking audit logging
+    });
+  } catch {
+    // ignore
+  }
+}
 
 const POS_STORAGE_KEY = "cpc_sip_orb_pos_v1";
 const SILENCE_TIMEOUT_MS = 8000; // Full 8 seconds of LIVE listening silence AFTER Sip stops speaking
@@ -705,6 +720,28 @@ export function HeySipAssistant({
 
       appendMessage("user", displayText);
 
+      // Login guard: politely ask unauthenticated users to sign in first for full Sip assistance
+      const allowedWhileGuest = new Set(["close_all", "stop", "open_auth", "login"]);
+      if (!userRef.current && !allowedWhileGuest.has(res.intent)) {
+        const guestLang = res.activeLang === "en" ? "en" : "hinglish";
+        const loginMsg = getLoginRequiredReply(guestLang);
+        setLastResponse(loginMsg);
+        appendMessage("assistant", loginMsg);
+        if (fromVoice && !open) setHudVisible(true);
+        logSipAudit({
+          command: displayText,
+          reply: loginMsg,
+          language: guestLang,
+          style: res.activeStyle || activeStyleRef.current || "normal",
+          intent: res.intent || "unknown",
+          source: fromVoice ? "voice" : "typed",
+          outcome: "login_required"
+        });
+        sessionModeRef.current = "active";
+        speak(loginMsg, { keepListening: wakeModeRef.current });
+        return;
+      }
+
       if (fromVoice && !open && res.intent !== "close_all" && res.intent !== "stop") {
         setHudVisible(true);
       }
@@ -738,6 +775,23 @@ export function HeySipAssistant({
       const replyText = res.reply || "Mujhe samajh nahi aaya.";
       setLastResponse(replyText);
       appendMessage("assistant", replyText);
+
+      const lowerReply = replyText.toLowerCase();
+      const isUnrecognized =
+        res.intent === "unknown" ||
+        lowerReply.includes("samajh nahi aaya") ||
+        lowerReply.includes("didn't catch") ||
+        lowerReply.includes("didn't understand") ||
+        lowerReply.startsWith("sorry");
+      logSipAudit({
+        command: displayText,
+        reply: replyText,
+        language: res.activeLang === "en" ? "en" : "hinglish",
+        style: res.activeStyle || activeStyleRef.current || "normal",
+        intent: res.intent || "unknown",
+        source: fromVoice ? "voice" : "typed",
+        outcome: isUnrecognized ? "unrecognized" : "answered"
+      });
 
       if (res.intent === "stop") {
         speak(replyText, { keepListening: wakeModeRef.current });
@@ -870,7 +924,7 @@ export function HeySipAssistant({
               lastHandledRef.current = { text: "__wake__", at: now };
               rollingBufferRef.current = { text: "", at: 0 };
               playWakeChime();
-              const greet = getSiriGreeting(userRef.current);
+              const greet = getSiriGreeting(userRef.current, activeLangRef.current);
               sessionModeRef.current = "active";
               setHudVisible(true);
               setTranscript("");
@@ -878,6 +932,15 @@ export function HeySipAssistant({
               setLastResponse(greet);
               appendMessage("user", "Hey Sip!");
               appendMessage("assistant", greet);
+              logSipAudit({
+                command: "Hey Sip",
+                reply: greet,
+                language: activeLangRef.current === "en" ? "en" : "hinglish",
+                style: activeStyleRef.current || "normal",
+                intent: "wake_greeting",
+                source: "wake",
+                outcome: "answered"
+              });
               speak(greet, { keepListening: true });
               return;
             }
@@ -900,7 +963,7 @@ export function HeySipAssistant({
               // User only repeated "Hey Sip" while active
               if (alternatives.some((t) => isWakePhrase(t))) {
                 playWakeChime();
-                const greet = getSiriGreeting(userRef.current);
+                const greet = getSiriGreeting(userRef.current, activeLangRef.current);
                 setLastResponse(greet);
                 speak(greet, { keepListening: true });
               } else {
@@ -1135,7 +1198,7 @@ export function HeySipAssistant({
       sessionModeRef.current = "active";
       setHudVisible(true);
       playWakeChime();
-      const greet = getSiriGreeting(userRef.current);
+      const greet = getSiriGreeting(userRef.current, activeLangRef.current);
       setLastResponse(greet);
       speak(greet, { keepListening: true });
       return;

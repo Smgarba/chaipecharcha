@@ -2,9 +2,11 @@ import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 
 const DEFAULT_SEO = {
-  title: "Chuskify Indore – Late-Night Kulhad Chai & Hub",
+  title: "Chuskify – Late-Night Kulhad Chai & Hub Indore",
   description:
-    "Order steaming late-night kulhad chai, bun maska, and Indori poha (10 PM–4 AM) in Indore, or collaborate on ideas at Charcha Hub.",
+    "Order steaming late-night kulhad chai, bun maska, and Indori poha across Indore (10 PM–4 AM), or collaborate on ideas at Charcha Hub.",
+  keywords:
+    "chuskify, late night chai indore, kulhad chai delivery, vijay nagar chai, bhawarkuan midnight chai, sarafa poha, charcha hub",
   robots: "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
 };
 
@@ -46,10 +48,16 @@ const ROUTE_SEO = {
       "Order steaming kulhad chai, Indori poha, and tapri snacks near Sarafa & Old Palasia late at night (10 PM–4 AM).",
     robots: DEFAULT_SEO.robots
   },
+  "/terms": {
+    title: "Terms & Conditions | Chuskify",
+    description:
+      "Official Terms & Conditions for Chuskify accounts, 6-digit Email OTP verification, Indore delivery, Wallet Coins, and Charcha Hub.",
+    robots: DEFAULT_SEO.robots
+  },
   "/refund-policy": {
     title: "Refund & Cancellation Policy | Chuskify",
     description:
-      "Read Chuskify's transparent policy on UPI refunds, COD order cancellations, wallet credits, and customer protection.",
+      "Read Chuskify's transparent policy on UPI refunds, COD order cancellations, Email OTP coins, and customer protection.",
     robots: DEFAULT_SEO.robots
   },
   "/registrations": {
@@ -61,13 +69,13 @@ const ROUTE_SEO = {
   "/influencer-partnership": {
     title: "Influencer Partnership Program (IPP) | Chuskify",
     description:
-      "Become a Chuskify creator partner in Indore. Earn up to 5% commission on eligible delivered orders with Weekly/Monthly payouts and live dashboard.",
+      "Become a Chuskify creator partner in Indore. Earn up to 5% commission on eligible delivered orders with Weekly/Monthly payouts.",
     robots: DEFAULT_SEO.robots
   },
   "/ipptermsandcondition": {
     title: "IPP Terms & Conditions (23 Sections) | Chuskify",
     description:
-      "Official 23-section Chuskify Influencer Partnership Program agreement covering commissions, 90-day target, Option A/B, payouts, and compliance.",
+      "Official 23-section Chuskify Influencer Partnership Program agreement covering commissions, 90-day target, payouts, and compliance.",
     robots: DEFAULT_SEO.robots
   },
   "/ipp/apply": {
@@ -103,6 +111,7 @@ const ROUTE_SEO = {
 };
 
 function upsertMeta(attrName, attrValue, content) {
+  if (!content) return;
   let el = document.head.querySelector(`meta[${attrName}="${attrValue}"]`);
   if (!el) {
     el = document.createElement("meta");
@@ -122,24 +131,48 @@ function upsertCanonical(href) {
   link.setAttribute("href", href);
 }
 
-function SeoHead() {
+function upsertRouteJsonLd(schema) {
+  const id = "chuskify-route-jsonld";
+  const existing = document.getElementById(id);
+  if (!schema || typeof schema !== "object") {
+    if (existing) existing.remove();
+    return;
+  }
+  const script = existing || document.createElement("script");
+  script.id = id;
+  script.type = "application/ld+json";
+  script.textContent = JSON.stringify(schema);
+  if (!existing) document.head.appendChild(script);
+}
+
+function SeoHead({ title, description, keywords, canonicalPath, noIndex, schema } = {}) {
   const { pathname } = useLocation();
+  const schemaJson = schema ? JSON.stringify(schema) : "";
 
   useEffect(() => {
-    const cleanPath = pathname.length > 1 ? pathname.replace(/\/+$/, "") : "/";
-    const meta = ROUTE_SEO[cleanPath] || DEFAULT_SEO;
+    const cleanPath = (canonicalPath || (pathname.length > 1 ? pathname.replace(/\/+$/, "") : "/"));
+    const routeMeta = ROUTE_SEO[cleanPath] || DEFAULT_SEO;
+    const finalTitle = title || routeMeta.title;
+    const finalDescription = description || routeMeta.description;
+    const finalKeywords = keywords || routeMeta.keywords || DEFAULT_SEO.keywords;
+    const finalRobots = noIndex ? "noindex, nofollow" : routeMeta.robots;
     const canonicalUrl = `${window.location.origin}${cleanPath}`;
+    const ogImage = `${window.location.origin}/assets/chuskify/christmas-auth-3d.jpg`;
 
-    document.title = meta.title;
-    upsertMeta("name", "description", meta.description);
-    upsertMeta("name", "robots", meta.robots);
-    upsertMeta("property", "og:title", meta.title);
-    upsertMeta("property", "og:description", meta.description);
+    document.title = finalTitle;
+    upsertMeta("name", "description", finalDescription);
+    upsertMeta("name", "keywords", finalKeywords);
+    upsertMeta("name", "robots", finalRobots);
+    upsertMeta("property", "og:title", finalTitle);
+    upsertMeta("property", "og:description", finalDescription);
     upsertMeta("property", "og:url", canonicalUrl);
-    upsertMeta("name", "twitter:title", meta.title);
-    upsertMeta("name", "twitter:description", meta.description);
+    upsertMeta("property", "og:image", ogImage);
+    upsertMeta("name", "twitter:title", finalTitle);
+    upsertMeta("name", "twitter:description", finalDescription);
+    upsertMeta("name", "twitter:image", ogImage);
     upsertCanonical(canonicalUrl);
-  }, [pathname]);
+    upsertRouteJsonLd(schemaJson ? JSON.parse(schemaJson) : null);
+  }, [pathname, title, description, keywords, canonicalPath, noIndex, schemaJson]);
 
   return null;
 }

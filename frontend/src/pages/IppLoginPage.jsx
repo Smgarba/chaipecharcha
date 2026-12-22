@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, LogIn } from "lucide-react";
+import { ArrowLeft, LogIn, MailCheck, ShieldCheck } from "lucide-react";
 import { BrandLogo } from "../components/BrandLogo.jsx";
 import { LanguageSelector } from "../components/LanguageSelector.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
+import { apiRequest } from "../services/api.js";
 
 function IppLoginPage() {
   const { user, login } = useAuth();
@@ -12,6 +13,20 @@ function IppLoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [verifyOpen, setVerifyOpen] = useState(false);
+  const [otpEmail, setOtpEmail] = useState("");
+  const [otpCode, setOtpCode] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpBusy, setOtpBusy] = useState(false);
+  const [otpMsg, setOtpMsg] = useState("");
+  const [otpError, setOtpError] = useState("");
+  const [cooldown, setCooldown] = useState(0);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const tmr = setInterval(() => setCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearInterval(tmr);
+  }, [cooldown]);
 
   useEffect(() => {
     if (user) {
@@ -90,7 +105,109 @@ function IppLoginPage() {
           </button>
         </form>
 
-        <p className="mt-5 text-center text-xs text-stone-600 dark:text-stone-400">
+        <div className="mt-5 border-t border-stone-200 pt-4 dark:border-stone-800">
+          {!verifyOpen ? (
+            <button
+              type="button"
+              onClick={() => {
+                setVerifyOpen(true);
+                if (identifier.includes("@")) setOtpEmail(identifier.trim());
+              }}
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-stone-300 px-3 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50 dark:border-stone-700 dark:text-stone-300 dark:hover:bg-stone-800"
+            >
+              <MailCheck className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" />
+              <span>Verify Partner Email with OTP</span>
+            </button>
+          ) : (
+            <div className="space-y-2.5 rounded-xl border border-amber-200 bg-amber-50/70 p-3 dark:border-amber-900/60 dark:bg-amber-950/25">
+              <div className="flex items-center justify-between text-xs font-bold text-amber-900 dark:text-amber-300">
+                <span className="inline-flex items-center gap-1.5">
+                  <ShieldCheck className="h-4 w-4" />
+                  Influencer Email OTP Verification
+                </span>
+                <button type="button" onClick={() => setVerifyOpen(false)} className="text-[11px] underline">
+                  Close
+                </button>
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="email"
+                  value={otpEmail}
+                  onChange={(e) => setOtpEmail(e.target.value)}
+                  placeholder="Registered email"
+                  className="min-w-0 flex-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs outline-none dark:border-stone-700 dark:bg-stone-950 dark:text-white"
+                />
+                <button
+                  type="button"
+                  disabled={otpBusy || cooldown > 0}
+                  onClick={async () => {
+                    setOtpError("");
+                    setOtpMsg("");
+                    setOtpBusy(true);
+                    try {
+                      const res = await apiRequest("/api/ipp/send-otp", {
+                        method: "POST",
+                        body: JSON.stringify({ email: otpEmail.trim().toLowerCase() })
+                      });
+                      setOtpSent(true);
+                      setCooldown(res.cooldownSeconds || 60);
+                      setOtpMsg(`OTP sent to ${res.maskedEmail || otpEmail}.`);
+                    } catch (err) {
+                      setOtpError(err?.message || "Could not send OTP.");
+                    } finally {
+                      setOtpBusy(false);
+                    }
+                  }}
+                  className="shrink-0 rounded-lg bg-amber-700 px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
+                >
+                  {cooldown > 0 ? `${cooldown}s` : "Send OTP"}
+                </button>
+              </div>
+              {otpSent && (
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={otpCode}
+                    onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    placeholder="6-digit OTP"
+                    className="min-w-0 flex-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 font-mono text-xs font-bold tracking-[0.2em] outline-none dark:border-stone-700 dark:bg-stone-950 dark:text-white"
+                  />
+                  <button
+                    type="button"
+                    disabled={otpBusy || otpCode.length !== 6}
+                    onClick={async () => {
+                      setOtpError("");
+                      setOtpMsg("");
+                      setOtpBusy(true);
+                      try {
+                        await apiRequest("/api/ipp/verify-otp", {
+                          method: "POST",
+                          body: JSON.stringify({ email: otpEmail.trim().toLowerCase(), otp: otpCode })
+                        });
+                        setOtpSent(false);
+                        setOtpCode("");
+                        setOtpMsg("Partner email verified successfully! You can sign in now.");
+                      } catch (err) {
+                        setOtpError(err?.message || "Invalid or expired OTP.");
+                      } finally {
+                        setOtpBusy(false);
+                      }
+                    }}
+                    className="shrink-0 rounded-lg bg-emerald-700 px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
+                  >
+                    Verify
+                  </button>
+                </div>
+              )}
+              {otpMsg && <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">{otpMsg}</p>}
+              {otpError && <p className="text-[11px] font-semibold text-red-700 dark:text-red-400">{otpError}</p>}
+            </div>
+          )}
+        </div>
+
+        <p className="mt-4 text-center text-xs text-stone-600 dark:text-stone-400">
           Abhi partner nahi ho?{" "}
           <Link to="/ipp/apply" className="font-bold text-amber-800 underline dark:text-amber-400">
             Apply Now

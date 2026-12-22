@@ -33,9 +33,9 @@ function RefundPolicyPage() {
             </p>
           </section>
           <section>
-            <h2 className="font-display text-lg font-bold text-stone-900 dark:text-stone-100">3. Wallet Coins &amp; WhatsApp Verification</h2>
+            <h2 className="font-display text-lg font-bold text-stone-900 dark:text-stone-100">3. Wallet Coins &amp; Email OTP Verification</h2>
             <p className="mt-1">
-              Verified mobile accounts earn 10 bonus Wallet Coins upon WhatsApp verification. Up to <strong>50 Wallet Coins (₹50)</strong> can be redeemed per order, and all Tax Invoices itemize coupon discounts, redeemed coins, and any settled penalty balance. Attempting fake/invalid mobile verifications incurs a -1 Coin penalty.
+              Verified email accounts earn <strong>10 bonus Wallet Coins</strong> upon 6-digit Email OTP verification. Up to <strong>50 Wallet Coins (₹50)</strong> can be redeemed per order, and all Tax Invoices itemize coupon discounts, redeemed coins, and any settled penalty balance.
             </p>
           </section>
           <section>

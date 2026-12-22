@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, Check, CheckCircle2 } from "lucide-react";
+import { DeliveryOtpCard } from "./DeliveryOtpCard.jsx";
 
 function OrderPlacedScreen({ order, onTrackLive, onClose }) {
   const [entered, setEntered] = useState(false);
@@ -85,6 +86,10 @@ function OrderPlacedScreen({ order, onTrackLive, onClose }) {
             +{order.cashbackEarned} Cashback Coins added!
           </p>
         )}
+
+        <div className="mt-5 w-full max-w-sm text-left">
+          <DeliveryOtpCard order={order} />
+        </div>
       </main>
 
       <footer className="mx-auto flex w-full max-w-sm shrink-0 flex-col gap-2.5 px-6 pb-8">

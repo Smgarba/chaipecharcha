@@ -131,7 +131,7 @@ function AdminLogin() {
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
                   placeholder="admin@chuskify.live"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/90 py-2.5 pr-3.5 pl-10 text-sm text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-emerald-900/50 dark:bg-stone-950 dark:text-white"
+                  className="chuskify-auth-input w-full rounded-xl border border-slate-300 py-2.5 pr-3.5 pl-10 text-sm font-medium focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
                 />
               </div>
             </div>
@@ -147,7 +147,7 @@ function AdminLogin() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter staff password"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/90 py-2.5 pr-10 pl-10 text-sm text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-emerald-900/50 dark:bg-stone-950 dark:text-white"
+                  className="chuskify-auth-input w-full rounded-xl border border-slate-300 py-2.5 pr-10 pl-10 text-sm font-medium focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
                 />
                 <button
                   type="button"

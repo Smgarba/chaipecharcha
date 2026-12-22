@@ -37,7 +37,7 @@ export default defineConfig(() => {
             process.env.VITE_SITE_URL ||
               process.env.VITE_FRONTEND_URL ||
               process.env.APP_URL ||
-              'https://chaipecharcha-kappa.vercel.app'
+              'https://chuskify.live'
           ).trim();
           if (fs.existsSync(distDir) && /^https?:\/\//i.test(rawSiteUrl) && !rawSiteUrl.includes('MY_APP_URL')) {
             const siteUrl = rawSiteUrl.replace(/\/+$/, '');
@@ -45,7 +45,9 @@ export default defineConfig(() => {
               const targetFile = path.join(distDir, fileName);
               if (fs.existsSync(targetFile)) {
                 const content = fs.readFileSync(targetFile, 'utf8');
-                const updated = content.replace(/https:\/\/chaipecharcha-kappa\.vercel\.app/g, siteUrl);
+                const updated = content
+                  .replace(/https:\/\/chaipecharcha-kappa\.vercel\.app/g, siteUrl)
+                  .replace(/https:\/\/chuskify\.live/g, siteUrl);
                 fs.writeFileSync(targetFile, updated, 'utf8');
               }
             }

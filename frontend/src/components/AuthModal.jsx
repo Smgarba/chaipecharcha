@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   ArrowLeft,
   AtSign,
@@ -114,7 +115,7 @@ function OtpDigitInput({ value, onChange, disabled }) {
           onChange={(e) => updateAt(index, e.target.value)}
           onKeyDown={(e) => handleKeyDown(index, e)}
           aria-label={`OTP digit ${index + 1}`}
-          className="h-12 w-full rounded-xl border border-emerald-200/90 bg-white text-center font-mono text-lg font-bold text-slate-900 shadow-[0_3px_0_0_rgba(16,185,129,0.22)] transition focus:-translate-y-0.5 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 disabled:opacity-60 sm:h-13 sm:text-xl dark:border-emerald-800/70 dark:bg-stone-950 dark:text-white dark:focus:border-emerald-400"
+          className="chuskify-auth-input h-12 w-full rounded-xl border border-emerald-300/90 text-center font-mono text-lg font-bold shadow-[0_3px_0_0_rgba(16,185,129,0.22)] transition focus:-translate-y-0.5 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 disabled:opacity-60 sm:h-13 sm:text-xl dark:border-emerald-500/35 dark:focus:border-emerald-400"
         />
       ))}
     </div>
@@ -122,7 +123,7 @@ function OtpDigitInput({ value, onChange, disabled }) {
 }
 
 const INPUT_CLASS =
-  "w-full rounded-xl border border-slate-200 bg-slate-50/90 py-2.5 pr-3.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 shadow-inner transition focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-emerald-900/50 dark:bg-stone-950/90 dark:text-stone-100 dark:placeholder:text-stone-500 dark:focus:border-emerald-400";
+  "chuskify-auth-input w-full rounded-xl border border-slate-300 py-2.5 pr-3.5 pl-10 text-sm font-medium shadow-xs transition focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/25";
 
 function AuthModal({ open, onClose, initialReferralCode }) {
   const { login, register } = useAuth();
@@ -892,6 +893,26 @@ function AuthModal({ open, onClose, initialReferralCode }) {
                       </button>
                     </>
                   ) : null}
+                </p>
+
+                <p className="text-center text-[11px] leading-relaxed text-slate-400 dark:text-emerald-200/55">
+                  By continuing, you agree to Chuskify&apos;s{" "}
+                  <Link
+                    to="/terms"
+                    onClick={handleCloseModal}
+                    className="font-semibold text-emerald-700 underline underline-offset-2 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300"
+                  >
+                    Terms &amp; Conditions
+                  </Link>{" "}
+                  and{" "}
+                  <Link
+                    to="/refund-policy"
+                    onClick={handleCloseModal}
+                    className="font-semibold text-emerald-700 underline underline-offset-2 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300"
+                  >
+                    Refund Policy
+                  </Link>
+                  .
                 </p>
               </div>
             )}

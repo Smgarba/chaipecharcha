@@ -6,6 +6,7 @@ import { AdminIppPanel } from "../../components/AdminIppPanel.jsx";
 import { AdminLiveMapPanel } from "../../components/AdminLiveMapPanel.jsx";
 import { AdminNotificationPanel } from "../../components/AdminNotificationPanel.jsx";
 import { AdminRegistrationsPanel } from "../../components/AdminRegistrationsPanel.jsx";
+import { AdminSipAnalyticsSection } from "../../components/AdminSipAnalyticsSection.jsx";
 import {
   Activity,
   AlertCircle,
@@ -127,6 +128,8 @@ function AdminDashboardPanel() {
   const [slideCtaRoute, setSlideCtaRoute] = useState("#menu-catalog");
   const [slideImageUrl, setSlideImageUrl] = useState("");
   const [slideVisualTheme, setSlideVisualTheme] = useState("kulhad-chai");
+  const [slideSortOrder, setSlideSortOrder] = useState("1");
+  const [editingSlideId, setEditingSlideId] = useState(null);
   const slideFileRef = useRef(null);
   const [musicTitle, setMusicTitle] = useState("");
   const [musicArtist, setMusicArtist] = useState("");
@@ -1116,6 +1119,9 @@ function AdminDashboardPanel() {
                   </div>
                 </div>
               </div>
+
+              {/* Integrated Sip Voice Assistant Analytics & Full Per-User Audit inside existing Dashboard */}
+              <AdminSipAnalyticsSection />
             </div>}
 
           {
@@ -2114,49 +2120,94 @@ function AdminDashboardPanel() {
     /* 7. HERO SLIDER CRUD */
   }
           {tab === "slider" && <div className="space-y-6">
-              <h1 className="font-display text-2xl font-bold">Storefront Hero Slider Manager (CRUD)</h1>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h1 className="font-display text-2xl font-bold">Storefront Hero Slider Manager</h1>
+                  <p className="text-xs text-stone-500">
+                    Add, edit, reorder, hide, or delete image slides. Storefront renders clean full-bleed images with one compact left CTA button.
+                  </p>
+                </div>
+                {editingSlideId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingSlideId(null);
+                      setSlideTitle("");
+                      setSlideSubtitle("");
+                      setSlideBadge("NIGHT SPECIAL");
+                      setSlideCtaLabel("Order Now");
+                      setSlideCtaRoute("#menu-catalog");
+                      setSlideVisualTheme("kulhad-chai");
+                      setSlideSortOrder("1");
+                      setSlideImageUrl("");
+                    }}
+                    className="rounded-xl border border-stone-300 px-3 py-1.5 text-xs font-semibold hover:bg-stone-50 dark:border-stone-700"
+                  >
+                    Cancel Editing
+                  </button>
+                )}
+              </div>
 
               <form
     onSubmit={async (e) => {
       e.preventDefault();
       try {
-        await apiRequest("/api/admin/slides", {
-          method: "POST",
-          body: JSON.stringify({
-            title: slideTitle,
-            subtitle: slideSubtitle,
-            badgeText: slideBadge,
-            ctaLabel: slideCtaLabel,
-            ctaRoute: slideCtaRoute,
-            imageUrl: slideImageUrl || void 0,
-            visualTheme: slideVisualTheme
-          })
-        });
+        const payload = {
+          title: slideTitle,
+          subtitle: slideSubtitle,
+          badgeText: slideBadge,
+          ctaLabel: slideCtaLabel,
+          ctaRoute: slideCtaRoute,
+          imageUrl: slideImageUrl || void 0,
+          visualTheme: slideVisualTheme,
+          sortOrder: Number(slideSortOrder) || undefined
+        };
+        if (editingSlideId) {
+          await apiRequest(`/api/admin/slides/${editingSlideId}`, {
+            method: "PATCH",
+            body: JSON.stringify(payload)
+          });
+          notify("Hero slide updated!");
+        } else {
+          await apiRequest("/api/admin/slides", {
+            method: "POST",
+            body: JSON.stringify(payload)
+          });
+          notify("Hero slide published!");
+        }
+        setEditingSlideId(null);
         setSlideTitle("");
         setSlideSubtitle("");
+        setSlideBadge("NIGHT SPECIAL");
+        setSlideCtaLabel("Order Now");
+        setSlideCtaRoute("#menu-catalog");
+        setSlideSortOrder("1");
         setSlideImageUrl("");
         await Promise.all([loadOverview(), reloadBootstrap()]);
-        notify("Hero slide published!");
       } catch (err) {
-        notify(err instanceof Error ? err.message : "Failed to publish slide");
+        notify(err instanceof Error ? err.message : "Failed to save slide");
       }
     }}
     className="space-y-3 rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900"
   >
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="flex items-center justify-between text-xs font-bold text-stone-700 dark:text-stone-200">
+                  <span>{editingSlideId ? "Editing Hero Slide" : "Add New Hero Slide"}</span>
+                  <span className="font-mono text-[10px] font-normal text-stone-400">Recommended ratio: 24:9 wide banner</span>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-3">
                   <input
     type="text"
     required
     value={slideTitle}
     onChange={(e) => setSlideTitle(e.target.value)}
-    placeholder="Slide Headline"
-    className="rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+    placeholder="Slide Title (for SEO alt text)"
+    className="rounded-xl border border-stone-300 px-3 py-2 text-xs sm:col-span-2 dark:border-stone-700 dark:bg-stone-950"
   />
                   <input
     type="text"
     value={slideBadge}
     onChange={(e) => setSlideBadge(e.target.value)}
-    placeholder="Badge (e.g. CHRISTMAS SPECIAL)"
+    placeholder="Badge (e.g. NEW YEAR 2027)"
     className="rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
   />
                 </div>
@@ -2165,22 +2216,22 @@ function AdminDashboardPanel() {
     required
     value={slideSubtitle}
     onChange={(e) => setSlideSubtitle(e.target.value)}
-    placeholder="Subtitle description..."
+    placeholder="Short internal description..."
     className="w-full rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
   />
-                <div className="grid gap-3 sm:grid-cols-3">
+                <div className="grid gap-3 sm:grid-cols-4">
                   <input
     type="text"
     value={slideCtaLabel}
     onChange={(e) => setSlideCtaLabel(e.target.value)}
-    placeholder="Button Label"
+    placeholder="Button Label (e.g. Order Now)"
     className="rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
   />
                   <input
     type="text"
     value={slideCtaRoute}
     onChange={(e) => setSlideCtaRoute(e.target.value)}
-    placeholder="Target (#menu-catalog or /community)"
+    placeholder="Target (#menu-catalog or /orders)"
     className="rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
   />
                   <select
@@ -2191,9 +2242,18 @@ function AdminDashboardPanel() {
                     <option value="kulhad-chai">Kulhad Visual</option>
                     <option value="charcha-combo">Charcha Combo Visual</option>
                     <option value="flask-chai">Flask Chai Visual</option>
-                    <option value="christmas">Christmas Visual</option>
+                    <option value="christmas">Christmas 3D Visual</option>
+                    <option value="newyear2027">Happy New Year 2027 Visual</option>
                     <option value="diwali">Diwali Visual</option>
                   </select>
+                  <input
+    type="number"
+    min="1"
+    value={slideSortOrder}
+    onChange={(e) => setSlideSortOrder(e.target.value)}
+    placeholder="Order (1, 2...)"
+    className="rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+  />
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
@@ -2210,10 +2270,13 @@ function AdminDashboardPanel() {
     className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 px-3 py-2 text-xs font-semibold dark:border-stone-700"
   >
                     <Upload className="h-3.5 w-3.5" />
-                    {slideImageUrl ? "Custom Image Uploaded" : "Upload Slide Image"}
+                    {slideImageUrl ? "Change Slide Image" : "Upload Slide Image"}
                   </button>
-                  <button type="submit" className="ml-auto rounded-xl bg-amber-700 px-5 py-2 text-xs font-bold text-white">
-                    Add Hero Slide
+                  {slideImageUrl && (
+                    <img src={slideImageUrl} alt="Slide preview" className="h-10 w-20 rounded-lg border border-stone-300 object-cover" />
+                  )}
+                  <button type="submit" className="ml-auto rounded-xl bg-emerald-700 px-5 py-2 text-xs font-bold text-white hover:bg-emerald-800">
+                    {editingSlideId ? "Save Slide Changes" : "Add Hero Slide"}
                   </button>
                 </div>
               </form>
@@ -2221,15 +2284,37 @@ function AdminDashboardPanel() {
               <div className="grid gap-4 sm:grid-cols-2">
                 {data.heroSlides.map((s) => <div key={s.id} className="rounded-2xl border border-stone-200 bg-white p-4 text-xs dark:border-stone-800 dark:bg-stone-900">
                     {s.imageUrl && <img src={s.imageUrl} alt={s.title} className="mb-3 h-32 w-full rounded-xl object-cover" />}
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono text-[10px] font-bold text-amber-700">{s.badgeText}</span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[10px] font-bold text-amber-700">#{s.sortOrder || 1} · {s.badgeText}</span>
                       <span className={s.active ? "font-bold text-emerald-700" : "text-stone-400"}>
                         {s.active ? "Active" : "Hidden"}
                       </span>
                     </div>
                     <h3 className="mt-1 font-display text-base font-bold">{s.title}</h3>
                     <p className="mt-1 text-stone-500">{s.subtitle}</p>
-                    <div className="mt-3 flex gap-2">
+                    <p className="mt-1 font-mono text-[10px] text-stone-400">
+                      CTA: {s.ctaLabel || "Order Now"} → {s.ctaRoute || "#menu-catalog"} · Theme: {s.visualTheme || "kulhad-chai"}
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button
+    type="button"
+    onClick={() => {
+      setEditingSlideId(s.id);
+      setSlideTitle(s.title || "");
+      setSlideSubtitle(s.subtitle || "");
+      setSlideBadge(s.badgeText || "NIGHT SPECIAL");
+      setSlideCtaLabel(s.ctaLabel || "Order Now");
+      setSlideCtaRoute(s.ctaRoute || "#menu-catalog");
+      setSlideVisualTheme(s.visualTheme || "kulhad-chai");
+      setSlideSortOrder(String(s.sortOrder || 1));
+      setSlideImageUrl(s.imageUrl || "");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }}
+    className="inline-flex items-center gap-1 rounded-lg border border-emerald-400 bg-emerald-50 px-3 py-1.5 font-semibold text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
+  >
+                        <Edit3 className="h-3.5 w-3.5" />
+                        Edit
+                      </button>
                       <button
     type="button"
     onClick={async () => {
@@ -2272,13 +2357,13 @@ function AdminDashboardPanel() {
             </div>}
 
           {
-    /* 8. 3D FESTIVAL UI THEME ENGINE (Christmas + Full Button Styles) */
+    /* 8. 3D FESTIVAL UI THEME ENGINE (Christmas + Happy New Year 2027 + Full Button Styles) */
   }
           {tab === "theme" && <div className="space-y-6">
               <div>
                 <h1 className="font-display text-2xl font-bold">3D Festival UI Theme Engine</h1>
                 <p className="text-xs text-stone-500">
-                  Switching festivals updates full 3D button styles, bevels, seasonal colors, and dish cards live (Christmas, Diwali, Holi, Monsoon, Winter).
+                  Switching festivals updates full 3D button styles, bevels, seasonal colors, and dish cards live (Christmas, Happy New Year 2027, Diwali, Holi, Monsoon, Winter).
                 </p>
               </div>
 

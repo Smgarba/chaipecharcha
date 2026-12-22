@@ -13,6 +13,7 @@ import {
   X
 } from "lucide-react";
 import { ChaiProgressBar } from "./ChaiProgressBar.jsx";
+import { DeliveryOtpCard } from "./DeliveryOtpCard.jsx";
 import { DeliveryPartnerCard } from "./DeliveryPartnerCard.jsx";
 import { RejectedPaymentActionBox } from "./RejectedPaymentActionBox.jsx";
 import { RetryOrderPaymentModal } from "./RetryOrderPaymentModal.jsx";
@@ -447,6 +448,9 @@ function OrderStatusSidebar({
                                     <span>Delivered</span>
                                   </div>
                                 </div>
+
+                                {/* Unique 4-digit Delivery OTP */}
+                                <DeliveryOtpCard order={ord} compact />
 
                                 {/* Payment Decline Warning + Pay Again / UTR / COD Options */}
                                 <RejectedPaymentActionBox

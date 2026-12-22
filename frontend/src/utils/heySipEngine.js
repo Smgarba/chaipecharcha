@@ -21,6 +21,7 @@ import {
   matchIndoriConversation,
   matchMasterSpecPolicies
 } from "./heySipIndoriDataset.js";
+import { answerFestivalQuery, getActiveFestivalWish } from "./heySipFestivals.js";
 
 export const HEY_SIP_QUICK_CHIPS = [
   "Chai dikhao",
@@ -185,8 +186,13 @@ const WAKE_WORD_REGEX = /(?:^|\s)(?:(?:hey|hello|hi|he|hay|heyy|ok|okay|oye|sun|
 const STRICT_WAKE_PREFIX_REGEX = /(?:^|\s)(?:hey|hello|hi|he|hay|heyy|ok|okay|oye|sun|suno|eh)\s+(?:sip|ship|sirf|zip|seep|sep|tip|chip|seat|sic|sif|shep|sid|shib|skip|sup|sit|sippi|सिप|सीप|शिप|सिर्फ|सिर्फ़)\b|\b(?:heysip|hesip|heyship|haysip|hisip|hellosip|heycip|heysirf|hysirf|hisirf|haysirf|hellosirf)\b/i;
 const HINDI_WAKE_REGEX = /(हे|हाय|हेलो|ओके|सुनो)\s*(सिप|सीप|शिप|सिर्फ|सिर्फ़)/i;
 
-export function getSiriGreeting() {
-  return "Hello! I'm Sip, and I'm ready to help you. What can I do for you?";
+export function getSiriGreeting(user = null, lang = "en", now = new Date()) {
+  const base = "Hello! I'm Sip, and I'm ready to help you. What can I do for you?";
+  const activeFest = getActiveFestivalWish(now, user, lang === "hinglish" ? "hinglish" : "en");
+  if (activeFest?.wish) {
+    return `${base} ${activeFest.wish}`;
+  }
+  return base;
 }
 
 // Detect when user mistakenly calls Siri, Alexa, Alex, or Google Assistant
@@ -875,6 +881,19 @@ export function parseHeySipCommand(rawText, ctx = {}) {
     recentJokeIds
   });
   if (indoriHit) return withMeta(indoriHit);
+
+  // 2d.5) Festival calendar dates, wishes & facts (Christmas, New Year 2027, Lohri, Makar Sankranti, etc.)
+  const festivalHit = answerFestivalQuery(rawText, {
+    lang: activeLang === "en" ? "en" : "hinglish",
+    user: ctx?.user || null
+  });
+  if (festivalHit) {
+    return withMeta({
+      intent: `festival_${festivalHit.festivalKey}`,
+      reply: festivalHit.reply,
+      stateAfter: "speaking"
+    });
+  }
 
   // 2e) Friendly Normal Conversation / Small Talk (Q16–30 + language-aware English/Hindi replies)
   if (/\b(hello how are you|hi how are you|how are you doing|how are you)\b/.test(norm) && activeLang === "en") {

@@ -5,6 +5,7 @@ import {
   Bell,
   Bike,
   CheckCircle2,
+  KeyRound,
   MapPin,
   MessageCircle,
   Power,
@@ -34,6 +35,11 @@ function DeliveryPartnerDashboard() {
   const [toast, setToast] = useState("");
   const [codOrder, setCodOrder] = useState(null);
   const [codQrUrl, setCodQrUrl] = useState("");
+  const [otpOrder, setOtpOrder] = useState(null);
+  const [otpInput, setOtpInput] = useState("");
+  const [otpError, setOtpError] = useState("");
+  const [otpBusy, setOtpBusy] = useState(false);
+  const [otpCodMode, setOtpCodMode] = useState(null);
   const [sosOpen, setSosOpen] = useState(false);
   const notify = (msg) => {
     setToast(msg);
@@ -143,19 +149,43 @@ function DeliveryPartnerDashboard() {
       setError(err instanceof Error ? err.message : "Cannot change status");
     }
   };
-  const advanceStage = async (orderId, stage, codCollectionMode) => {
-    if (!partner) return;
+  const advanceStage = async (orderId, stage, codCollectionMode, deliveryOtp) => {
+    if (!partner) return false;
     setError("");
     try {
       await apiRequest(`/api/delivery/orders/${orderId}/stage`, {
         method: "POST",
-        body: JSON.stringify({ partnerId: partner.id, stage, codCollectionMode })
+        body: JSON.stringify({
+          partnerId: partner.id,
+          stage,
+          codCollectionMode,
+          ...(deliveryOtp ? { deliveryOtp } : {})
+        })
       });
       setCodOrder(null);
+      setOtpOrder(null);
+      setOtpInput("");
+      setOtpError("");
+      setOtpCodMode(null);
       await loadPartnerData(partner.id);
+      if (stage === "Delivered") notify("OTP verified! Order marked Delivered.");
+      return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to update stage");
+      const msg = err instanceof Error ? err.message : "Unable to update stage";
+      if (stage === "Delivered") {
+        setOtpError(msg);
+      } else {
+        setError(msg);
+      }
+      return false;
     }
+  };
+  const openDeliveryOtpModal = (ord, mode = null) => {
+    setCodOrder(null);
+    setOtpOrder(ord);
+    setOtpCodMode(mode);
+    setOtpInput("");
+    setOtpError("");
   };
   const activeOrders = orders.filter((o) => o.status !== "Delivered" && o.status !== "Cancelled");
   const completedOrders = orders.filter((o) => o.status === "Delivered");
@@ -452,13 +482,13 @@ function DeliveryPartnerDashboard() {
       if (ord.paymentMethod === "COD") {
         setCodOrder(ord);
       } else {
-        advanceStage(ord.id, "Delivered");
+        openDeliveryOtpModal(ord, null);
       }
     }}
     className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white"
   >
                           <CheckCircle2 className="h-4 w-4" />
-                          {ord.paymentMethod === "COD" ? "Collect COD & Deliver" : "Mark Delivered"}
+                          {ord.paymentMethod === "COD" ? "Collect COD & Verify OTP" : "Verify OTP & Deliver"}
                         </button>}
 
                       <a
@@ -533,20 +563,87 @@ function DeliveryPartnerDashboard() {
             <div className="mt-4 grid grid-cols-2 gap-2">
               <button
     type="button"
-    onClick={() => advanceStage(codOrder.id, "Delivered", "Cash")}
+    onClick={() => openDeliveryOtpModal(codOrder, "Cash")}
     className="rounded-xl bg-stone-900 py-2.5 text-xs font-semibold text-white"
   >
-                Collected Cash
+                Cash Collected → OTP
               </button>
               <button
     type="button"
-    onClick={() => advanceStage(codOrder.id, "Delivered", "UPI")}
+    onClick={() => openDeliveryOtpModal(codOrder, "UPI")}
     className="rounded-xl bg-emerald-700 py-2.5 text-xs font-semibold text-white"
   >
-                Paid via QR UPI
+                UPI Paid → OTP
               </button>
             </div>
           </div>
+        </div>}
+
+      {/* 4-Digit Delivery OTP Verification Modal */}
+      {otpOrder && <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/70 p-4">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const clean = otpInput.replace(/\D/g, "").slice(0, 4);
+              if (clean.length !== 4) {
+                setOtpError("Customer ke app se 4-digit numeric OTP enter karein.");
+                return;
+              }
+              setOtpBusy(true);
+              await advanceStage(otpOrder.id, "Delivered", otpCodMode || undefined, clean);
+              setOtpBusy(false);
+            }}
+            className="relative w-full max-w-sm rounded-2xl border border-emerald-300 bg-white p-6 text-stone-900 shadow-2xl"
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setOtpOrder(null);
+                setOtpInput("");
+                setOtpError("");
+              }}
+              className="absolute top-4 right-4 rounded p-1 text-stone-500 hover:bg-stone-100"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <div className="flex items-center gap-2 text-emerald-700">
+              <KeyRound className="h-5 w-5" />
+              <span className="font-mono text-xs font-bold uppercase">Verify Delivery OTP</span>
+            </div>
+            <h3 className="mt-1 font-display text-xl font-bold">
+              Order {otpOrder.orderNumber}
+            </h3>
+            <p className="mt-1 text-xs text-stone-600">
+              Customer ({otpOrder.customerName}) ke Orders screen se <strong>4-digit Delivery OTP</strong> lekar neeche enter karein.
+              {otpCodMode ? ` Payment mode: COD (${otpCodMode}).` : ""}
+            </p>
+            {otpError && (
+              <div className="mt-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+                {otpError}
+              </div>
+            )}
+            <input
+              type="text"
+              inputMode="numeric"
+              autoFocus
+              maxLength={4}
+              value={otpInput}
+              onChange={(e) => {
+                setOtpInput(e.target.value.replace(/\D/g, "").slice(0, 4));
+                setOtpError("");
+              }}
+              placeholder="0000"
+              className="mt-4 w-full rounded-xl border-2 border-emerald-500/70 bg-stone-50 px-4 py-3 text-center font-mono text-2xl font-extrabold tracking-[0.45em] text-stone-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20"
+            />
+            <button
+              type="submit"
+              disabled={otpBusy || otpInput.length !== 4}
+              className="mt-4 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-800 disabled:opacity-50"
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              <span>{otpBusy ? "Verifying OTP..." : "Confirm & Mark Delivered"}</span>
+            </button>
+          </form>
         </div>}
 
       {

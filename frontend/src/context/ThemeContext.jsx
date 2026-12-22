@@ -6,56 +6,169 @@ function getFestivalStyleTokens(theme) {
   const tone = theme.accentTone || "amber";
   if (tone === "christmas" || theme.presetKey === "christmas") {
     return {
-      primaryBtn: "btn-3d-bevel bg-gradient-to-b from-red-500 via-red-600 to-red-700 text-white border border-red-400/50 border-b-4 border-b-red-950 rounded-2xl",
-      secondaryBtn: "btn-3d-bevel bg-gradient-to-b from-emerald-600 to-emerald-800 text-white border border-emerald-400/40 border-b-4 border-b-emerald-950 hover:from-emerald-500 rounded-2xl",
-      cardFrame: "card-3d-surface border-2 border-emerald-200/90 bg-gradient-to-b from-white to-red-50/30 shadow-[0_14px_30px_-10px_rgba(6,78,59,0.2)] ring-1 ring-red-100 dark:border-emerald-800 dark:from-stone-900 dark:to-emerald-950/30",
-      heroBackdrop: "bg-gradient-to-br from-emerald-950 via-red-950 to-stone-950 text-white ring-2 ring-emerald-400/30 shadow-[0_24px_48px_-16px_rgba(6,78,59,0.5)]",
-      bannerBar: "border-b border-red-400/30 bg-gradient-to-r from-red-800 via-emerald-800 to-red-800 text-white",
-      badgeChip: "bg-red-100 text-red-800 border border-red-300 shadow-xs dark:bg-red-950 dark:text-red-200",
-      dishSurface: "card-3d-surface rounded-3xl border-2 border-emerald-200/90 border-b-4 border-b-emerald-300 bg-gradient-to-b from-white via-white to-emerald-50/50 shadow-[0_16px_32px_-12px_rgba(16,185,129,0.24)] dark:border-emerald-900 dark:border-b-emerald-950 dark:from-stone-900 dark:to-emerald-950/25"
+      pageCanvas: "bg-[#041812] text-emerald-50",
+      primaryBtn:
+        "chuskify-btn-3d rounded-xl border border-emerald-300/35 bg-gradient-to-b from-emerald-500 to-emerald-700 text-white hover:from-emerald-400 hover:to-emerald-600",
+      secondaryBtn:
+        "rounded-xl border border-emerald-400/25 bg-[#0B231C]/90 text-emerald-50 shadow-[0_4px_14px_-4px_rgba(0,0,0,0.45)] transition hover:border-amber-300/50 hover:bg-[#113128]",
+      cardFrame:
+        "card-3d-surface rounded-2xl border border-emerald-500/25 bg-[#0B1F1A]/95 text-emerald-50 shadow-[0_18px_40px_-14px_rgba(0,0,0,0.55)]",
+      heroBackdrop:
+        "bg-[#06231C] text-white ring-1 ring-amber-200/25 shadow-[0_28px_64px_-16px_rgba(0,0,0,0.68)]",
+      bannerBar:
+        "border-b border-amber-300/25 bg-gradient-to-r from-[#041812] via-[#0B3227] to-[#041812] text-amber-100",
+      badgeChip:
+        "border border-amber-300/35 bg-[#102C24] text-amber-200",
+      activeUsersBar:
+        "border border-amber-200/20 bg-gradient-to-r from-[#06231C] via-[#0B241D] to-[#06231C] text-white shadow-[0_18px_40px_-14px_rgba(0,0,0,0.6)]",
+      dishSurface:
+        "card-3d-surface rounded-2xl border border-emerald-500/20 bg-[#0B1F1A] text-emerald-50 shadow-[0_16px_34px_-14px_rgba(0,0,0,0.55)] hover:border-amber-300/40"
+    };
+  }
+  if (tone === "newyear2027" || theme.presetKey === "newyear2027") {
+    return {
+      pageCanvas: "bg-[#06091A] text-amber-50",
+      primaryBtn:
+        "btn-3d-bevel rounded-xl border border-amber-200/70 bg-gradient-to-b from-amber-300 via-amber-400 to-amber-600 font-bold text-[#090D24] hover:from-amber-200 hover:to-amber-500",
+      secondaryBtn:
+        "rounded-xl border border-amber-300/30 bg-[#0D1330]/90 text-amber-50 shadow-[0_6px_16px_-4px_rgba(0,0,0,0.55)] transition hover:border-emerald-300/50 hover:bg-[#141C44]",
+      cardFrame:
+        "card-3d-surface rounded-2xl border border-amber-300/25 bg-[#0C122B]/95 text-amber-50 shadow-[0_20px_44px_-14px_rgba(0,0,0,0.65)]",
+      heroBackdrop:
+        "bg-[#090F28] text-white ring-1 ring-amber-300/35 shadow-[0_28px_64px_-16px_rgba(0,0,0,0.72)]",
+      bannerBar:
+        "border-b border-amber-300/30 bg-gradient-to-r from-[#070B1E] via-[#1B2250] to-[#070B1E] text-amber-100",
+      badgeChip:
+        "border border-amber-300/40 bg-[#141B40] text-amber-200",
+      activeUsersBar:
+        "border border-amber-300/25 bg-gradient-to-r from-[#0A0F26] via-[#131B42] to-[#0A0F26] text-white shadow-[0_18px_40px_-14px_rgba(0,0,0,0.65)]",
+      dishSurface:
+        "card-3d-surface rounded-2xl border border-amber-300/20 bg-[#0C122B] text-amber-50 shadow-[0_16px_34px_-14px_rgba(0,0,0,0.6)] hover:border-amber-300/50"
     };
   }
   if (variant === "royal-bevel" || tone === "saffron") {
     return {
-      primaryBtn: "btn-3d-bevel bg-gradient-to-b from-amber-400 via-amber-500 to-orange-600 text-stone-950 font-bold border border-amber-200/70 border-b-4 border-b-amber-900 rounded-xl",
-      secondaryBtn: "btn-3d-bevel bg-gradient-to-b from-stone-800 to-stone-950 text-amber-300 border border-amber-500/30 border-b-4 border-b-black hover:from-stone-700 rounded-xl",
-      cardFrame: "card-3d-surface border-2 border-amber-300/80 bg-gradient-to-b from-white to-amber-50/40 shadow-[0_16px_32px_-12px_rgba(217,119,6,0.24)] dark:border-amber-700 dark:from-stone-900 dark:to-stone-950",
-      heroBackdrop: "bg-gradient-to-br from-amber-950 via-stone-900 to-orange-950 text-amber-50 ring-2 ring-amber-400/30 shadow-[0_24px_48px_-16px_rgba(180,83,9,0.45)]",
-      bannerBar: "border-b border-amber-400/30 bg-gradient-to-r from-amber-700 via-orange-600 to-amber-700 text-white",
-      badgeChip: "bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-950 dark:text-amber-200",
-      dishSurface: "card-3d-surface rounded-2xl border-2 border-amber-200 border-b-4 border-b-amber-400 bg-gradient-to-b from-white to-amber-50/60 shadow-[0_14px_28px_-10px_rgba(180,83,9,0.22)] dark:border-amber-800 dark:border-b-amber-950 dark:from-stone-900 dark:to-stone-950"
+      pageCanvas: "bg-[#120D08] text-amber-50",
+      primaryBtn:
+        "btn-3d-bevel rounded-xl border border-amber-200/60 bg-gradient-to-b from-amber-400 via-amber-500 to-orange-600 font-bold text-stone-950",
+      secondaryBtn:
+        "rounded-xl border border-amber-500/30 bg-stone-900/90 text-amber-100 transition hover:border-amber-400/60 hover:bg-stone-800",
+      cardFrame:
+        "card-3d-surface rounded-2xl border border-amber-500/25 bg-[#1C140C] text-amber-50 shadow-[0_18px_36px_-14px_rgba(0,0,0,0.5)]",
+      heroBackdrop:
+        "bg-[#1C1208] text-amber-50 ring-1 ring-amber-400/30 shadow-[0_24px_52px_-16px_rgba(0,0,0,0.6)]",
+      bannerBar:
+        "border-b border-amber-400/25 bg-gradient-to-r from-[#231507] via-[#78350F] to-[#231507] text-amber-100",
+      badgeChip:
+        "border border-amber-400/35 bg-amber-950/70 text-amber-200",
+      activeUsersBar:
+        "border border-amber-500/25 bg-gradient-to-r from-[#1A120A] via-[#26190C] to-[#1A120A] text-amber-50 shadow-[0_14px_32px_-12px_rgba(0,0,0,0.45)]",
+      dishSurface:
+        "card-3d-surface rounded-2xl border border-amber-500/20 bg-[#1B130C] text-amber-50 shadow-[0_14px_30px_-14px_rgba(0,0,0,0.45)] hover:border-amber-400/45"
     };
   }
   if (variant === "festive-pill" || tone === "magenta") {
     return {
-      primaryBtn: "btn-3d-bevel bg-gradient-to-r from-fuchsia-600 via-pink-600 to-amber-500 text-white border border-pink-300/40 border-b-4 border-b-fuchsia-950 rounded-full",
-      secondaryBtn: "btn-3d-bevel bg-white text-fuchsia-800 border-2 border-fuchsia-400 border-b-4 border-b-fuchsia-600 hover:bg-fuchsia-50 rounded-full dark:bg-stone-900 dark:text-fuchsia-200",
-      cardFrame: "card-3d-surface border-2 border-fuchsia-200 bg-gradient-to-b from-white to-fuchsia-50/30 shadow-[0_14px_30px_-10px_rgba(192,38,211,0.2)] dark:border-fuchsia-900 dark:from-stone-900 dark:to-fuchsia-950/20",
-      heroBackdrop: "bg-gradient-to-br from-fuchsia-900 via-purple-950 to-amber-900 text-white ring-2 ring-fuchsia-400/30 shadow-[0_24px_48px_-16px_rgba(192,38,211,0.45)]",
-      bannerBar: "border-b border-fuchsia-300/30 bg-gradient-to-r from-fuchsia-700 via-pink-600 to-orange-500 text-white",
-      badgeChip: "bg-fuchsia-100 text-fuchsia-900 border border-fuchsia-300 dark:bg-fuchsia-950 dark:text-fuchsia-200",
-      dishSurface: "card-3d-surface rounded-3xl border-2 border-fuchsia-200/80 border-b-4 border-b-fuchsia-300 bg-white shadow-[0_14px_26px_-10px_rgba(217,70,239,0.2)] dark:border-fuchsia-900 dark:border-b-fuchsia-950 dark:bg-stone-900"
+      pageCanvas: "bg-[#FAF6FB] text-stone-900 dark:bg-stone-950 dark:text-stone-100",
+      primaryBtn:
+        "btn-3d-bevel rounded-xl border border-pink-300/40 bg-gradient-to-r from-fuchsia-600 via-pink-600 to-rose-500 text-white",
+      secondaryBtn:
+        "rounded-xl border border-fuchsia-300/80 bg-white text-fuchsia-900 transition hover:bg-fuchsia-50 dark:border-fuchsia-800 dark:bg-stone-900 dark:text-fuchsia-100",
+      cardFrame:
+        "card-3d-surface rounded-2xl border border-fuchsia-200/80 bg-white shadow-[0_14px_30px_-12px_rgba(192,38,211,0.16)] dark:border-fuchsia-900/60 dark:bg-stone-900",
+      heroBackdrop:
+        "bg-[#2D0F38] text-white ring-1 ring-fuchsia-400/25 shadow-[0_24px_48px_-16px_rgba(112,26,117,0.4)]",
+      bannerBar:
+        "border-b border-fuchsia-300/30 bg-gradient-to-r from-fuchsia-800 via-pink-700 to-orange-600 text-white",
+      badgeChip:
+        "border border-fuchsia-300 bg-fuchsia-50 text-fuchsia-900 dark:border-fuchsia-800 dark:bg-fuchsia-950 dark:text-fuchsia-200",
+      activeUsersBar:
+        "border border-fuchsia-200/80 bg-white text-stone-900 shadow-[0_12px_28px_-12px_rgba(192,38,211,0.16)] dark:border-fuchsia-900/60 dark:bg-stone-900 dark:text-white",
+      dishSurface:
+        "card-3d-surface rounded-2xl border border-fuchsia-200/75 bg-white shadow-[0_14px_28px_-14px_rgba(192,38,211,0.18)] hover:border-fuchsia-400 dark:border-fuchsia-900/60 dark:bg-stone-900"
     };
   }
   if (variant === "frost-glass" || tone === "teal") {
     return {
-      primaryBtn: "btn-3d-bevel bg-gradient-to-b from-teal-500 to-cyan-700 text-white border border-cyan-300/40 border-b-4 border-b-cyan-950 backdrop-blur-md rounded-2xl",
-      secondaryBtn: "btn-3d-bevel bg-cyan-50/90 text-cyan-900 border-2 border-cyan-300 border-b-4 border-b-cyan-500 hover:bg-cyan-100 rounded-2xl dark:bg-cyan-950 dark:text-cyan-100",
-      cardFrame: "card-3d-surface border border-cyan-200/80 bg-white/95 backdrop-blur-md shadow-[0_14px_28px_-10px_rgba(8,145,178,0.2)] dark:border-cyan-800 dark:bg-stone-900",
-      heroBackdrop: "bg-gradient-to-br from-slate-900 via-cyan-950 to-teal-900 text-cyan-50 ring-2 ring-cyan-400/30 shadow-[0_24px_48px_-16px_rgba(8,145,178,0.45)]",
-      bannerBar: "border-b border-cyan-400/30 bg-gradient-to-r from-cyan-800 via-teal-700 to-slate-800 text-white",
-      badgeChip: "bg-cyan-100 text-cyan-900 border border-cyan-300 dark:bg-cyan-950 dark:text-cyan-200",
-      dishSurface: "card-3d-surface rounded-2xl border border-cyan-200 border-b-4 border-b-cyan-400 bg-white/95 shadow-[0_14px_26px_-10px_rgba(14,116,144,0.2)] dark:border-cyan-900 dark:border-b-cyan-950 dark:bg-stone-900"
+      pageCanvas: "bg-[#06141A] text-cyan-50",
+      primaryBtn:
+        "btn-3d-bevel rounded-xl border border-cyan-300/35 bg-gradient-to-b from-teal-500 to-cyan-700 text-white",
+      secondaryBtn:
+        "rounded-xl border border-cyan-400/25 bg-[#0C252E]/90 text-cyan-50 transition hover:border-cyan-300/50 hover:bg-[#10323E]",
+      cardFrame:
+        "card-3d-surface rounded-2xl border border-cyan-500/20 bg-[#0A1E26] text-cyan-50 shadow-[0_16px_34px_-14px_rgba(0,0,0,0.5)]",
+      heroBackdrop:
+        "bg-[#071D26] text-cyan-50 ring-1 ring-cyan-400/25 shadow-[0_24px_48px_-16px_rgba(0,0,0,0.55)]",
+      bannerBar:
+        "border-b border-cyan-400/25 bg-gradient-to-r from-[#061C24] via-teal-800 to-[#061C24] text-cyan-100",
+      badgeChip:
+        "border border-cyan-400/30 bg-cyan-950/70 text-cyan-200",
+      activeUsersBar:
+        "border border-cyan-400/20 bg-gradient-to-r from-[#071E26] via-[#0B2A35] to-[#071E26] text-white shadow-[0_16px_32px_-12px_rgba(0,0,0,0.5)]",
+      dishSurface:
+        "card-3d-surface rounded-2xl border border-cyan-500/20 bg-[#0A1E26] text-cyan-50 shadow-[0_14px_28px_-14px_rgba(0,0,0,0.5)] hover:border-cyan-300/40"
+    };
+  }
+  if (tone === "crimson") {
+    return {
+      pageCanvas: "bg-[#FAF6F4] text-stone-900 dark:bg-stone-950 dark:text-stone-100",
+      primaryBtn:
+        "btn-3d-bevel rounded-xl border border-rose-300/40 bg-gradient-to-b from-rose-700 to-rose-900 text-white",
+      secondaryBtn:
+        "rounded-xl border border-stone-300 bg-white text-stone-900 transition hover:border-rose-700 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100",
+      cardFrame:
+        "card-3d-surface rounded-2xl border border-rose-200/75 bg-white shadow-[0_14px_28px_-14px_rgba(136,19,55,0.16)] dark:border-rose-900/50 dark:bg-stone-900",
+      heroBackdrop:
+        "bg-[#260E14] text-rose-50 ring-1 ring-rose-400/20 shadow-[0_24px_48px_-16px_rgba(76,5,25,0.45)]",
+      bannerBar:
+        "border-b border-rose-400/25 bg-gradient-to-r from-[#3B0D18] via-[#6B1A2A] to-[#3B0D18] text-rose-100",
+      badgeChip:
+        "border border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200",
+      activeUsersBar:
+        "border border-rose-200/70 bg-white text-stone-900 shadow-[0_12px_26px_-12px_rgba(136,19,55,0.14)] dark:border-rose-900/50 dark:bg-stone-900 dark:text-white",
+      dishSurface:
+        "card-3d-surface rounded-2xl border border-stone-200 bg-white shadow-[0_14px_28px_-14px_rgba(28,25,23,0.16)] hover:border-rose-400 dark:border-stone-800 dark:bg-stone-900"
+    };
+  }
+  if (tone === "emerald") {
+    return {
+      pageCanvas: "bg-[#F5FAF7] text-slate-900 dark:bg-[#041812] dark:text-emerald-50",
+      primaryBtn:
+        "chuskify-btn-3d rounded-xl border border-emerald-300/35 bg-gradient-to-b from-emerald-600 to-emerald-800 text-white",
+      secondaryBtn:
+        "rounded-xl border border-emerald-300/80 bg-white text-emerald-950 transition hover:bg-emerald-50 dark:border-emerald-700/60 dark:bg-[#0B231C] dark:text-emerald-100",
+      cardFrame:
+        "card-3d-surface rounded-2xl border border-emerald-200/80 bg-white shadow-[0_14px_28px_-14px_rgba(5,150,105,0.16)] dark:border-emerald-800/60 dark:bg-[#0B1F1A]",
+      heroBackdrop:
+        "bg-[#06231C] text-white ring-1 ring-emerald-400/25 shadow-[0_24px_48px_-16px_rgba(6,35,28,0.45)]",
+      bannerBar:
+        "border-b border-emerald-400/25 bg-gradient-to-r from-[#06231C] via-[#0E3F31] to-[#06231C] text-emerald-100",
+      badgeChip:
+        "border border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200",
+      activeUsersBar:
+        "border border-emerald-200/80 bg-white text-slate-900 shadow-[0_12px_28px_-12px_rgba(5,150,105,0.14)] dark:border-emerald-800/50 dark:bg-[#0B1F1A] dark:text-white",
+      dishSurface:
+        "card-3d-surface rounded-2xl border border-emerald-200/75 bg-white shadow-[0_14px_28px_-14px_rgba(5,150,105,0.15)] hover:border-emerald-400 dark:border-emerald-800/50 dark:bg-[#0B1F1A]"
     };
   }
   return {
-    primaryBtn: "btn-3d-bevel bg-gradient-to-b from-stone-800 to-stone-950 text-white border border-stone-600/40 border-b-4 border-b-black hover:from-amber-700 hover:to-amber-800 hover:border-b-amber-950 rounded-xl dark:from-amber-400 dark:to-amber-500 dark:text-stone-950 dark:border-amber-300 dark:border-b-amber-700",
-    secondaryBtn: "btn-3d-bevel bg-white text-stone-900 border-2 border-stone-300 border-b-4 border-b-stone-400 hover:border-amber-700 rounded-xl dark:bg-stone-900 dark:text-stone-100 dark:border-stone-700 dark:border-b-stone-950",
-    cardFrame: "card-3d-surface border border-stone-200 bg-white shadow-[0_12px_26px_-12px_rgba(28,25,23,0.18)] dark:border-stone-800 dark:bg-stone-900",
-    heroBackdrop: "bg-gradient-to-br from-stone-900 via-amber-950 to-stone-950 text-amber-50 shadow-[0_24px_48px_-16px_rgba(28,25,23,0.45)]",
-    bannerBar: "border-b border-amber-500/20 bg-amber-950 text-amber-100",
-    badgeChip: "bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-950 dark:text-amber-300",
-    dishSurface: "card-3d-surface rounded-2xl border border-stone-200/90 border-b-4 border-b-stone-300 bg-white shadow-[0_14px_28px_-14px_rgba(28,25,23,0.2)] dark:border-stone-800 dark:border-b-stone-950 dark:bg-stone-900"
+    pageCanvas: "bg-[#FAF7F2] text-stone-900 dark:bg-stone-950 dark:text-stone-100",
+    primaryBtn:
+      "chuskify-btn-3d rounded-xl border border-emerald-400/30 bg-gradient-to-b from-emerald-600 to-emerald-800 text-white hover:from-emerald-500 hover:to-emerald-700",
+    secondaryBtn:
+      "rounded-xl border border-stone-300 bg-white text-stone-900 shadow-xs transition hover:border-emerald-600 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100",
+    cardFrame:
+      "card-3d-surface rounded-2xl border border-stone-200 bg-white shadow-[0_12px_26px_-12px_rgba(28,25,23,0.14)] dark:border-stone-800 dark:bg-stone-900",
+    heroBackdrop:
+      "bg-[#06231C] text-white shadow-[0_24px_48px_-16px_rgba(6,35,28,0.42)]",
+    bannerBar:
+      "border-b border-emerald-500/20 bg-[#06231C] text-emerald-100",
+    badgeChip:
+      "border border-amber-300 bg-amber-100 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300",
+    activeUsersBar:
+      "border border-stone-200/90 bg-white text-stone-900 shadow-[0_12px_28px_-14px_rgba(28,25,23,0.14)] dark:border-emerald-900/40 dark:bg-[#0B1F1A] dark:text-white",
+    dishSurface:
+      "card-3d-surface rounded-2xl border border-stone-200/90 bg-white shadow-[0_14px_28px_-14px_rgba(28,25,23,0.14)] hover:border-emerald-400 dark:border-stone-800 dark:bg-stone-900"
   };
 }
 const DEFAULT_SETTINGS = {
@@ -221,7 +334,12 @@ function ThemeProvider({ children }) {
     } else {
       root.classList.remove("dark");
     }
-  }, [safeTheme.surfaceMode]);
+    if (safeTheme.presetKey === "christmas" || safeTheme.accentTone === "christmas") {
+      root.classList.add("theme-christmas");
+    } else {
+      root.classList.remove("theme-christmas");
+    }
+  }, [safeTheme.surfaceMode, safeTheme.presetKey, safeTheme.accentTone]);
   const festivalStyles = getFestivalStyleTokens(safeTheme);
   return <ThemeContext.Provider
     value={{

@@ -27,22 +27,75 @@
     font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   }
 
-  /* Guarantee crisp text contrast across dark/Christmas themes for all form controls */
-  input,
-  select,
-  textarea {
+  /* Guarantee crisp text contrast across light, dark, and Christmas themes */
+  :where(input, select, textarea) {
     color: inherit;
   }
 
-  .dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
-  .dark select,
-  .dark textarea {
-    color: #f5f5f4;
+  .dark :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
+    color-scheme: dark;
   }
 
-  .dark input::placeholder,
-  .dark textarea::placeholder {
-    color: #a8a29e;
+  /* Prevent browser autofill from painting unreadable white-on-white or dark-on-dark text */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill,
+  select:-webkit-autofill {
+    -webkit-text-fill-color: #0f172a;
+    -webkit-box-shadow: 0 0 0 1000px #ffffff inset;
+    transition: background-color 5000s ease-in-out 0s;
+  }
+
+  .dark input:-webkit-autofill,
+  .dark input:-webkit-autofill:hover,
+  .dark input:-webkit-autofill:focus,
+  .dark textarea:-webkit-autofill,
+  .dark select:-webkit-autofill {
+    -webkit-text-fill-color: #f8fafc;
+    -webkit-box-shadow: 0 0 0 1000px #0f241f inset;
+    caret-color: #f8fafc;
+    transition: background-color 5000s ease-in-out 0s;
+  }
+
+  /* Dedicated high-contrast Auth input styling (light & dark/Christmas) */
+  .chuskify-auth-input {
+    background-color: #f8fafc;
+    color: #0f172a;
+    caret-color: #059669;
+  }
+
+  .chuskify-auth-input::placeholder {
+    color: #64748b;
+  }
+
+  .chuskify-auth-input:focus {
+    background-color: #ffffff;
+    color: #0f172a;
+  }
+
+  .dark .chuskify-auth-input {
+    background-color: #0f241f;
+    color: #f8fafc;
+    caret-color: #34d399;
+    border-color: rgba(52, 211, 153, 0.28);
+  }
+
+  .dark .chuskify-auth-input::placeholder {
+    color: rgba(209, 250, 229, 0.5);
+  }
+
+  .dark .chuskify-auth-input:focus {
+    background-color: #132e27;
+    color: #ffffff;
+    border-color: #34d399;
+  }
+
+  /* Match Christmas storefront canvas to the deep pine-emerald Auth theme */
+  html.theme-christmas,
+  html.theme-christmas body {
+    background-color: #041812;
+    color: #f0fdf4;
   }
 }
 

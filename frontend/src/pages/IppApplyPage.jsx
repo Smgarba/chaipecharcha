@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, CheckCircle2, Search, Send } from "lucide-react";
+import { ArrowLeft, CheckCircle2, MailCheck, Search, Send, ShieldCheck } from "lucide-react";
 import { LanguageSelector } from "../components/LanguageSelector.jsx";
 import { StoreFooter } from "../components/StoreFooter.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -36,9 +36,86 @@ function IppApplyPage() {
   const [statusResult, setStatusResult] = useState(null);
   const [statusBusy, setStatusBusy] = useState(false);
 
+  // Brevo Email OTP verification state
+  const [otpCode, setOtpCode] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpBusy, setOtpBusy] = useState(false);
+  const [otpMsg, setOtpMsg] = useState("");
+  const [otpError, setOtpError] = useState("");
+  const [cooldown, setCooldown] = useState(0);
+  const [verifiedEmail, setVerifiedEmail] = useState(
+    user?.email && user?.emailVerified ? String(user.email).trim().toLowerCase() : ""
+  );
+  const [emailVerificationToken, setEmailVerificationToken] = useState("");
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const tmr = setInterval(() => setCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearInterval(tmr);
+  }, [cooldown]);
+
+  const currentEmailLower = String(form.email || "").trim().toLowerCase();
+  const isEmailVerified =
+    Boolean(currentEmailLower) &&
+    (verifiedEmail === currentEmailLower ||
+      (user?.emailVerified && String(user.email || "").trim().toLowerCase() === currentEmailLower));
+
+  const handleSendEmailOtp = async () => {
+    setOtpError("");
+    setOtpMsg("");
+    if (!currentEmailLower || !currentEmailLower.includes("@")) {
+      setOtpError("Pehle valid Email Address enter karein.");
+      return;
+    }
+    setOtpBusy(true);
+    try {
+      const res = await apiRequest("/api/ipp/send-otp", {
+        method: "POST",
+        body: JSON.stringify({ email: currentEmailLower, name: form.fullName || "Creator" })
+      });
+      setOtpSent(true);
+      setCooldown(res.cooldownSeconds || 60);
+      setOtpMsg(`6-digit OTP ${res.maskedEmail || currentEmailLower} par bhej diya gaya hai (${res.expiryMinutes || 5} min valid).`);
+    } catch (err) {
+      setOtpError(err?.message || "OTP bhejne mein error aayi.");
+    } finally {
+      setOtpBusy(false);
+    }
+  };
+
+  const handleVerifyEmailOtp = async () => {
+    setOtpError("");
+    setOtpMsg("");
+    const cleanOtp = otpCode.replace(/\D/g, "").slice(0, 6);
+    if (cleanOtp.length !== 6) {
+      setOtpError("Please enter the 6-digit OTP code from your email.");
+      return;
+    }
+    setOtpBusy(true);
+    try {
+      const res = await apiRequest("/api/ipp/verify-otp", {
+        method: "POST",
+        body: JSON.stringify({ email: currentEmailLower, otp: cleanOtp })
+      });
+      setVerifiedEmail(currentEmailLower);
+      setEmailVerificationToken(res.verificationToken || "");
+      setOtpSent(false);
+      setOtpCode("");
+      setOtpMsg("Email successfully verified!");
+    } catch (err) {
+      setOtpError(err?.message || "Incorrect or expired OTP.");
+    } finally {
+      setOtpBusy(false);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    if (!isEmailVerified) {
+      setError("Please verify your registered email address with the 6-digit OTP before submitting.");
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await apiRequest("/api/ipp/apply", {
@@ -46,7 +123,8 @@ function IppApplyPage() {
         body: JSON.stringify({
           ...form,
           followersCount: Number(form.followersCount) || 0,
-          preferredLanguage: language
+          preferredLanguage: language,
+          emailVerificationToken
         })
       });
       setSubmittedApp(res.application);
@@ -130,10 +208,72 @@ function IppApplyPage() {
                 Full Name *
                 <input required type="text" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} className={inputCls} placeholder="Rahul Verma" />
               </label>
-              <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300">
-                Email Address *
-                <input required type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={inputCls} placeholder="you@example.com" />
-              </label>
+              <div className="block text-xs font-semibold text-stone-700 dark:text-stone-300">
+                <label className="block">
+                  Email Address *
+                  <input
+                    required
+                    type="email"
+                    value={form.email}
+                    onChange={(e) => {
+                      setForm({ ...form, email: e.target.value });
+                      setOtpSent(false);
+                      setOtpError("");
+                      setOtpMsg("");
+                    }}
+                    className={inputCls}
+                    placeholder="you@example.com"
+                  />
+                </label>
+                <div className="mt-2 rounded-xl border border-stone-200 bg-stone-50 p-2.5 dark:border-stone-700 dark:bg-stone-950/70">
+                  {isEmailVerified ? (
+                    <p className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                      <ShieldCheck className="h-4 w-4" />
+                      Email verified via OTP
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-stone-600 dark:text-stone-400">
+                          <MailCheck className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" />
+                          Verify email with 6-digit OTP (Brevo)
+                        </span>
+                        <button
+                          type="button"
+                          disabled={otpBusy || cooldown > 0}
+                          onClick={handleSendEmailOtp}
+                          className="rounded-lg bg-amber-700 px-3 py-1 text-[11px] font-bold text-white transition hover:bg-amber-800 disabled:opacity-50"
+                        >
+                          {cooldown > 0 ? `Resend in ${cooldown}s` : otpSent ? "Resend OTP" : "Send OTP"}
+                        </button>
+                      </div>
+                      {otpSent && (
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={6}
+                            value={otpCode}
+                            onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                            placeholder="6-digit OTP"
+                            className="w-36 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 font-mono text-xs font-bold tracking-[0.25em] text-stone-900 outline-none focus:border-emerald-600 dark:border-stone-700 dark:bg-stone-900 dark:text-white"
+                          />
+                          <button
+                            type="button"
+                            disabled={otpBusy || otpCode.length !== 6}
+                            onClick={handleVerifyEmailOtp}
+                            className="rounded-lg bg-emerald-700 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
+                          >
+                            Verify OTP
+                          </button>
+                        </div>
+                      )}
+                      {otpMsg && <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">{otpMsg}</p>}
+                      {otpError && <p className="text-[11px] font-medium text-red-700 dark:text-red-400">{otpError}</p>}
+                    </div>
+                  )}
+                </div>
+              </div>
               <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300">
                 Mobile / WhatsApp Number *
                 <input required type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className={inputCls} placeholder="98260XXXXX" />
@@ -204,11 +344,17 @@ function IppApplyPage() {
 
             <button
               type="submit"
-              disabled={submitting}
-              className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-amber-700 px-6 py-3 text-sm font-bold text-white transition hover:bg-amber-800 disabled:opacity-60 sm:w-auto dark:bg-amber-500 dark:text-stone-950"
+              disabled={submitting || !isEmailVerified}
+              className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-amber-700 px-6 py-3 text-sm font-bold text-white transition hover:bg-amber-800 disabled:opacity-50 sm:w-auto dark:bg-amber-500 dark:text-stone-950"
             >
               <Send className="h-4 w-4" />
-              <span>{submitting ? "Submitting..." : "Submit Partner Application"}</span>
+              <span>
+                {submitting
+                  ? "Submitting..."
+                  : isEmailVerified
+                    ? "Submit Partner Application"
+                    : "Verify Email OTP to Submit"}
+              </span>
             </button>
           </form>
         )}

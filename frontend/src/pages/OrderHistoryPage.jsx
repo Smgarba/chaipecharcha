@@ -9,6 +9,7 @@ import {
   X
 } from "lucide-react";
 import { ChaiProgressBar } from "../components/ChaiProgressBar.jsx";
+import { DeliveryOtpCard } from "../components/DeliveryOtpCard.jsx";
 import { DeliveryPartnerCard } from "../components/DeliveryPartnerCard.jsx";
 import { RejectedPaymentActionBox } from "../components/RejectedPaymentActionBox.jsx";
 import { RetryOrderPaymentModal } from "../components/RetryOrderPaymentModal.jsx";
@@ -420,7 +421,8 @@ function OrderHistoryPage({ onRepeatOrder, onOpenAuth, onOpenRewards }) {
                         </div>
                       ))}
 
-                      <div className="mt-2.5">
+                      <div className="mt-2.5 space-y-2.5">
+                        <DeliveryOtpCard order={ord} compact />
                         <DeliveryPartnerCard order={ord} />
                       </div>
 

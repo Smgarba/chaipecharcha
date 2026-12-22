@@ -31,6 +31,7 @@ import { IppTermsPage } from "./pages/IppTermsPage.jsx";
 import { OrderHistoryPage } from "./pages/OrderHistoryPage.jsx";
 import { RefundPolicyPage } from "./pages/RefundPolicyPage.jsx";
 import { RegistrationsPage } from "./pages/RegistrationsPage.jsx";
+import { TermsAndConditionsPage } from "./pages/TermsAndConditionsPage.jsx";
 function AppShell() {
   const { user, refreshMe, loading: authLoading } = useAuth();
   const { loading: bootstrapLoading, menuItems } = useStoreBootstrap();
@@ -164,6 +165,8 @@ function AppShell() {
         <Route path="/indore/bhawarkuan" element={<AreaSeoLandingPage areaKey="bhawarkuan" />} />
         <Route path="/indore/sarafa" element={<AreaSeoLandingPage areaKey="sarafa" />} />
         <Route path="/refund-policy" element={<RefundPolicyPage />} />
+        <Route path="/terms" element={<TermsAndConditionsPage />} />
+        <Route path="/terms-and-conditions" element={<Navigate to="/terms" replace />} />
         <Route path="/registrations" element={<RegistrationsPage />} />
         <Route path="/influencer-partnership" element={<IppLandingPage />} />
         <Route path="/ipptermsandcondition" element={<IppTermsPage />} />

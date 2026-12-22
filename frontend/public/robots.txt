@@ -1,12 +1,20 @@
 User-agent: *
 Allow: /
+Allow: /menu
 Allow: /community
 Allow: /indore/
 Allow: /orders
+Allow: /terms
 Allow: /refund-policy
+Allow: /registrations
+Allow: /influencer-partnership
+Allow: /ipptermsandcondition
+Allow: /ipp/apply
 Disallow: /admin
 Disallow: /admin/login
 Disallow: /delivery-partner
+Disallow: /ipp/login
+Disallow: /ipp/dashboard
 Disallow: /api/
 
-Sitemap: https://chaipecharcha-kappa.vercel.app/sitemap.xml
+Sitemap: https://chuskify.live/sitemap.xml

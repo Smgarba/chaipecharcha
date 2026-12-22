@@ -1,7 +1,0 @@
-        User-agent: *
-Allow: /
-Disallow: /admin
-Disallow: /kitchen
-Disallow: /api/
-
-Sitemap: https://indoriteanight.vercel.app/sitemap.xml
