@@ -6,6 +6,7 @@ import { apiRequest } from "../services/api.js";
 
 const SESSION_KEY = "cpc_visitor_sid_v1";
 const REF_STORAGE_KEY = "cpc_ipp_ref";
+const ATTRIBUTION_KEY = "cpc_traffic_attr_v1";
 
 function getOrCreateSessionId() {
   try {
@@ -20,11 +21,53 @@ function getOrCreateSessionId() {
   }
 }
 
+function captureAttribution(search) {
+  const params = new URLSearchParams(search);
+  const src = (params.get("src") || "").trim().toLowerCase();
+  const utmSource = (params.get("utm_source") || "").trim().toLowerCase();
+  const utmMedium = (params.get("utm_medium") || "").trim().toLowerCase();
+  const utmCampaign = (params.get("utm_campaign") || "").trim();
+  const refCode = (params.get("ref") || "").trim().toUpperCase();
+  const qr = (params.get("qr") || "").trim();
+  const docRef = typeof document !== "undefined" ? document.referrer || "" : "";
+
+  const hasExplicitParam = Boolean(src || utmSource || utmMedium || refCode || qr);
+
+  if (hasExplicitParam) {
+    const fresh = { source: src, utmSource, utmMedium, utmCampaign, refCode, qr, referrer: docRef };
+    try {
+      window.sessionStorage.setItem(ATTRIBUTION_KEY, JSON.stringify(fresh));
+    } catch {
+      // ignore
+    }
+    return { ...fresh, isLanding: true };
+  }
+
+  try {
+    const saved = window.sessionStorage.getItem(ATTRIBUTION_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      return { ...parsed, isLanding: false };
+    }
+  } catch {
+    // ignore
+  }
+
+  const initial = { source: "", utmSource: "", utmMedium: "", utmCampaign: "", refCode: "", qr: "", referrer: docRef };
+  try {
+    window.sessionStorage.setItem(ATTRIBUTION_KEY, JSON.stringify(initial));
+  } catch {
+    // ignore
+  }
+  return { ...initial, isLanding: true };
+}
+
 function VisitorTracker() {
   const { pathname, search } = useLocation();
   const { user } = useAuth();
   const { location: userLoc } = useUserLocation();
   const lastTrackedRef = useRef("");
+  const landedRef = useRef(false);
 
   // Capture ?ref=CODE and persist for checkout attribution + backend click tracking
   useEffect(() => {
@@ -45,10 +88,14 @@ function VisitorTracker() {
     }).catch(() => {});
   }, [pathname, search]);
 
-  // Lightweight ₹0 live visitor heartbeat (syncs with header location picker / GPS permission)
+  // Lightweight ₹0 live visitor + traffic source heartbeat (QR Scan, Instagram, Direct, Search, etc.)
   useEffect(() => {
     const sessionId = getOrCreateSessionId();
-    const sendPing = () => {
+    const attr = captureAttribution(search);
+    const firstPingLanding = !landedRef.current || attr.isLanding;
+    landedRef.current = true;
+
+    const sendPing = (isLandingFlag = false) => {
       apiRequest("/api/analytics/ping", {
         method: "POST",
         body: JSON.stringify({
@@ -57,14 +104,23 @@ function VisitorTracker() {
           area: userLoc?.area || user?.savedArea || "",
           lat: userLoc?.geoGranted ? userLoc.lat : undefined,
           lng: userLoc?.geoGranted ? userLoc.lng : undefined,
-          geoGranted: Boolean(userLoc?.geoGranted)
+          geoGranted: Boolean(userLoc?.geoGranted),
+          source: attr.source || undefined,
+          utmSource: attr.utmSource || undefined,
+          utmMedium: attr.utmMedium || undefined,
+          utmCampaign: attr.utmCampaign || undefined,
+          refCode: attr.refCode || undefined,
+          qr: attr.qr || undefined,
+          referrer: attr.referrer || undefined,
+          isLanding: isLandingFlag
         })
       }).catch(() => {});
     };
-    sendPing();
-    const timer = window.setInterval(sendPing, 60000);
+
+    sendPing(firstPingLanding);
+    const timer = window.setInterval(() => sendPing(false), 60000);
     return () => window.clearInterval(timer);
-  }, [pathname, user?.savedArea, userLoc?.area, userLoc?.geoGranted, userLoc?.lat, userLoc?.lng]);
+  }, [pathname, search, user?.savedArea, userLoc?.area, userLoc?.geoGranted, userLoc?.lat, userLoc?.lng]);
 
   return null;
 }

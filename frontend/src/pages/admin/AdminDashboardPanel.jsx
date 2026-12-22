@@ -4,6 +4,7 @@ import QRCode from "qrcode";
 import { AdminCampaignPanel } from "../../components/AdminCampaignPanel.jsx";
 import { AdminIppPanel } from "../../components/AdminIppPanel.jsx";
 import { AdminLiveMapPanel } from "../../components/AdminLiveMapPanel.jsx";
+import { AdminTrafficAnalyticsPanel } from "../../components/AdminTrafficAnalyticsPanel.jsx";
 import { AdminNotificationPanel } from "../../components/AdminNotificationPanel.jsx";
 import { AdminRegistrationsPanel } from "../../components/AdminRegistrationsPanel.jsx";
 import { AdminSipAnalyticsSection } from "../../components/AdminSipAnalyticsSection.jsx";
@@ -819,6 +820,7 @@ function AdminDashboardPanel() {
     { id: "support", label: "Support Agents", icon: Headphones, badge: stats.openTickets || void 0 },
     { id: "ipp", label: "Influencer (IPP)", icon: Handshake },
     { id: "live-map", label: "Live Visitors & Map", icon: MapPin },
+    { id: "traffic-sources", label: "Traffic & QR Links", icon: QrCode },
     { id: "notifications", label: "Notifications", icon: Bell },
     { id: "trust-docs", label: "Trust & Udyam Docs", icon: ShieldCheck },
     { id: "night-ops", label: "Outlet Info", icon: Settings }
@@ -3830,6 +3832,7 @@ function AdminDashboardPanel() {
   }
           {tab === "ipp" && <AdminIppPanel />}
           {tab === "live-map" && <AdminLiveMapPanel />}
+          {tab === "traffic-sources" && <AdminTrafficAnalyticsPanel />}
           {tab === "notifications" && <AdminNotificationPanel />}
           {tab === "trust-docs" && <AdminRegistrationsPanel />}
           {tab === "night-ops" && <div className="space-y-6">

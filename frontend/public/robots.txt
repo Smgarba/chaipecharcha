@@ -17,4 +17,4 @@ Disallow: /ipp/login
 Disallow: /ipp/dashboard
 Disallow: /api/
 
-Sitemap: https://chuskify.live/sitemap.xml
+Sitemap: https://www.chuskify.live/sitemap.xml

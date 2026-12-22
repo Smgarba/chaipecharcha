@@ -36,10 +36,15 @@ export default defineConfig(() => {
           const rawSiteUrl = String(
             process.env.VITE_SITE_URL ||
               process.env.VITE_FRONTEND_URL ||
-              process.env.APP_URL ||
-              'https://chuskify.live'
+              'https://www.chuskify.live'
           ).trim();
-          if (fs.existsSync(distDir) && /^https?:\/\//i.test(rawSiteUrl) && !rawSiteUrl.includes('MY_APP_URL')) {
+          if (
+            fs.existsSync(distDir) &&
+            /^https?:\/\//i.test(rawSiteUrl) &&
+            !rawSiteUrl.includes('MY_APP_URL') &&
+            !rawSiteUrl.includes('onrender.com') &&
+            !rawSiteUrl.includes('chaipecharcha-backend')
+          ) {
             const siteUrl = rawSiteUrl.replace(/\/+$/, '');
             for (const fileName of ['robots.txt', 'sitemap.xml']) {
               const targetFile = path.join(distDir, fileName);
@@ -47,7 +52,8 @@ export default defineConfig(() => {
                 const content = fs.readFileSync(targetFile, 'utf8');
                 const updated = content
                   .replace(/https:\/\/chaipecharcha-kappa\.vercel\.app/g, siteUrl)
-                  .replace(/https:\/\/chuskify\.live/g, siteUrl);
+                  .replace(/https:\/\/chaipecharcha-backend\.onrender\.com/g, siteUrl)
+                  .replace(/https:\/\/(?:www\.)?chuskify\.live/g, siteUrl);
                 fs.writeFileSync(targetFile, updated, 'utf8');
               }
             }
