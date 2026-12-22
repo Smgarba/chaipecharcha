@@ -3144,13 +3144,13 @@ function AdminDashboardPanel() {
       setAgentUsername("");
       setAgentPhone("");
       await loadOverview();
-      notify(`Hired Support Agent (${agentUsername}@chuskify.in)`);
+      notify(`Hired Support Agent (${agentUsername}@chuskify.live)`);
     }}
     className="grid gap-3 rounded-2xl border border-stone-200 bg-white p-5 sm:grid-cols-5 dark:border-stone-800 dark:bg-stone-900"
   >
                 <div className="sm:col-span-5 flex items-center gap-2 text-xs font-bold uppercase text-stone-500">
                   <UserPlus className="h-4 w-4 text-amber-700" />
-                  Hire / Create Support Agent ID (@chuskify.in)
+                  Hire / Create Support Agent ID (@chuskify.live)
                 </div>
                 <input
     type="text"

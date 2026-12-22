@@ -1108,7 +1108,7 @@ export function parseHeySipCommand(rawText, ctx = {}) {
 
   if (/\b(contact|phone|number|helpline|support|whatsapp|call|email|संपर्क)\b/.test(norm)) {
     const phone = storeSettings?.supportPhone || storeSettings?.upiPayeePhone || "";
-    const email = storeSettings?.supportEmail || "support@chuskify.in";
+    const email = storeSettings?.supportEmail || "support@chuskify.live";
     return {
       intent: "contact_info",
       reply: `Aap right corner mein Support & FAQ button se live chat kar sakte hain${phone ? `, phone: ${phone}` : ""}, ya email karein: ${email}.`,

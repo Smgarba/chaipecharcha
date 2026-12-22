@@ -116,7 +116,7 @@ function CommunityAndIdeasHub({
   const [selectedAgreementId, setSelectedAgreementId] = useState(null);
   const [editingSplits, setEditingSplits] = useState([]);
   const [agreementEditNote, setAgreementEditNote] = useState("");
-  const [dmTarget, setDmTarget] = useState("ananya@chuskify.in");
+  const [dmTarget, setDmTarget] = useState("ananya@chuskify.live");
   const [dmText, setDmText] = useState("");
   const [challengeSub, setChallengeSub] = useState({});
   const [profileBio, setProfileBio] = useState("");
@@ -681,7 +681,7 @@ function CommunityAndIdeasHub({
     onClick={onOpenAuth}
     className="btn-3d-bevel inline-flex min-h-[44px] w-full shrink-0 items-center justify-center rounded-xl bg-amber-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-amber-800 sm:w-auto"
   >
-              Sign In / Claim @chuskify.in ID
+              Sign In / Claim @chuskify.live ID
             </button> : <button
     type="button"
     onClick={() => {
@@ -1906,7 +1906,7 @@ function CommunityAndIdeasHub({
                     <div>
                       <h2 className="font-display text-2xl font-bold">Discover People &amp; Smart Skill Matching</h2>
                       <p className="text-xs text-stone-500">
-                        Connect across 20 professional domains with verified @chuskify.in builders. You can block or unblock any user anytime.
+                        Connect across 20 professional domains with verified @chuskify.live builders. You can block or unblock any user anytime.
                       </p>
                     </div>
                     <div className="grid gap-4 md:grid-cols-2">
@@ -2248,7 +2248,7 @@ function CommunityAndIdeasHub({
     onClick={onOpenAuth}
     className="mt-4 rounded-xl bg-amber-700 px-5 py-2.5 text-xs font-semibold text-white"
   >
-                          Sign In / Create @chuskify.in ID
+                          Sign In / Create @chuskify.live ID
                         </button>
                       </div> : <div className="grid gap-6 md:grid-cols-2">
                         <form

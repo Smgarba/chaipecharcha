@@ -425,7 +425,7 @@ function Navbar({
                 >
                   <span className="flex items-center gap-3">
                     <User className="h-4 w-4" />
-                    Sign In / Create @chuskify.in ID
+                    Sign In / Create @chuskify.live ID
                   </span>
                   <ChevronRight className="h-4 w-4" />
                 </button>

@@ -173,7 +173,7 @@ function WalletModal({ open, initialTab = "wallet", onClose, onOpenAuth }) {
     }}
     className="btn-3d-bevel rounded-xl bg-amber-700 px-5 py-2.5 text-xs font-semibold text-white hover:bg-amber-800"
   >
-              Sign In / Create @chuskify.in ID
+              Sign In / Create @chuskify.live ID
             </button>
           </div> : <div className="flex-1 space-y-3.5 overflow-x-hidden overflow-y-auto p-3 sm:space-y-4 sm:p-5">
             {

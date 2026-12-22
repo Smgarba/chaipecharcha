@@ -59,7 +59,7 @@ function StoreFooter({ onOpenReferralModal }) {
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-center gap-4 border-t border-stone-800 px-4 pt-4 pb-24 text-center text-[11px] leading-relaxed text-stone-300 lg:pb-5">
-        <span>© {(/* @__PURE__ */ new Date()).getFullYear()} Chuskify · @chuskify.in · Indore, MP</span>
+        <span>© {(/* @__PURE__ */ new Date()).getFullYear()} Chuskify · @chuskify.live · Indore, MP</span>
         <LanguageSelector variant="dark" />
       </div>
     </footer>;
