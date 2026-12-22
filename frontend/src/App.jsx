@@ -33,6 +33,9 @@ import { RefundPolicyPage } from "./pages/RefundPolicyPage.jsx";
 import { RegistrationsPage } from "./pages/RegistrationsPage.jsx";
 import { TermsAndConditionsPage } from "./pages/TermsAndConditionsPage.jsx";
 function AppShell() {
+  const location = useLocation();
+  const isStandalonePartnerRoute =
+    location.pathname.startsWith("/delivery-partner") || location.pathname === "/delivery";
   const { user, refreshMe, loading: authLoading } = useAuth();
   const { loading: bootstrapLoading, menuItems } = useStoreBootstrap();
   const [cart, setCart] = useState([]);
@@ -115,10 +118,10 @@ function AppShell() {
       onOpenOrderSidebar={() => setOrderSidebarOpen(true)}
     />
   );
-  return <div className="min-h-screen bg-[#FAF7F2] pb-24 lg:pb-0 dark:bg-stone-950">
+  return <div className={isStandalonePartnerRoute ? "min-h-screen bg-[#F5F6F8] dark:bg-stone-950" : "min-h-screen bg-[#FAF7F2] pb-24 lg:pb-0 dark:bg-stone-950"}>
       <SeoHead />
-      <VisitorTracker />
-      <Navbar
+      {!isStandalonePartnerRoute && <VisitorTracker />}
+      {!isStandalonePartnerRoute && <Navbar
     cartCount={cartCount}
     searchQuery={searchQuery}
     onSearchChange={setSearchQuery}
@@ -130,7 +133,7 @@ function AppShell() {
     }}
     onOpenStoryCreator={handleOpenStoryCreator}
     onOpenReferral={() => setReferralModalOpen(true)}
-  />
+  />}
 
       <main id="main-content">
       <Routes>
@@ -183,40 +186,45 @@ function AppShell() {
       </Routes>
       </main>
 
-      <OrderStatusSidebar
-    open={orderSidebarOpen}
-    onOpenChange={setOrderSidebarOpen}
-    user={user}
-    onOpenAuth={() => setAuthModalOpen(true)}
-    onOpenRewards={() => {
-      setWalletInitialTab("rewards");
-      setWalletOpen(true);
-    }}
-    onRepeatOrder={handleRepeatOrder}
-    onOrderUpdated={refreshMe}
-  />
-
-      <AuthModal
-    open={authModalOpen}
-    onClose={() => setAuthModalOpen(false)}
-    initialReferralCode={initialReferralCode}
-  />
-      <WalletModal
-    open={walletOpen}
-    initialTab={walletInitialTab}
-    onClose={() => setWalletOpen(false)}
-    onOpenAuth={() => setAuthModalOpen(true)}
-  />
-      <StoryCreatorModal
-    open={storyCreatorOpen}
-    onClose={() => setStoryCreatorOpen(false)}
-  />
-      <ReferralModal
-    open={referralModalOpen}
-    onClose={() => setReferralModalOpen(false)}
-    onOpenAuth={() => setAuthModalOpen(true)}
-  />
-      <PushPermissionPrompt />
+      {!isStandalonePartnerRoute && (
+        <>
+          <OrderStatusSidebar
+            open={orderSidebarOpen}
+            onOpenChange={setOrderSidebarOpen}
+            user={user}
+            onOpenAuth={() => setAuthModalOpen(true)}
+            onOpenRewards={() => {
+              setWalletInitialTab("rewards");
+              setWalletOpen(true);
+            }}
+            onRepeatOrder={handleRepeatOrder}
+            onOrderUpdated={refreshMe}
+          />
+          <AuthModal
+            open={authModalOpen}
+            onClose={() => setAuthModalOpen(false)}
+            initialReferralCode={initialReferralCode}
+          />
+          <WalletModal
+            open={walletOpen}
+            initialTab={walletInitialTab}
+            onClose={() => setWalletOpen(false)}
+            onOpenAuth={() => setAuthModalOpen(true)}
+          />
+          <StoryCreatorModal
+            open={storyCreatorOpen}
+            onClose={() => setStoryCreatorOpen(false)}
+          />
+          <ReferralModal
+            open={referralModalOpen}
+            onClose={() => setReferralModalOpen(false)}
+            onOpenAuth={() => setAuthModalOpen(true)}
+          />
+          <PushPermissionPrompt />
+          <FloatingSupportChat />
+          <LocationPickerModal />
+        </>
+      )}
       <HeySipAssistant
         cart={cart}
         setCart={setCart}
@@ -229,8 +237,6 @@ function AppShell() {
         }}
         onOpenAuth={() => setAuthModalOpen(true)}
       />
-      <FloatingSupportChat />
-      <LocationPickerModal />
     </div>;
 }
 function ScrollToTop() {

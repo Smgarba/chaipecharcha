@@ -1367,27 +1367,36 @@ export function HeySipAssistant({
         </div>
       )}
 
-      {/* 2) DRAGGABLE SIRI ORB */}
+      {/* 2) DRAGGABLE SIRI ORB WITH ACTIVATION HINT */}
       {!open ? (
-        <button
-          type="button"
-          onPointerDown={handleOrbPointerDown}
-          onPointerMove={handleOrbPointerMove}
-          onPointerUp={handleOrbPointerUp}
-          onPointerCancel={handleOrbPointerUp}
-          aria-label="Sip Voice Assistant (drag to move)"
-          title="Sip · 'Hey Sip' boliye ya drag karke kahin bhi rakhein"
-          style={{ touchAction: "none" }}
-          className="group relative flex cursor-grab items-center justify-center rounded-full active:cursor-grabbing focus:outline-none"
-        >
-          <SiriOrbVisual active={micActive || isBusy} speaking={sipState === "speaking"} />
-          {micActive && (
-            <span
-              className="absolute right-0 bottom-0 h-3 w-3 rounded-full border-2 border-white bg-emerald-400 shadow"
-              title="Sip sun raha hai"
-            />
+        <div className={`relative flex flex-col ${alignRight ? "items-end" : "items-start"}`}>
+          {!hudVisible && (
+            <div
+              className="pointer-events-none mb-2 max-w-[205px] rounded-xl border border-emerald-400/35 bg-[#06231C]/95 px-2.5 py-1.5 text-[10.5px] leading-snug font-semibold text-white shadow-[0_8px_24px_-6px_rgba(0,0,0,0.55)] backdrop-blur-md"
+            >
+              <span className="text-emerald-300">Say:</span> &ldquo;Hey Sip&rdquo; to activate voice assistant
+            </div>
           )}
-        </button>
+          <button
+            type="button"
+            onPointerDown={handleOrbPointerDown}
+            onPointerMove={handleOrbPointerMove}
+            onPointerUp={handleOrbPointerUp}
+            onPointerCancel={handleOrbPointerUp}
+            aria-label="Sip Voice Assistant (drag to move)"
+            title="Sip · Say 'Hey Sip' to activate voice assistant"
+            style={{ touchAction: "none" }}
+            className="group relative flex cursor-grab items-center justify-center rounded-full active:cursor-grabbing focus:outline-none"
+          >
+            <SiriOrbVisual active={micActive || isBusy} speaking={sipState === "speaking"} />
+            {micActive && (
+              <span
+                className="absolute right-0 bottom-0 h-3 w-3 rounded-full border-2 border-white bg-emerald-400 shadow"
+                title="Sip sun raha hai"
+              />
+            )}
+          </button>
+        </div>
       ) : (
         /* 3) FULL PANEL */
         <div

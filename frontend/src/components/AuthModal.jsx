@@ -165,6 +165,21 @@ function AuthModal({ open, onClose, initialReferralCode }) {
     return () => clearInterval(timer);
   }, [cooldown]);
 
+  useEffect(() => {
+    if (!open || typeof document === "undefined") return;
+    const prevOverflow = document.body.style.overflow;
+    const prevPaddingRight = document.body.style.paddingRight;
+    const scrollBarWidth = window.innerWidth - document.documentElement.clientWidth;
+    document.body.style.overflow = "hidden";
+    if (scrollBarWidth > 0) {
+      document.body.style.paddingRight = `${scrollBarWidth}px`;
+    }
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.body.style.paddingRight = prevPaddingRight;
+    };
+  }, [open]);
+
   if (!open) return null;
 
   const cleanUsernamePreview = username
@@ -338,14 +353,17 @@ function AuthModal({ open, onClose, initialReferralCode }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#041611]/80 p-3 backdrop-blur-md sm:p-5"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain bg-[#041611]/80 p-3 backdrop-blur-md sm:items-center sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-label="Chuskify Account"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) handleCloseModal();
+      }}
     >
       <SnowfallLayer />
 
-      <div className="relative z-10 grid max-h-[94dvh] w-full max-w-[940px] overflow-hidden rounded-[28px] border border-amber-200/25 bg-white shadow-[0_32px_90px_-16px_rgba(0,0,0,0.65),0_0_0_1px_rgba(16,185,129,0.2)] md:grid-cols-[400px_1fr] dark:border-emerald-800/40 dark:bg-[#0B1714]">
+      <div className="relative z-10 my-auto flex max-h-[calc(100dvh-1.5rem)] w-full max-w-[940px] flex-col overflow-hidden rounded-[28px] border border-amber-200/25 bg-white shadow-[0_32px_90px_-16px_rgba(0,0,0,0.65),0_0_0_1px_rgba(16,185,129,0.2)] sm:max-h-[92dvh] md:grid md:grid-cols-[400px_1fr] md:grid-rows-[minmax(0,1fr)] dark:border-emerald-800/40 dark:bg-[#0B1714]">
         {/* Warm golden holiday hairline along top */}
         <div
           aria-hidden="true"
@@ -426,9 +444,9 @@ function AuthModal({ open, onClose, initialReferralCode }) {
         </aside>
 
         {/* Right Form Panel */}
-        <div className="overflow-y-auto bg-white dark:bg-[#0B1714]">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-white [-webkit-overflow-scrolling:touch] dark:bg-[#0B1714]">
           {/* Mobile 3D Christmas Banner */}
-          <div className="relative flex h-36 items-end overflow-hidden bg-[#06231C] p-5 md:hidden">
+          <div className="relative flex h-32 shrink-0 items-end overflow-hidden bg-[#06231C] p-5 sm:h-36 md:hidden">
             <img
               src="/assets/chuskify/christmas-auth-3d.jpg"
               alt="Chuskify Christmas"
