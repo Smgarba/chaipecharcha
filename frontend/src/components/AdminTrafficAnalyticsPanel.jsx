@@ -10,9 +10,9 @@ import {
   Plus,
   QrCode,
   RefreshCw,
-  Search,
   Share2,
-  Trash2
+  Trash2,
+  UserPlus
 } from "lucide-react";
 import { apiRequest } from "../services/api.js";
 
@@ -59,7 +59,7 @@ export function AdminTrafficAnalyticsPanel() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [baseDomain, setBaseDomain] = useState("https://chuskify.live");
+  const [baseDomain, setBaseDomain] = useState("https://www.chuskify.live");
 
   // Create new referral link form
   const [newName, setNewName] = useState("");
@@ -171,6 +171,7 @@ export function AdminTrafficAnalyticsPanel() {
   const dayWise = data?.dayWise || [];
   const links = data?.links || [];
   const recentEvents = data?.recentEvents || [];
+  const recentRegistrations = data?.recentRegistrations || [];
 
   return (
     <div className="space-y-6">
@@ -223,7 +224,7 @@ export function AdminTrafficAnalyticsPanel() {
       )}
 
       {/* Primary KPI Cards */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <div className="rounded-2xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900">
           <p className="text-[11px] font-medium text-stone-500">Total Visits ({range})</p>
           <p className="mt-1 font-mono text-2xl font-bold tabular-nums">{summary.totalVisits || 0}</p>
@@ -236,6 +237,31 @@ export function AdminTrafficAnalyticsPanel() {
           <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-emerald-700 dark:text-emerald-300">
             {summary.qrScans || 0}
           </p>
+          <p className="text-[10px] text-emerald-800/75 dark:text-emerald-300/75">
+            Hits: {summary.totalQrScanHits || summary.qrScans || 0} · Unique: {summary.uniqueQrScanners || 0}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-teal-200 bg-teal-50/70 p-4 dark:border-teal-900/60 dark:bg-teal-950/30">
+          <p className="flex items-center gap-1 text-[11px] font-semibold text-teal-800 dark:text-teal-300">
+            <UserPlus className="h-3.5 w-3.5" /> QR Registrations
+          </p>
+          <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-teal-700 dark:text-teal-300">
+            {summary.qrRegistrations || 0}
+          </p>
+          <p className="text-[10px] text-teal-800/75 dark:text-teal-300/75">
+            {summary.qrConversionPct || 0}% scan-to-signup
+          </p>
+        </div>
+        <div className="rounded-2xl border border-violet-200 bg-violet-50/70 p-4 dark:border-violet-900/60 dark:bg-violet-950/30">
+          <p className="flex items-center gap-1 text-[11px] font-semibold text-violet-800 dark:text-violet-300">
+            <UserPlus className="h-3.5 w-3.5" /> Total Signups
+          </p>
+          <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-violet-700 dark:text-violet-300">
+            {summary.totalRegistrations || 0}
+          </p>
+          <p className="text-[10px] text-violet-800/75 dark:text-violet-300/75">
+            IG: {summary.instagramRegistrations || 0} · Direct: {summary.directRegistrations || 0}
+          </p>
         </div>
         <div className="rounded-2xl border border-pink-200 bg-pink-50/70 p-4 dark:border-pink-900/60 dark:bg-pink-950/30">
           <p className="flex items-center gap-1 text-[11px] font-semibold text-pink-800 dark:text-pink-300">
@@ -244,25 +270,24 @@ export function AdminTrafficAnalyticsPanel() {
           <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-pink-700 dark:text-pink-300">
             {summary.instagramVisits || 0}
           </p>
+          <p className="text-[10px] text-pink-800/75 dark:text-pink-300/75">
+            Signups: {summary.instagramRegistrations || 0}
+          </p>
         </div>
         <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-4 dark:border-sky-900/60 dark:bg-sky-950/30">
           <p className="flex items-center gap-1 text-[11px] font-semibold text-sky-800 dark:text-sky-300">
-            <Globe className="h-3.5 w-3.5" /> Direct / Website
+            <Globe className="h-3.5 w-3.5" /> Direct / Other
           </p>
           <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-sky-700 dark:text-sky-300">
-            {summary.directVisits || 0}
-          </p>
-        </div>
-        <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-900/60 dark:bg-amber-950/30">
-          <p className="flex items-center gap-1 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
-            <Search className="h-3.5 w-3.5" /> Google / WA / Other
-          </p>
-          <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-amber-700 dark:text-amber-300">
-            {(summary.googleVisits || 0) +
+            {(summary.directVisits || 0) +
+              (summary.googleVisits || 0) +
               (summary.whatsappVisits || 0) +
               (summary.youtubeVisits || 0) +
               (summary.facebookVisits || 0) +
               (summary.referralVisits || 0)}
+          </p>
+          <p className="text-[10px] text-sky-800/75 dark:text-sky-300/75">
+            Direct: {summary.directVisits || 0} · Signups: {(summary.directRegistrations || 0) + (summary.otherRegistrations || 0)}
           </p>
         </div>
       </div>
@@ -270,14 +295,17 @@ export function AdminTrafficAnalyticsPanel() {
       {/* Breakdown Bars + Day-wise Trend */}
       <div className="grid gap-5 lg:grid-cols-12">
         <div className="rounded-2xl border border-stone-200 bg-white p-5 lg:col-span-5 dark:border-stone-800 dark:bg-stone-900">
-          <h2 className="text-sm font-bold">Source Breakdown</h2>
+          <h2 className="text-sm font-bold">Source Breakdown (Visits &amp; Signups)</h2>
           <div className="mt-4 space-y-3">
             {breakdown.map((row) => (
               <div key={row.key} className="space-y-1">
-                <div className="flex items-center justify-between text-xs">
+                <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="font-semibold">{row.label}</span>
                   <span className="font-mono font-bold tabular-nums">
                     {row.count} <span className="text-stone-400">({row.sharePct}%)</span>
+                    <span className="ml-1.5 rounded bg-teal-100 px-1.5 py-0.5 text-[10px] font-semibold text-teal-800 dark:bg-teal-950/60 dark:text-teal-300">
+                      {row.registrations || 0} reg
+                    </span>
                   </span>
                 </div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-stone-100 dark:bg-stone-800">
@@ -349,6 +377,7 @@ export function AdminTrafficAnalyticsPanel() {
             onChange={(e) => setBaseDomain(e.target.value)}
             className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 font-mono text-[11px] dark:border-stone-700 dark:bg-stone-950"
           >
+            <option value="https://www.chuskify.live">https://www.chuskify.live</option>
             <option value="https://chuskify.live">https://chuskify.live</option>
             {typeof window !== "undefined" && (
               <option value={window.location.origin}>{window.location.origin} (Current)</option>
@@ -398,7 +427,8 @@ export function AdminTrafficAnalyticsPanel() {
                 <th className="py-2 pr-3">Campaign / Name</th>
                 <th className="py-2 pr-3">Channel</th>
                 <th className="py-2 pr-3">Tracked Referral Link</th>
-                <th className="py-2 pr-3 text-right">Visits ({range})</th>
+                <th className="py-2 pr-3 text-right">Scans / Visits ({range})</th>
+                <th className="py-2 pr-3 text-right">Registrations</th>
                 <th className="py-2 text-right">Actions</th>
               </tr>
             </thead>
@@ -424,7 +454,13 @@ export function AdminTrafficAnalyticsPanel() {
                     <td className="py-2.5 pr-3 text-right font-mono font-bold tabular-nums">
                       {link.rangeVisits || 0}
                       <span className="block text-[10px] font-normal text-stone-400">
-                        Total: {link.clicks || 0}
+                        Total Hits: {link.totalScans || link.clicks || 0}
+                      </span>
+                    </td>
+                    <td className="py-2.5 pr-3 text-right font-mono font-bold tabular-nums text-teal-700 dark:text-teal-300">
+                      {link.rangeRegistrations || 0}
+                      <span className="block text-[10px] font-normal text-stone-400">
+                        All: {link.totalRegistrations || 0} · {link.conversionPct || 0}%
                       </span>
                     </td>
                     <td className="py-2.5 text-right whitespace-nowrap">
@@ -465,46 +501,91 @@ export function AdminTrafficAnalyticsPanel() {
         </div>
       </div>
 
-      {/* Recent Source Visits */}
-      <div className="rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900">
-        <h2 className="text-sm font-bold">Recent Traffic Visits</h2>
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-stone-200 text-[11px] text-stone-500 dark:border-stone-800">
-              <tr>
-                <th className="py-2 pr-3">Time</th>
-                <th className="py-2 pr-3">Source</th>
-                <th className="py-2 pr-3">Code</th>
-                <th className="py-2 pr-3">Page</th>
-                <th className="py-2">Area / Device</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
-              {recentEvents.length === 0 ? (
+      {/* Recent Traffic Visits + Recent Signups by Source */}
+      <div className="grid gap-5 lg:grid-cols-12">
+        <div className="rounded-2xl border border-stone-200 bg-white p-5 lg:col-span-7 dark:border-stone-800 dark:bg-stone-900">
+          <h2 className="text-sm font-bold">Recent Traffic Visits</h2>
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-stone-200 text-[11px] text-stone-500 dark:border-stone-800">
                 <tr>
-                  <td colSpan={5} className="py-6 text-center text-stone-500">
-                    No tracked source visits yet in this range. Share a referral link or scan a QR code to see live entries!
-                  </td>
+                  <th className="py-2 pr-3">Time</th>
+                  <th className="py-2 pr-3">Source</th>
+                  <th className="py-2 pr-3">Code</th>
+                  <th className="py-2 pr-3">Page</th>
+                  <th className="py-2">Area / Device</th>
                 </tr>
-              ) : (
-                recentEvents.slice(0, 40).map((ev) => (
-                  <tr key={ev.id}>
-                    <td className="whitespace-nowrap py-2 pr-3 font-mono text-[11px] text-stone-500">
-                      {new Date(ev.timestamp).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
+              </thead>
+              <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
+                {recentEvents.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-6 text-center text-stone-500">
+                      No tracked source visits yet in this range. Share a referral link or scan a QR code to see live entries!
                     </td>
-                    <td className="py-2 pr-3">
-                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold text-white ${CHANNEL_COLOR[ev.source] || "bg-stone-600"}`}>
-                        {ev.sourceLabel}
-                      </span>
-                    </td>
-                    <td className="py-2 pr-3 font-mono text-[11px]">{ev.refCode || "—"}</td>
-                    <td className="py-2 pr-3 font-mono text-[11px] text-stone-600 dark:text-stone-300">{ev.path || "/"}</td>
-                    <td className="py-2 text-[11px] text-stone-500">{ev.area || "Indore"} · {ev.device || "Mobile"}</td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                ) : (
+                  recentEvents.slice(0, 40).map((ev) => (
+                    <tr key={ev.id}>
+                      <td className="whitespace-nowrap py-2 pr-3 font-mono text-[11px] text-stone-500">
+                        {new Date(ev.timestamp).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
+                      </td>
+                      <td className="py-2 pr-3">
+                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold text-white ${CHANNEL_COLOR[ev.source] || "bg-stone-600"}`}>
+                          {ev.sourceLabel}
+                        </span>
+                      </td>
+                      <td className="py-2 pr-3 font-mono text-[11px]">{ev.refCode || "—"}</td>
+                      <td className="py-2 pr-3 font-mono text-[11px] text-stone-600 dark:text-stone-300">{ev.path || "/"}</td>
+                      <td className="py-2 text-[11px] text-stone-500">{ev.area || "Indore"} · {ev.device || "Mobile"}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-stone-200 bg-white p-5 lg:col-span-5 dark:border-stone-800 dark:bg-stone-900">
+          <h2 className="flex items-center gap-1.5 text-sm font-bold">
+            <UserPlus className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+            Recent Signups by Source
+          </h2>
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-stone-200 text-[11px] text-stone-500 dark:border-stone-800">
+                <tr>
+                  <th className="py-2 pr-3">User</th>
+                  <th className="py-2 pr-3">Source</th>
+                  <th className="py-2 pr-3">Code</th>
+                  <th className="py-2">Time</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
+                {recentRegistrations.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="py-6 text-center text-stone-500">
+                      No attributed registrations yet in this range.
+                    </td>
+                  </tr>
+                ) : (
+                  recentRegistrations.map((reg) => (
+                    <tr key={reg.id}>
+                      <td className="py-2 pr-3 font-semibold">{reg.userName}</td>
+                      <td className="py-2 pr-3">
+                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold text-white ${CHANNEL_COLOR[reg.source] || "bg-stone-600"}`}>
+                          {reg.sourceLabel}
+                        </span>
+                      </td>
+                      <td className="py-2 pr-3 font-mono text-[11px]">{reg.refCode || "—"}</td>
+                      <td className="whitespace-nowrap py-2 font-mono text-[10.5px] text-stone-500">
+                        {new Date(reg.timestamp).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
 

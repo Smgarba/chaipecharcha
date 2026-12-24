@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { apiRequest, getSocket, setAuthToken } from "../services/api.js";
+import { getStoredTrafficAttribution } from "../components/VisitorTracker.jsx";
 const ADMIN_ROLES = [
   "admin",
   "owner",
@@ -101,7 +102,10 @@ function AuthProvider({ children }) {
     async (payload) => {
       const res = await apiRequest("/api/auth/register", {
         method: "POST",
-        body: JSON.stringify(payload)
+        body: JSON.stringify({
+          ...payload,
+          attribution: getStoredTrafficAttribution()
+        })
       });
       if (res.token && res.user?.emailVerified !== false) {
         setAuthToken(res.token);

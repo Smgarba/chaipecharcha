@@ -21,6 +21,60 @@ function getOrCreateSessionId() {
   }
 }
 
+const ATTR_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+function readSavedAttribution() {
+  try {
+    const rawSession = window.sessionStorage.getItem(ATTRIBUTION_KEY);
+    if (rawSession) {
+      return JSON.parse(rawSession);
+    }
+  } catch {
+    // ignore
+  }
+  try {
+    const rawLocal = window.localStorage.getItem(ATTRIBUTION_KEY);
+    if (rawLocal) {
+      const parsed = JSON.parse(rawLocal);
+      if (!parsed.savedAt || Date.now() - Number(parsed.savedAt) <= ATTR_TTL_MS) {
+        return parsed;
+      }
+      window.localStorage.removeItem(ATTRIBUTION_KEY);
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+function saveAttribution(obj) {
+  const payload = JSON.stringify({ ...obj, savedAt: Date.now() });
+  try {
+    window.sessionStorage.setItem(ATTRIBUTION_KEY, payload);
+  } catch {
+    // ignore
+  }
+  try {
+    window.localStorage.setItem(ATTRIBUTION_KEY, payload);
+  } catch {
+    // ignore
+  }
+}
+
+function getStoredTrafficAttribution() {
+  const saved = readSavedAttribution() || {};
+  return {
+    sessionId: getOrCreateSessionId(),
+    source: saved.source || "",
+    utmSource: saved.utmSource || "",
+    utmMedium: saved.utmMedium || "",
+    utmCampaign: saved.utmCampaign || "",
+    refCode: saved.refCode || "",
+    qr: saved.qr || "",
+    referrer: saved.referrer || ""
+  };
+}
+
 function captureAttribution(search) {
   const params = new URLSearchParams(search);
   const src = (params.get("src") || "").trim().toLowerCase();
@@ -35,30 +89,17 @@ function captureAttribution(search) {
 
   if (hasExplicitParam) {
     const fresh = { source: src, utmSource, utmMedium, utmCampaign, refCode, qr, referrer: docRef };
-    try {
-      window.sessionStorage.setItem(ATTRIBUTION_KEY, JSON.stringify(fresh));
-    } catch {
-      // ignore
-    }
+    saveAttribution(fresh);
     return { ...fresh, isLanding: true };
   }
 
-  try {
-    const saved = window.sessionStorage.getItem(ATTRIBUTION_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      return { ...parsed, isLanding: false };
-    }
-  } catch {
-    // ignore
+  const saved = readSavedAttribution();
+  if (saved) {
+    return { ...saved, isLanding: false };
   }
 
   const initial = { source: "", utmSource: "", utmMedium: "", utmCampaign: "", refCode: "", qr: "", referrer: docRef };
-  try {
-    window.sessionStorage.setItem(ATTRIBUTION_KEY, JSON.stringify(initial));
-  } catch {
-    // ignore
-  }
+  saveAttribution(initial);
   return { ...initial, isLanding: true };
 }
 
@@ -125,4 +166,4 @@ function VisitorTracker() {
   return null;
 }
 
-export { REF_STORAGE_KEY, VisitorTracker };
+export { REF_STORAGE_KEY, VisitorTracker, getStoredTrafficAttribution };
