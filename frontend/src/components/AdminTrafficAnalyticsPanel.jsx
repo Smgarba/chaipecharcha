@@ -78,7 +78,11 @@ export function AdminTrafficAnalyticsPanel() {
       const res = await apiRequest(`/api/admin/analytics/sources?range=${encodeURIComponent(selectedRange)}`);
       setData(res);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load traffic analytics.");
+      if (err?.status === 404) {
+        setError("Traffic & QR Analytics route is not live on the backend yet. Redeploy api.chuskify.live with the latest backend code to enable this section.");
+      } else {
+        setError(err instanceof Error ? err.message : "Could not load traffic analytics.");
+      }
     } finally {
       setLoading(false);
     }

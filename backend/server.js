@@ -558,7 +558,7 @@ async function startServer() {
       instanceId: INSTANCE_ID,
       region: SERVER_REGION,
       draining: isDraining,
-      features: ["notifications", "music-library", "chai-club", "stories-v2", "ipp", "live-map", "brevo-otp"],
+      features: ["notifications", "music-library", "chai-club", "stories-v2", "ipp", "live-map", "traffic-sources", "brevo-otp"],
       dbReady,
       db: getMongoStatus(),
       uptimeSec: Math.round(process.uptime()),
@@ -5122,6 +5122,7 @@ async function startServer() {
           !v.includes("MY_APP_URL") &&
           !v.includes("onrender.com") &&
           !v.includes("chaipecharcha-backend") &&
+          !v.includes("api.chuskify.live") &&
           !v.includes("localhost") &&
           !v.includes("127.0.0.1")
       );

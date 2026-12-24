@@ -43,7 +43,8 @@ export default defineConfig(() => {
             /^https?:\/\//i.test(rawSiteUrl) &&
             !rawSiteUrl.includes('MY_APP_URL') &&
             !rawSiteUrl.includes('onrender.com') &&
-            !rawSiteUrl.includes('chaipecharcha-backend')
+            !rawSiteUrl.includes('chaipecharcha-backend') &&
+            !rawSiteUrl.includes('api.chuskify.live')
           ) {
             const siteUrl = rawSiteUrl.replace(/\/+$/, '');
             for (const fileName of ['robots.txt', 'sitemap.xml']) {
@@ -53,6 +54,7 @@ export default defineConfig(() => {
                 const updated = content
                   .replace(/https:\/\/chaipecharcha-kappa\.vercel\.app/g, siteUrl)
                   .replace(/https:\/\/chaipecharcha-backend\.onrender\.com/g, siteUrl)
+                  .replace(/https:\/\/api\.chuskify\.live/g, siteUrl)
                   .replace(/https:\/\/(?:www\.)?chuskify\.live/g, siteUrl);
                 fs.writeFileSync(targetFile, updated, 'utf8');
               }
