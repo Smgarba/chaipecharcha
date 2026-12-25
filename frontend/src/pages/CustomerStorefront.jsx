@@ -319,7 +319,21 @@ function CustomerStorefront({
     );
   };
   const subtotal = useMemo(() => cart.reduce((acc, l) => acc + l.unitPrice * l.qty, 0), [cart]);
-  const deliveryFee = subtotal === 0 ? 0 : subtotal >= storeSettings.freeDeliveryAbove ? 0 : storeSettings.deliveryFee;
+  const hasActiveFirst20 = Boolean(user?.isFirst20Member && !user?.first20CouponUsed);
+  const first20MinOrder = Number(user?.first20MinOrder || storeSettings?.first20Promo?.minOrderSubtotal || 99);
+  const effectiveMinOrder =
+    appliedCoupon?.freeDelivery || (hasActiveFirst20 && !appliedCoupon && !applyWalletCredit)
+      ? first20MinOrder
+      : storeSettings.minOrderSubtotal;
+  const freeDeliveryByFirst20 =
+    Boolean(appliedCoupon?.freeDelivery) ||
+    (hasActiveFirst20 && !appliedCoupon && !applyWalletCredit && subtotal >= first20MinOrder);
+  const deliveryFee =
+    subtotal === 0
+      ? 0
+      : freeDeliveryByFirst20 || subtotal >= storeSettings.freeDeliveryAbove
+        ? 0
+        : storeSettings.deliveryFee;
   const couponDiscount = appliedCoupon ? appliedCoupon.discount : 0;
   const maxRedeemableCoins = user && user.walletCoins > 0 ? Math.min(50, user.walletCoins, Math.max(0, subtotal - couponDiscount)) : 0;
   const walletCoinsUsed = applyWalletCredit && user ? maxRedeemableCoins : 0;
@@ -351,6 +365,7 @@ function CustomerStorefront({
         code: res.coupon.code,
         discount: res.discountAmount,
         cashbackEarned: res.cashbackCoins ?? res.cashbackEarned ?? 0,
+        freeDelivery: Boolean(res.freeDelivery || res.coupon?.freeDelivery),
         termsAndConditions: res.coupon.termsAndConditions
       });
     } catch (err) {
@@ -367,9 +382,11 @@ function CustomerStorefront({
       onOpenAuth();
       return false;
     }
-    if (subtotal < storeSettings.minOrderSubtotal) {
+    if (subtotal < effectiveMinOrder) {
       setCheckoutError(
-        `Minimum order subtotal is \u20B9${storeSettings.minOrderSubtotal}. Add \u20B9${storeSettings.minOrderSubtotal - subtotal} more.`
+        hasActiveFirst20 || appliedCoupon?.freeDelivery
+          ? `FIRST20 offer ke liye minimum order \u20B9${effectiveMinOrder} hona zaroori hai. \u20B9${effectiveMinOrder - subtotal} aur add karein.`
+          : `Minimum order subtotal is \u20B9${effectiveMinOrder}. Add \u20B9${effectiveMinOrder - subtotal} more.`
       );
       return false;
     }
@@ -852,6 +869,9 @@ function CustomerStorefront({
               </article>;
   })}
         </div>
+        <p className="mt-4 text-right text-xs font-medium text-[#C2B89F]">
+          * +18% GST Applicable
+        </p>
       </section>
 
       <TapriStoriesSection onOpenReferralModal={onOpenReferral} />
@@ -959,8 +979,10 @@ function CustomerStorefront({
             <div className="flex items-center justify-between border-b border-stone-200 px-5 py-4 dark:border-stone-800">
               <div>
                 <h3 className="font-display text-xl font-bold">Your Tapri Bag</h3>
-                <p className="text-xs text-stone-500">
-                  Min Order ₹{storeSettings.minOrderSubtotal} · Free delivery above ₹{storeSettings.freeDeliveryAbove}
+                <p className="text-xs text-[#C2B89F]">
+                  {hasActiveFirst20 || appliedCoupon?.freeDelivery
+                    ? `${user?.assignedCouponCode || appliedCoupon?.code || "FIRST20"} Active · Min Order ₹${effectiveMinOrder} · FREE Delivery`
+                    : `Min Order ₹${effectiveMinOrder} · Free delivery above ₹${storeSettings.freeDeliveryAbove}`}
                 </p>
               </div>
               <button
@@ -1075,6 +1097,7 @@ function CustomerStorefront({
                             <Check className="h-3.5 w-3.5" />
                             {appliedCoupon.code}:{" "}
                             {appliedCoupon.discount > 0 ? `-\u20B9${appliedCoupon.discount} OFF` : ""}
+                            {appliedCoupon.freeDelivery ? "FREE Delivery (Min ₹99)" : ""}
                             {appliedCoupon.cashbackEarned > 0 ? ` +${appliedCoupon.cashbackEarned} Wallet Coins Cashback` : ""}
                           </p>
                           <button
@@ -1319,7 +1342,9 @@ function CustomerStorefront({
                     </div>}
                   <div className="flex justify-between">
                     <span>Delivery Fee</span>
-                    <span className="font-mono tabular-nums">{deliveryFee === 0 ? "FREE" : `\u20B9${deliveryFee}`}</span>
+                    <span className={`font-mono tabular-nums ${freeDeliveryByFirst20 ? "font-bold text-[#F0CA65]" : ""}`}>
+                      {deliveryFee === 0 ? (freeDeliveryByFirst20 ? "FREE (FIRST20)" : "FREE") : `\u20B9${deliveryFee}`}
+                    </span>
                   </div>
                   {tipAmount > 0 && <div className="flex justify-between">
                       <span>Rider Tip</span>

@@ -3094,6 +3094,57 @@ function AdminDashboardPanel() {
                   Add or subtract wallet coins (negative balances settle on next checkout), unblock COD locks, or block/restrict accounts live.
                 </p>
               </div>
+              {data.first20Promo && (
+                <div className="rounded-2xl border border-[#D4AF37]/30 bg-[#121216] p-5 text-[#F5F0E6]">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="text-[11px] font-bold tracking-wider text-[#F0CA65] uppercase">
+                        First 20 Launch Offer ({data.first20Promo.couponCode || "FIRST20"})
+                      </p>
+                      <h2 className="mt-0.5 text-lg font-bold">
+                        {data.first20Promo.claimedCount} / {data.first20Promo.maxUsers} Slots Allotted
+                        {data.first20Promo.isOpen ? " · Active" : " · Completed (Reverted to +10 Coins)"}
+                      </h2>
+                      <p className="text-xs text-[#C2B89F]">
+                        Free Delivery on ₹{data.first20Promo.minOrderSubtotal || 99}+ orders · 1 coupon per email &amp; 1 per mobile · Customer #21+ automatically gets normal rules (+10 Coins).
+                      </p>
+                    </div>
+                    <span className={`rounded-xl px-3 py-1.5 font-mono text-xs font-bold ${data.first20Promo.isOpen ? "bg-[#D4AF37]/20 text-[#F0CA65] ring-1 ring-[#D4AF37]/40" : "bg-stone-800 text-stone-300"}`}>
+                      {data.first20Promo.remainingSlots} left
+                    </span>
+                  </div>
+                  {Array.isArray(data.first20Promo.claims) && data.first20Promo.claims.length > 0 && (
+                    <div className="mt-4 overflow-x-auto rounded-xl border border-[#D4AF37]/20">
+                      <table className="w-full text-left text-[11px]">
+                        <thead className="bg-[#18181D] text-[#C2B89F]">
+                          <tr>
+                            <th className="px-3 py-2">Slot</th>
+                            <th className="px-3 py-2">Customer</th>
+                            <th className="px-3 py-2">Email &amp; Mobile</th>
+                            <th className="px-3 py-2">Coupon</th>
+                            <th className="px-3 py-2">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#D4AF37]/10">
+                          {data.first20Promo.claims.map((cl) => (
+                            <tr key={cl.userId || cl.slotNumber}>
+                              <td className="px-3 py-2 font-mono font-bold text-[#F0CA65]">#{cl.slotNumber}</td>
+                              <td className="px-3 py-2 font-semibold">{cl.fullName || "—"}</td>
+                              <td className="px-3 py-2 font-mono text-[#C2B89F]">{cl.contactEmail || cl.email} · {cl.phone}</td>
+                              <td className="px-3 py-2 font-mono font-bold">{cl.couponCode}</td>
+                              <td className="px-3 py-2">
+                                <span className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${cl.redeemedAt ? "bg-emerald-950 text-emerald-300" : "bg-[#D4AF37]/20 text-[#F0CA65]"}`}>
+                                  {cl.redeemedAt ? "Used" : "Allotted"}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
               <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900">
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-stone-200 bg-stone-50 text-stone-500 dark:border-stone-800 dark:bg-stone-950">
@@ -3117,6 +3168,11 @@ function AdminDashboardPanel() {
                               <span className={u.emailVerified !== false ? "text-emerald-700 font-semibold" : "text-amber-700"}>
                                 {u.emailVerified !== false ? "Email Verified" : "Email Pending"}
                               </span>
+                              {u.isFirst20Member && (
+                                <span className="font-bold text-[#D4AF37]">
+                                  · {u.assignedCouponCode || "FIRST20"} #{u.registrationSlotNumber || "?"} ({u.first20CouponUsed ? "Used" : "Active"})
+                                </span>
+                              )}
                               {u.codBlocked && <span className="font-bold text-red-600">· COD Blocked ({u.codCancelCount || 0} cancels)</span>}
                               {(u.penaltyPoints || 0) > 0 && <span className="text-red-700">· Penalty Pts: {u.penaltyPoints}</span>}
                             </div>

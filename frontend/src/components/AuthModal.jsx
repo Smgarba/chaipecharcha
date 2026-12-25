@@ -20,6 +20,7 @@ import {
   X
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
+import { useStoreBootstrap } from "../context/ThemeContext.jsx";
 import { apiRequest } from "../services/api.js";
 import { ChuskifyWordmark } from "./BrandLogo.jsx";
 
@@ -60,7 +61,11 @@ function saveAuthFlow(state) {
         ? {
             email: String(state.emailStep.email || "").slice(0, 120),
             maskedEmail: String(state.emailStep.maskedEmail || "").slice(0, 120),
-            bonusCoins: Number(state.emailStep.bonusCoins || 10),
+            bonusCoins: Number(state.emailStep.bonusCoins ?? 0),
+            welcomeOfferType: state.emailStep.welcomeOfferType || "COINS_10",
+            assignedCouponCode: state.emailStep.assignedCouponCode || null,
+            first20SlotNumber: state.emailStep.first20SlotNumber || null,
+            first20MinOrder: state.emailStep.first20MinOrder || null,
             emailSent: Boolean(state.emailStep.emailSent),
             expiryMinutes: Number(state.emailStep.expiryMinutes || 5)
           }
@@ -193,6 +198,8 @@ const INPUT_CLASS =
 
 function AuthModal({ open, onClose, initialReferralCode }) {
   const { login, register } = useAuth();
+  const { storeSettings, reloadBootstrap } = useStoreBootstrap();
+  const first20Promo = storeSettings?.first20Promo;
   const initialDraft = useMemo(() => readSavedAuthFlow(), []);
   const [mode, setMode] = useState(() => initialDraft?.mode || "login");
   const [identifier, setIdentifier] = useState(() => initialDraft?.identifier || "");
@@ -357,10 +364,15 @@ function AuthModal({ open, onClose, initialReferralCode }) {
           setEmailStep({
             email: res.emailVerify.email || cleanEmail,
             maskedEmail: res.emailVerify.maskedEmail || cleanEmail,
-            bonusCoins: res.emailVerify.bonusCoins || 10,
+            bonusCoins: Number(res.emailVerify.bonusCoins ?? 0),
+            welcomeOfferType: res.emailVerify.welcomeOfferType || "COINS_10",
+            assignedCouponCode: res.emailVerify.assignedCouponCode || null,
+            first20SlotNumber: res.emailVerify.first20SlotNumber || null,
+            first20MinOrder: res.emailVerify.first20MinOrder || null,
             emailSent: res.emailVerify.emailSent,
             expiryMinutes: Math.max(1, Math.round((res.emailVerify.expirySeconds || 300) / 60))
           });
+          reloadBootstrap?.(true)?.catch?.(() => void 0);
           setOtpCode("");
           setCooldown(res.emailVerify.emailSent ? res.emailVerify.cooldownSeconds || 60 : 0);
           if (res.emailVerify.emailSent) {
@@ -612,12 +624,25 @@ function AuthModal({ open, onClose, initialReferralCode }) {
                 </div>
 
                 <p className="text-sm leading-relaxed text-[#C2B89F]">
-                  Enter the 6-digit code (valid for {emailStep.expiryMinutes} minutes) to activate your account and
-                  unlock{" "}
-                  <strong className="text-[#F0CA65]">
-                    +{emailStep.bonusCoins} Wallet Coins
-                  </strong>
-                  .
+                  {emailStep.welcomeOfferType === "FIRST20_COUPON" ? (
+                    <>
+                      Enter the 6-digit code (valid for {emailStep.expiryMinutes} minutes) to activate your account and
+                      unlock{" "}
+                      <strong className="text-[#F0CA65]">
+                        {emailStep.assignedCouponCode || "FIRST20"} Coupon (Free Delivery on ₹{emailStep.first20MinOrder || 99}+)
+                      </strong>
+                      {emailStep.first20SlotNumber ? ` · Slot #${emailStep.first20SlotNumber}/20` : ""}.
+                    </>
+                  ) : (
+                    <>
+                      Enter the 6-digit code (valid for {emailStep.expiryMinutes} minutes) to activate your account and
+                      unlock{" "}
+                      <strong className="text-[#F0CA65]">
+                        +{emailStep.bonusCoins || 10} Wallet Coins
+                      </strong>
+                      .
+                    </>
+                  )}
                 </p>
 
                 {error && (
@@ -646,7 +671,11 @@ function AuthModal({ open, onClose, initialReferralCode }) {
                     disabled={busy || otpCode.replace(/\D/g, "").length !== 6}
                     className="chuskify-btn-3d flex min-h-[46px] w-full items-center justify-center rounded-xl bg-gradient-to-b from-[#F0CA65] via-[#D4AF37] to-[#B88E22] px-5 py-2.5 text-sm font-bold text-[#09090B] hover:from-[#F6D782] hover:to-[#C99B28] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0D0D10] disabled:opacity-50"
                   >
-                    {busy ? "Verifying OTP..." : `Verify & Claim +${emailStep.bonusCoins} Coins`}
+                    {busy
+                      ? "Verifying OTP..."
+                      : emailStep.welcomeOfferType === "FIRST20_COUPON"
+                        ? `Verify & Activate ${emailStep.assignedCouponCode || "FIRST20"}`
+                        : `Verify & Claim +${emailStep.bonusCoins || 10} Coins`}
                   </button>
                 </form>
 
@@ -677,7 +706,9 @@ function AuthModal({ open, onClose, initialReferralCode }) {
                     {mode === "login"
                       ? "Sign in with your email, username, or @chuskify.live ID."
                       : mode === "register"
-                        ? "Verify your email via OTP to unlock +10 Wallet Coins."
+                        ? first20Promo?.isOpen
+                          ? `First 20 Offer: ${first20Promo.couponCode || "FIRST20"} — Free Delivery on ₹${first20Promo.minOrderSubtotal || 99}+ (${first20Promo.remainingSlots}/${first20Promo.maxUsers} slots left)`
+                          : "Verify your email via OTP to unlock +10 Wallet Coins."
                         : "Enter your account ID and registered mobile to update your password."}
                   </p>
                 </div>
