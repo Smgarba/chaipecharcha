@@ -18,6 +18,7 @@ import {
   Check,
   CheckCircle2,
   ChefHat,
+  CloudUpload,
   Coins,
   Download,
   Edit3,
@@ -41,6 +42,7 @@ import {
   Plus,
   Printer,
   QrCode,
+  RefreshCw,
   Search,
   Send,
   Settings,
@@ -242,9 +244,38 @@ function AdminDashboardPanel() {
   const [orderReplyDraft, setOrderReplyDraft] = useState({});
   const [couponLogFilter, setCouponLogFilter] = useState("ALL");
   const [editingStoryAdmin, setEditingStoryAdmin] = useState(null);
+  const [cloudinaryStatus, setCloudinaryStatus] = useState(null);
+  const [cloudinaryMigrating, setCloudinaryMigrating] = useState(false);
+  const [cloudinaryMessage, setCloudinaryMessage] = useState("");
   const notify = (msg) => {
     setToast(msg);
     setTimeout(() => setToast(""), 3200);
+  };
+  const loadCloudinaryStatus = async () => {
+    try {
+      const res = await apiRequest("/api/admin/cloudinary/status");
+      setCloudinaryStatus(res);
+    } catch {
+      // keep silent if offline
+    }
+  };
+  const handleMigrateAllToCloudinary = async () => {
+    if (cloudinaryMigrating) return;
+    setCloudinaryMigrating(true);
+    setCloudinaryMessage("");
+    try {
+      const res = await apiRequest("/api/admin/cloudinary/migrate-all", { method: "POST" });
+      const msg = `Cloudinary sync done: ${res.uploaded || 0} uploaded, ${res.skipped || 0} skipped${res.failed ? `, ${res.failed} failed` : ""}.`;
+      setCloudinaryMessage(msg);
+      notify(msg);
+      await Promise.all([loadCloudinaryStatus(), loadOverview(), reloadBootstrap()]);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Cloudinary migration failed.";
+      setCloudinaryMessage(msg);
+      notify(msg);
+    } finally {
+      setCloudinaryMigrating(false);
+    }
   };
   const loadOverview = async () => {
     try {
@@ -308,6 +339,7 @@ function AdminDashboardPanel() {
   useEffect(() => {
     if (!isAdmin) return;
     loadOverview();
+    loadCloudinaryStatus();
     const socket = ensureSocketConnected();
     const joinAdminRoom = () => {
       socket.emit("join:admin", { token: getAuthToken() || undefined });
@@ -1551,15 +1583,52 @@ function AdminDashboardPanel() {
                     Create, edit, or delete dishes with descriptions, variants, add-ons, portion size, timing, and pricing.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={openCreateProductModal}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-amber-800"
-                >
-                  <Plus className="h-4 w-4" />
-                  Add New Food Item
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={cloudinaryMigrating}
+                    onClick={handleMigrateAllToCloudinary}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/50 bg-stone-950 px-3.5 py-2.5 text-xs font-bold text-amber-300 shadow-sm hover:border-amber-400 hover:bg-stone-900 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {cloudinaryMigrating ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <CloudUpload className="h-4 w-4" />}
+                    {cloudinaryMigrating ? "Uploading to Cloudinary..." : "Sync All Images to Cloudinary"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={openCreateProductModal}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-amber-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-amber-800"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Add New Food Item
+                  </button>
+                </div>
               </div>
+
+              {cloudinaryStatus && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/35 bg-stone-950/90 px-4 py-3 text-xs text-stone-200">
+                  <div className="space-y-0.5">
+                    <p className="font-bold text-amber-300">
+                      Cloudinary CDN: {cloudinaryStatus.configured ? `Connected (${cloudinaryStatus.cloudName || cloudinaryStatus.folder})` : "Keys Not Set on Backend"}
+                    </p>
+                    <p className="text-[11px] text-stone-400">
+                      {cloudinaryStatus.configured
+                        ? `Uploaded on Cloudinary: ${cloudinaryStatus.migrated ?? 0} • Pending local/inline: ${cloudinaryStatus.pending ?? 0}. All new uploads go straight to Cloudinary automatically.`
+                        : "Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET (or CLOUDINARY_URL) on Render backend env vars. Until then, local images stay active so nothing breaks."}
+                    </p>
+                    {cloudinaryMessage && (
+                      <p className="text-[11px] font-medium text-amber-200">{cloudinaryMessage}</p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={loadCloudinaryStatus}
+                    className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-stone-900 px-2.5 py-1.5 text-[11px] font-semibold text-amber-200 hover:bg-stone-800"
+                  >
+                    <RefreshCw className="h-3 w-3" />
+                    Refresh Status
+                  </button>
+                </div>
+              )}
 
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900">
