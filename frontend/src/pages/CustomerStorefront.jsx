@@ -548,7 +548,7 @@ function CustomerStorefront({
             />
           )}
 
-          <div className={`relative aspect-[16/8] w-full overflow-hidden sm:aspect-[24/9] lg:max-h-[340px] ${isNewYear2027Theme ? "bg-[#090F28]" : "bg-[#06231C]"}`}>
+          <div className={`relative aspect-[16/8] w-full overflow-hidden sm:aspect-[24/9] lg:max-h-[340px] ${isNewYear2027Theme ? "bg-[#090F28]" : "bg-[#0D0D10]"}`}>
             <img
               src={withMediaSize(currentSlidePhoto, 1440, 82)}
               alt={currentSlide.title || "Chuskify featured slide"}
@@ -602,7 +602,7 @@ function CustomerStorefront({
                   type="button"
                   onClick={() => setSlideIdx((p) => (p + 1) % activeSlides.length)}
                   aria-label="Next slide"
-                  className="absolute top-1/2 right-2.5 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-xs transition hover:bg-black/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 sm:right-4 sm:h-11 sm:w-11"
+                  className="absolute top-1/2 right-2.5 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-[#F5F0E6] backdrop-blur-xs transition hover:bg-[#D4AF37] hover:text-[#09090B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37] sm:right-4 sm:h-11 sm:w-11"
                 >
                   <ChevronRight className="h-5 w-5" />
                 </button>
@@ -619,8 +619,8 @@ function CustomerStorefront({
                       <span
                         className={`block h-2 rounded-full transition-all ${
                           idx === slideIdx
-                            ? "w-7 bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]"
-                            : "w-2 bg-white/55 hover:bg-white/90"
+                            ? "w-7 bg-[#D4AF37] shadow-[0_0_10px_rgba(212,175,55,0.75)]"
+                            : "w-2 bg-[#F5F0E6]/45 hover:bg-[#F0CA65]/90"
                         }`}
                       />
                     </button>
@@ -634,29 +634,29 @@ function CustomerStorefront({
         {/* Live Active Users Bar — Directly Below Slider */}
         <div
           className={`mt-3.5 flex flex-wrap items-center justify-between gap-4 rounded-2xl px-4 py-3.5 sm:mt-4 sm:px-6 sm:py-4 ${
-            festivalStyles.activeUsersBar || "border border-stone-200 bg-white text-stone-900 shadow-sm dark:border-stone-800 dark:bg-stone-900 dark:text-white"
+            festivalStyles.activeUsersBar || "border border-[#D4AF37]/25 bg-[#111114] text-[#F5F0E6] shadow-lg"
           }`}
         >
           <div className="flex flex-wrap items-center gap-5 sm:gap-8">
             <div className="flex items-center gap-3.5">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 ring-1 ring-emerald-500/30 dark:text-emerald-300">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#D4AF37]/15 text-[#F0CA65] ring-1 ring-[#D4AF37]/35">
                 <Users className="h-5 w-5" />
               </span>
               <div>
                 <div className="flex items-baseline gap-2">
                   <span
-                    className={`font-mono text-2xl font-extrabold tabular-nums tracking-tight text-emerald-600 transition-transform duration-300 sm:text-3xl dark:text-emerald-300 ${
-                      countFlash ? "scale-105 text-amber-500 dark:text-amber-300" : "scale-100"
+                    className={`font-mono text-2xl font-extrabold tabular-nums tracking-tight text-[#F0CA65] transition-transform duration-300 sm:text-3xl ${
+                      countFlash ? "scale-105 text-[#FFE590]" : "scale-100"
                     }`}
                   >
                     {animatedActiveUsers}+
                   </span>
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-200">
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#D4AF37]">
                     <TrendingUp className="h-3.5 w-3.5" />
                     Online Now
                   </span>
                 </div>
-                <p className="text-xs font-medium opacity-75">
+                <p className="text-xs font-medium text-[#C2B89F]">
                   Active Chuskify users browsing right now
                 </p>
               </div>
@@ -862,7 +862,7 @@ function CustomerStorefront({
     /* Customization Modal */
   }
       {customizingItem && <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/60 p-4 backdrop-blur-xs">
-          <div className="relative w-full max-w-md rounded-2xl border border-stone-200 bg-[#FAF7F2] p-6 shadow-2xl dark:border-stone-800 dark:bg-stone-900">
+          <div className="relative w-full max-w-md rounded-2xl border border-[#D4AF37]/30 bg-[#0E0E12] p-6 text-[#F5F0E6] shadow-2xl">
             <button
     type="button"
     onClick={() => setCustomizingItem(null)}
@@ -955,7 +955,7 @@ function CustomerStorefront({
     /* Slide-Over Cart & Checkout Drawer */
   }
       {cartOpen && <div className="fixed inset-0 z-50 flex justify-end bg-stone-950/60 backdrop-blur-xs">
-          <div className="flex h-full w-full max-w-md flex-col bg-[#FAF7F2] shadow-2xl dark:bg-stone-900">
+          <div className="flex h-full w-full max-w-md flex-col border-l border-[#D4AF37]/25 bg-[#0E0E12] text-[#F5F0E6] shadow-2xl">
             <div className="flex items-center justify-between border-b border-stone-200 px-5 py-4 dark:border-stone-800">
               <div>
                 <h3 className="font-display text-xl font-bold">Your Tapri Bag</h3>

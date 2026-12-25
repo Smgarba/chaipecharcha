@@ -5,19 +5,19 @@ import { LanguageSelector } from "./LanguageSelector.jsx";
 import { SocialMediaIconsBar } from "./SocialMediaIconsBar.jsx";
 
 function StoreFooter({ onOpenReferralModal }) {
-  return <footer className="mt-12 border-t border-stone-200 bg-stone-950 text-stone-300 sm:mt-16 dark:border-stone-800">
+  return <footer className="mt-12 border-t border-[#D4AF37]/20 bg-[#070709] text-[#C2B89F] sm:mt-16">
       <div className="mx-auto grid max-w-7xl grid-cols-2 gap-x-5 gap-y-8 px-4 py-9 sm:gap-8 sm:px-6 sm:py-12 md:grid-cols-4">
         <div className="col-span-2 flex flex-col items-center space-y-3 text-center md:col-span-1 md:items-start md:text-left">
           <div className="flex items-center">
             <ChuskifyWordmark variant="dark" className="h-9 w-auto" />
           </div>
-          <p className="max-w-sm text-xs leading-relaxed text-stone-300">
+          <p className="max-w-sm text-xs leading-relaxed text-[#C2B89F]">
             Sirf Charcha Nahi, Ab Kuch Karna Hai! Late-night kulhad chai &amp; snacks across Indore (10 PM – 4 AM) + Open Idea-to-Execution Hub.
           </p>
           {onOpenReferralModal && <button
     type="button"
     onClick={onOpenReferralModal}
-    className="mt-1 inline-flex min-h-[44px] w-full max-w-xs items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-xs font-bold text-stone-950 shadow-sm transition hover:bg-amber-400 active:scale-[0.98] md:min-h-[38px] md:w-auto"
+    className="mt-1 inline-flex min-h-[44px] w-full max-w-xs items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[#F0CA65] via-[#D4AF37] to-[#B88E22] px-4 py-2.5 text-xs font-bold text-[#09090B] shadow-sm transition hover:from-[#F6D782] hover:to-[#C99B28] active:scale-[0.98] md:min-h-[38px] md:w-auto"
   >
               <Gift className="h-4 w-4 shrink-0" />
               <span>Free Chai Referral (40 Wallet Coins)</span>
@@ -59,7 +59,7 @@ function StoreFooter({ onOpenReferralModal }) {
           </ul>
         </div>
       </div>
-      <div className="flex flex-wrap items-center justify-center gap-4 border-t border-stone-800 px-4 pt-4 pb-24 text-center text-[11px] leading-relaxed text-stone-300 lg:pb-5">
+      <div className="flex flex-wrap items-center justify-center gap-4 border-t border-[#D4AF37]/15 px-4 pt-4 pb-24 text-center text-[11px] leading-relaxed text-[#C2B89F] lg:pb-5">
         <span>© {(/* @__PURE__ */ new Date()).getFullYear()} Chuskify · @chuskify.live · Indore, MP</span>
         <LanguageSelector variant="dark" />
       </div>

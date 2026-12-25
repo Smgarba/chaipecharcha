@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { AuthModal } from "./components/AuthModal.jsx";
+import { AuthModal, readSavedAuthFlow } from "./components/AuthModal.jsx";
 import { BrandedLoader } from "./components/BrandLogo.jsx";
 import { FloatingSupportChat } from "./components/FloatingSupportChat.jsx";
 import { HeySipAssistant } from "./components/HeySipAssistant.jsx";
@@ -42,20 +42,27 @@ function AppShell() {
   const [cartOpen, setCartOpen] = useState(false);
   const [orderSidebarOpen, setOrderSidebarOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(() => {
+    const saved = readSavedAuthFlow();
+    return Boolean(saved?.open);
+  });
   const [initialReferralCode, setInitialReferralCode] = useState("");
   const [walletOpen, setWalletOpen] = useState(false);
   const [walletInitialTab, setWalletInitialTab] = useState("wallet");
   const [storyCreatorOpen, setStoryCreatorOpen] = useState(false);
   const [referralModalOpen, setReferralModalOpen] = useState(false);
   useEffect(() => {
+    if (user) return;
     const params = new URLSearchParams(window.location.search);
     const ref = params.get("ref");
     if (ref && ref.trim()) {
       setInitialReferralCode(ref.trim().toUpperCase());
-      if (!user) {
-        setAuthModalOpen(true);
-      }
+      setAuthModalOpen(true);
+    }
+  }, [user]);
+  useEffect(() => {
+    if (user) {
+      setAuthModalOpen(false);
     }
   }, [user]);
   if (authLoading && bootstrapLoading) {
@@ -118,7 +125,7 @@ function AppShell() {
       onOpenOrderSidebar={() => setOrderSidebarOpen(true)}
     />
   );
-  return <div className={isStandalonePartnerRoute ? "min-h-screen bg-[#F5F6F8] dark:bg-stone-950" : "min-h-screen bg-[#FAF7F2] pb-24 lg:pb-0 dark:bg-stone-950"}>
+  return <div className={isStandalonePartnerRoute ? "min-h-screen bg-[#09090B] text-[#F5F0E6]" : "min-h-screen bg-[#09090B] pb-24 text-[#F5F0E6] lg:pb-0"}>
       <SeoHead />
       {!isStandalonePartnerRoute && <VisitorTracker />}
       {!isStandalonePartnerRoute && <Navbar

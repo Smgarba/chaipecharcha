@@ -152,23 +152,23 @@ function getFestivalStyleTokens(theme) {
     };
   }
   return {
-    pageCanvas: "bg-[#FAF7F2] text-stone-900 dark:bg-stone-950 dark:text-stone-100",
+    pageCanvas: "bg-[#09090B] text-[#F5F0E6]",
     primaryBtn:
-      "chuskify-btn-3d rounded-xl border border-emerald-400/30 bg-gradient-to-b from-emerald-600 to-emerald-800 text-white hover:from-emerald-500 hover:to-emerald-700",
+      "chuskify-btn-3d rounded-xl border border-[#F0CA65]/55 bg-gradient-to-b from-[#F0CA65] via-[#D4AF37] to-[#B88E22] font-bold text-[#09090B] hover:from-[#F6D782] hover:to-[#C99B28]",
     secondaryBtn:
-      "rounded-xl border border-stone-300 bg-white text-stone-900 shadow-xs transition hover:border-emerald-600 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100",
+      "rounded-xl border border-[#D4AF37]/28 bg-[#121216] text-[#F5F0E6] shadow-[0_6px_16px_-6px_rgba(0,0,0,0.6)] transition hover:border-[#D4AF37]/65 hover:bg-[#19191F]",
     cardFrame:
-      "card-3d-surface rounded-2xl border border-stone-200 bg-white shadow-[0_12px_26px_-12px_rgba(28,25,23,0.14)] dark:border-stone-800 dark:bg-stone-900",
+      "card-3d-surface rounded-2xl border border-[#D4AF37]/22 bg-[#111114] text-[#F5F0E6] shadow-[0_18px_38px_-14px_rgba(0,0,0,0.72)]",
     heroBackdrop:
-      "bg-[#06231C] text-white shadow-[0_24px_48px_-16px_rgba(6,35,28,0.42)]",
+      "bg-[#0D0D10] text-[#F5F0E6] ring-1 ring-[#D4AF37]/30 shadow-[0_28px_64px_-16px_rgba(0,0,0,0.8)]",
     bannerBar:
-      "border-b border-emerald-500/20 bg-[#06231C] text-emerald-100",
+      "border-b border-[#D4AF37]/25 bg-gradient-to-r from-[#09090B] via-[#1B170D] to-[#09090B] text-[#F0CA65]",
     badgeChip:
-      "border border-amber-300 bg-amber-100 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300",
+      "border border-[#D4AF37]/35 bg-[#1B170D] text-[#F0CA65]",
     activeUsersBar:
-      "border border-stone-200/90 bg-white text-stone-900 shadow-[0_12px_28px_-14px_rgba(28,25,23,0.14)] dark:border-emerald-900/40 dark:bg-[#0B1F1A] dark:text-white",
+      "border border-[#D4AF37]/22 bg-gradient-to-r from-[#0F0F13] via-[#161410] to-[#0F0F13] text-[#F5F0E6] shadow-[0_16px_34px_-14px_rgba(0,0,0,0.72)]",
     dishSurface:
-      "card-3d-surface rounded-2xl border border-stone-200/90 bg-white shadow-[0_14px_28px_-14px_rgba(28,25,23,0.14)] hover:border-emerald-400 dark:border-stone-800 dark:bg-stone-900"
+      "card-3d-surface rounded-2xl border border-[#D4AF37]/18 bg-[#111114] text-[#F5F0E6] shadow-[0_16px_32px_-14px_rgba(0,0,0,0.68)] hover:border-[#D4AF37]/50"
   };
 }
 const DEFAULT_SETTINGS = {
@@ -188,13 +188,13 @@ const DEFAULT_SETTINGS = {
 };
 const DEFAULT_THEME = {
   presetKey: "default",
-  name: "Indori Tapri Signature",
+  name: "Obsidian Black & Premium Gold",
   taglineBanner: "Hot Kulhad Chai & Late-Night Snacks across Indore (10 PM \u2013 4 AM)",
   greetingText: "Sirf Charcha Nahi, Ab Kuch Karna Hai!",
-  accentTone: "amber",
-  surfaceMode: "warm-paper",
-  buttonVariant: "tapri-3d",
-  motifLabel: "Classic Kulhad"
+  accentTone: "gold",
+  surfaceMode: "night-tapri",
+  buttonVariant: "royal-bevel",
+  motifLabel: "Obsidian Black \xB7 Champagne Gold"
 };
 const ThemeContext = createContext(null);
 function ThemeProvider({ children }) {
@@ -329,10 +329,20 @@ function ThemeProvider({ children }) {
   const safeTheme = festivalTheme || DEFAULT_THEME;
   useEffect(() => {
     const root = document.documentElement;
-    if (safeTheme.surfaceMode === "night-tapri") {
+    const isObsidianGold =
+      !safeTheme.presetKey ||
+      safeTheme.presetKey === "default" ||
+      safeTheme.accentTone === "gold" ||
+      safeTheme.accentTone === "amber";
+    if (safeTheme.surfaceMode === "night-tapri" || isObsidianGold) {
       root.classList.add("dark");
     } else {
       root.classList.remove("dark");
+    }
+    if (isObsidianGold) {
+      root.classList.add("theme-obsidian-gold");
+    } else {
+      root.classList.remove("theme-obsidian-gold");
     }
     if (safeTheme.presetKey === "christmas" || safeTheme.accentTone === "christmas") {
       root.classList.add("theme-christmas");

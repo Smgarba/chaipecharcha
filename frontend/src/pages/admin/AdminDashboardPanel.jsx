@@ -67,10 +67,67 @@ import { useStoreBootstrap } from "../../context/ThemeContext.jsx";
 import { apiRequest, ensureSocketConnected, getAuthToken } from "../../services/api.js";
 import { downloadCsv } from "../../utils/exportReports.js";
 import { playMusicPreview, playOrderChime, stopMusicPreview } from "../../utils/soundAlert.js";
+const ADMIN_TAB_STORAGE_KEY = "cpc_admin_active_tab_v1";
+const VALID_ADMIN_TABS = new Set([
+  "overview",
+  "live-orders",
+  "kds",
+  "menu",
+  "delivery",
+  "coupons",
+  "slider",
+  "theme",
+  "stories-music",
+  "inventory",
+  "finance",
+  "crm-staff",
+  "charcha-mod",
+  "support",
+  "ipp",
+  "live-map",
+  "traffic-sources",
+  "notifications",
+  "trust-docs",
+  "night-ops"
+]);
+
+function readInitialAdminTab() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const urlTab = (params.get("tab") || "").trim();
+    if (VALID_ADMIN_TABS.has(urlTab)) return urlTab;
+  } catch {
+    // ignore
+  }
+  try {
+    const saved = (window.localStorage.getItem(ADMIN_TAB_STORAGE_KEY) || "").trim();
+    if (VALID_ADMIN_TABS.has(saved)) return saved;
+  } catch {
+    // ignore
+  }
+  return "overview";
+}
+
 function AdminDashboardPanel() {
   const { user, loading: authLoading, isAdmin } = useAuth();
   const { reloadBootstrap, setStoreSettings, festivalStyles } = useStoreBootstrap();
-  const [tab, setTab] = useState("overview");
+  const [tab, setTab] = useState(readInitialAdminTab);
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(ADMIN_TAB_STORAGE_KEY, tab);
+    } catch {
+      // ignore
+    }
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.get("tab") !== tab) {
+        url.searchParams.set("tab", tab);
+        window.history.replaceState({}, "", url.toString());
+      }
+    } catch {
+      // ignore
+    }
+  }, [tab]);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -825,40 +882,40 @@ function AdminDashboardPanel() {
     { id: "trust-docs", label: "Trust & Udyam Docs", icon: ShieldCheck },
     { id: "night-ops", label: "Outlet Info", icon: Settings }
   ];
-  return <div className="min-h-screen bg-[#F5F6F8] text-stone-900 dark:bg-stone-950 dark:text-stone-100">
+  return <div className="min-h-screen bg-[#09090B] text-[#F5F0E6]">
       <SeoHead
     title="Admin Operations & KDS | chuskify"
     description="Internal kitchen display, fleet dispatch, and store management console."
     canonicalPath="/admin"
     noIndex
   />
-      {toast && <div className="fixed top-20 right-4 z-50 rounded-xl bg-stone-900 px-4 py-2.5 text-xs font-semibold text-white shadow-lg dark:bg-amber-500 dark:text-stone-950">
+      {toast && <div className="fixed top-20 right-4 z-50 rounded-xl border border-[#F0CA65]/40 bg-gradient-to-r from-[#F0CA65] to-[#D4AF37] px-4 py-2.5 text-xs font-bold text-[#09090B] shadow-lg">
           {toast}
         </div>}
 
       {
-    /* Partner-style White Top Header Bar (Search + Online Fleet Pill + Sound Bell) */
+    /* Obsidian & Gold Top Header Bar */
   }
-      <div className="border-b border-stone-200 bg-white px-4 py-3 sm:px-6 dark:border-stone-800 dark:bg-stone-900">
+      <div className="border-b border-[#D4AF37]/20 bg-[#111114] px-4 py-3 sm:px-6">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-600 text-white shadow-sm">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-b from-[#F0CA65] via-[#D4AF37] to-[#B88E22] text-[#09090B] shadow-sm">
               <ShieldCheck className="h-5 w-5" />
             </span>
             <div>
-              <p className="text-sm font-bold text-stone-900 dark:text-white">CHUSKIFY · Partner Ops</p>
-              <p className="font-mono text-[10px] text-stone-500">{user.email} ({user.role})</p>
+              <p className="text-sm font-bold text-[#F5F0E6]">CHUSKIFY · Partner Ops</p>
+              <p className="font-mono text-[10px] text-[#C2B89F]">{user.email} ({user.role})</p>
             </div>
           </div>
 
           <div className="relative min-w-[240px] flex-1 max-w-md">
-            <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-stone-400" />
+            <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-[#C2B89F]/70" />
             <input
     type="search"
     value={topSearch}
     onChange={(e) => setTopSearch(e.target.value)}
     placeholder="Look for order ID, food item, or customer name..."
-    className="w-full rounded-xl border border-stone-200 bg-stone-50 py-2 pr-3 pl-9 text-xs text-stone-900 focus:border-orange-500 focus:outline-none dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100"
+    className="w-full rounded-xl border border-[#D4AF37]/25 bg-[#09090B] py-2 pr-3 pl-9 text-xs text-[#F5F0E6] placeholder:text-[#C2B89F]/50 focus:border-[#D4AF37] focus:outline-none"
   />
           </div>
 
@@ -895,7 +952,7 @@ function AdminDashboardPanel() {
     /* Crisp White Left Navigation Sidebar */
   }
         <aside className="lg:col-span-2">
-          <div className="flex gap-1 overflow-x-auto rounded-2xl border border-stone-200 bg-white p-2 shadow-2xs lg:flex-col dark:border-stone-800 dark:bg-stone-900">
+          <div className="flex gap-1 overflow-x-auto rounded-2xl border border-[#D4AF37]/20 bg-[#111114] p-2 shadow-2xs lg:flex-col">
             {sidebarNav.map((item) => {
     const Icon = item.icon;
     const active = tab === item.id;
@@ -903,13 +960,13 @@ function AdminDashboardPanel() {
       key={item.id}
       type="button"
       onClick={() => setTab(item.id)}
-      className={`flex shrink-0 items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition ${active ? "bg-orange-50 text-orange-700 ring-1 ring-orange-200 dark:bg-amber-500 dark:text-stone-950" : "text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800"}`}
+      className={`flex shrink-0 items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition ${active ? "bg-gradient-to-r from-[#F0CA65] via-[#D4AF37] to-[#B88E22] font-bold text-[#09090B] shadow-sm" : "text-[#C2B89F] hover:bg-[#1A1A20] hover:text-[#F5F0E6]"}`}
     >
                   <span className="flex items-center gap-2 whitespace-nowrap">
                     <Icon className="h-4 w-4" />
                     {item.label}
                   </span>
-                  {item.badge ? <span className="rounded-md bg-red-600 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                  {item.badge ? <span className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold ${active ? "bg-[#09090B] text-[#F0CA65]" : "bg-red-600 text-white"}`}>
                       {item.badge}
                     </span> : null}
                 </button>;

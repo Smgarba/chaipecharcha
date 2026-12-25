@@ -1,17 +1,33 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+:root {
+  --ch-bg: #09090b;
+  --ch-surface: #111114;
+  --ch-surface-elevated: #17171c;
+  --ch-gold: #d4af37;
+  --ch-gold-light: #f0ca65;
+  --ch-gold-deep: #b88e22;
+  --ch-border-gold: rgba(212, 175, 55, 0.22);
+  --ch-ink: #f5f0e6;
+  --ch-muted: #c2b89f;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
     overflow-x: hidden;
     -webkit-text-size-adjust: 100%;
+    background-color: var(--ch-bg);
+    color: var(--ch-ink);
   }
 
   body {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     overflow-x: hidden;
     -webkit-tap-highlight-color: transparent;
+    background-color: var(--ch-bg);
+    color: var(--ch-ink);
   }
 
   h1, h2, .font-display {
@@ -27,7 +43,7 @@
     font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   }
 
-  /* Guarantee crisp text contrast across light, dark, and Christmas themes */
+  /* Guarantee crisp text contrast across Obsidian Gold dark theme */
   :where(input, select, textarea) {
     color: inherit;
   }
@@ -42,8 +58,9 @@
   input:-webkit-autofill:focus,
   textarea:-webkit-autofill,
   select:-webkit-autofill {
-    -webkit-text-fill-color: #0f172a;
-    -webkit-box-shadow: 0 0 0 1000px #ffffff inset;
+    -webkit-text-fill-color: #f5f0e6;
+    -webkit-box-shadow: 0 0 0 1000px #15151a inset;
+    caret-color: #f0ca65;
     transition: background-color 5000s ease-in-out 0s;
   }
 
@@ -52,46 +69,54 @@
   .dark input:-webkit-autofill:focus,
   .dark textarea:-webkit-autofill,
   .dark select:-webkit-autofill {
-    -webkit-text-fill-color: #f8fafc;
-    -webkit-box-shadow: 0 0 0 1000px #0f241f inset;
-    caret-color: #f8fafc;
+    -webkit-text-fill-color: #f5f0e6;
+    -webkit-box-shadow: 0 0 0 1000px #15151a inset;
+    caret-color: #f0ca65;
     transition: background-color 5000s ease-in-out 0s;
   }
 
-  /* Dedicated high-contrast Auth input styling (light & dark/Christmas) */
+  /* Dedicated high-contrast Auth input styling (Obsidian & Gold) */
   .chuskify-auth-input {
-    background-color: #f8fafc;
-    color: #0f172a;
-    caret-color: #059669;
+    background-color: #141418;
+    color: #f5f0e6;
+    caret-color: #f0ca65;
+    border-color: rgba(212, 175, 55, 0.28);
   }
 
   .chuskify-auth-input::placeholder {
-    color: #64748b;
+    color: rgba(245, 240, 230, 0.42);
   }
 
   .chuskify-auth-input:focus {
-    background-color: #ffffff;
-    color: #0f172a;
+    background-color: #1a1a20;
+    color: #ffffff;
+    border-color: #d4af37;
   }
 
   .dark .chuskify-auth-input {
-    background-color: #0f241f;
-    color: #f8fafc;
-    caret-color: #34d399;
-    border-color: rgba(52, 211, 153, 0.28);
+    background-color: #141418;
+    color: #f5f0e6;
+    caret-color: #f0ca65;
+    border-color: rgba(212, 175, 55, 0.28);
   }
 
   .dark .chuskify-auth-input::placeholder {
-    color: rgba(209, 250, 229, 0.5);
+    color: rgba(245, 240, 230, 0.42);
   }
 
   .dark .chuskify-auth-input:focus {
-    background-color: #132e27;
+    background-color: #1a1a20;
     color: #ffffff;
-    border-color: #34d399;
+    border-color: #f0ca65;
   }
 
-  /* Match Christmas storefront canvas to the deep pine-emerald Auth theme */
+  html.theme-obsidian-gold,
+  html.theme-obsidian-gold body {
+    background-color: #09090b;
+    color: #f5f0e6;
+  }
+
+  /* Keep Christmas storefront option cohesive with dark pine-gold canvas */
   html.theme-christmas,
   html.theme-christmas body {
     background-color: #041812;
@@ -175,7 +200,7 @@
 }
 
 .story-ring-unseen {
-  background: conic-gradient(from 135deg, #f59e0b, #ea580c, #e11d48, #d946ef, #f59e0b);
+  background: conic-gradient(from 135deg, #f0ca65, #d4af37, #b88e22, #f0ca65);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -245,7 +270,7 @@
   position: absolute;
   top: -16px;
   border-radius: 9999px;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0%, rgba(209, 250, 229, 0.45) 65%, transparent 100%);
+  background: radial-gradient(circle, rgba(240, 202, 101, 0.9) 0%, rgba(212, 175, 55, 0.35) 65%, transparent 100%);
   pointer-events: none;
   animation: chuskifySnowFall linear infinite;
 }
@@ -255,18 +280,18 @@
 }
 
 .chuskify-btn-3d {
-  box-shadow: 0 6px 0 -1px rgba(4, 56, 40, 0.92), 0 12px 24px -6px rgba(5, 150, 105, 0.45);
+  box-shadow: 0 5px 0 -1px rgba(102, 74, 14, 0.9), 0 14px 26px -8px rgba(212, 175, 55, 0.38);
   transition: transform 140ms ease, box-shadow 140ms ease, background-color 160ms ease;
 }
 
 .chuskify-btn-3d:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 7px 0 -1px rgba(4, 56, 40, 0.92), 0 16px 28px -6px rgba(5, 150, 105, 0.55);
+  box-shadow: 0 6px 0 -1px rgba(102, 74, 14, 0.95), 0 18px 30px -8px rgba(212, 175, 55, 0.5);
 }
 
 .chuskify-btn-3d:active:not(:disabled) {
   transform: translateY(3px);
-  box-shadow: 0 2px 0 -1px rgba(4, 56, 40, 0.92), 0 4px 10px -2px rgba(5, 150, 105, 0.35);
+  box-shadow: 0 2px 0 -1px rgba(102, 74, 14, 0.9), 0 4px 10px -2px rgba(212, 175, 55, 0.28);
 }
 
 @media (prefers-reduced-motion: reduce) {

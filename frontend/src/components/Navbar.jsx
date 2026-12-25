@@ -77,7 +77,7 @@ function Navbar({
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-stone-200/80 bg-[#FAF7F2]/95 backdrop-blur-md dark:border-stone-800 dark:bg-stone-950/95">
+      <header className="sticky top-0 z-40 border-b border-[#D4AF37]/20 bg-[#09090B]/95 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-3.5 sm:px-6 lg:h-16 lg:gap-8">
           {/* Zone 1: Single-line Brand Wordmark + Location Pill */}
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
@@ -86,18 +86,18 @@ function Navbar({
               aria-label="Chuskify Home"
               className="flex min-w-0 shrink-0 items-center py-1"
             >
-              <ChuskifyWordmark className="h-7 w-auto sm:h-8 lg:h-9" />
+              <ChuskifyWordmark variant="dark" className="h-7 w-auto sm:h-8 lg:h-9" />
             </Link>
             <button
               type="button"
               onClick={openLocationPicker}
               title={`Delivering to ${userLoc.address || userLoc.label || userLoc.area}`}
               aria-label="Change delivery location"
-              className="hidden min-w-0 max-w-[165px] items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-left text-xs font-semibold text-stone-800 transition hover:border-amber-500 sm:inline-flex dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100"
+              className="hidden min-w-0 max-w-[165px] items-center gap-1 rounded-lg border border-[#D4AF37]/25 bg-[#121216] px-2.5 py-1.5 text-left text-xs font-semibold text-[#F5F0E6] transition hover:border-[#D4AF37] sm:inline-flex"
             >
-              <MapPin className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" />
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-[#D4AF37]" />
               <span className="truncate">{userLoc.label || userLoc.area}</span>
-              <ChevronDown className="h-3 w-3 shrink-0 text-stone-400" />
+              <ChevronDown className="h-3 w-3 shrink-0 text-[#C2B89F]" />
             </button>
           </div>
 
@@ -114,8 +114,8 @@ function Navbar({
                   to={item.to}
                   className={`border-b-2 py-1 text-sm font-medium whitespace-nowrap shrink-0 transition-colors ${
                     active
-                      ? "border-amber-700 text-stone-950 dark:border-amber-400 dark:text-white"
-                      : "border-transparent text-stone-600 hover:border-stone-300 hover:text-stone-900 dark:text-stone-300 dark:hover:text-white"
+                      ? "border-[#D4AF37] text-[#F0CA65]"
+                      : "border-transparent text-[#C2B89F] hover:border-[#D4AF37]/40 hover:text-[#F5F0E6]"
                   }`}
                 >
                   {item.label}
@@ -127,8 +127,8 @@ function Navbar({
                 to="/admin"
                 className={`inline-flex items-center gap-1 border-b-2 py-1 text-sm font-semibold whitespace-nowrap shrink-0 transition-colors ${
                   isActive("/admin")
-                    ? "border-amber-700 text-amber-800 dark:border-amber-400 dark:text-amber-300"
-                    : "border-transparent text-amber-800 hover:border-amber-400 dark:text-amber-300"
+                    ? "border-[#D4AF37] text-[#F0CA65]"
+                    : "border-transparent text-[#D4AF37] hover:border-[#D4AF37]/60 hover:text-[#F0CA65]"
                 }`}
               >
                 <ShieldCheck className="h-4 w-4" />
@@ -156,7 +156,7 @@ function Navbar({
                     }
                   }}
                   placeholder="Search chai, poha..."
-                  className="w-full rounded-xl border border-stone-300/90 bg-white py-2 pr-3 pl-9 text-xs text-stone-900 transition focus:border-amber-600 focus:outline-none dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100"
+                  className="w-full rounded-xl border border-[#D4AF37]/22 bg-[#121216] py-2 pr-3 pl-9 text-xs text-[#F5F0E6] placeholder:text-[#C2B89F]/55 transition focus:border-[#D4AF37] focus:outline-none"
                 />
               </div>
             </form>
@@ -166,7 +166,7 @@ function Navbar({
               type="button"
               onClick={() => setMobileSearchOpen((v) => !v)}
               aria-label="Search menu"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-stone-700 transition hover:bg-stone-200/70 xl:hidden dark:text-stone-200 dark:hover:bg-stone-800"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-[#F5F0E6] transition hover:bg-[#1A1A20] xl:hidden"
             >
               {mobileSearchOpen ? (
                 <X className="h-5 w-5" />
@@ -181,9 +181,9 @@ function Navbar({
               onClick={onOpenWallet}
               title="Open Tapri Wallet & UPI"
               aria-label="Tapri Wallet"
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-2.5 font-mono text-xs font-bold text-stone-900 transition hover:border-amber-500 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#D4AF37]/25 bg-[#121216] px-2.5 font-mono text-xs font-bold text-[#F0CA65] transition hover:border-[#D4AF37]"
             >
-              <Coins className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+              <Coins className="h-4 w-4 text-[#D4AF37]" />
               <span className="tabular-nums">{user ? user.walletCoins : 0}</span>
             </button>
 
@@ -196,7 +196,7 @@ function Navbar({
               onClick={onOpenStoryCreator}
               title="Add Chai Story"
               aria-label="Create Chai Story"
-              className="hidden h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-tr from-amber-600 via-orange-500 to-rose-500 text-white shadow-xs transition active:scale-95 lg:inline-flex"
+              className="hidden h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-b from-[#F0CA65] via-[#D4AF37] to-[#B88E22] text-[#09090B] shadow-xs transition active:scale-95 lg:inline-flex"
             >
               <Plus className="h-4 w-4 stroke-[2.5]" />
             </button>
@@ -207,9 +207,9 @@ function Navbar({
                 type="button"
                 onClick={handleBagTap}
                 aria-label="Open Bag"
-                className="hidden h-10 items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3 text-xs font-semibold text-stone-900 transition hover:border-amber-600 lg:inline-flex dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100"
+                className="hidden h-10 items-center gap-1.5 rounded-xl border border-[#D4AF37]/25 bg-[#121216] px-3 text-xs font-semibold text-[#F5F0E6] transition hover:border-[#D4AF37] lg:inline-flex"
               >
-                <ShoppingBag className="h-4 w-4 text-amber-700 dark:text-amber-400" />
+                <ShoppingBag className="h-4 w-4 text-[#D4AF37]" />
                 <span className="tabular-nums">{cartCount}</span>
               </button>
             )}
@@ -219,9 +219,9 @@ function Navbar({
               <div className="hidden items-center gap-1.5 lg:flex">
                 <Link
                   to="/community?tab=footprint"
-                  className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-800 hover:border-stone-400 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#D4AF37]/25 bg-[#121216] px-3 text-xs font-semibold text-[#F5F0E6] hover:border-[#D4AF37]"
                 >
-                  <User className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" />
+                  <User className="h-3.5 w-3.5 text-[#D4AF37]" />
                   <span className="max-w-[110px] truncate">{user.username}</span>
                 </Link>
                 <button
@@ -229,7 +229,7 @@ function Navbar({
                   onClick={() => logout()}
                   title="Sign Out"
                   aria-label="Sign Out"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 text-stone-600 hover:bg-stone-100 dark:border-stone-700 dark:text-stone-300 dark:hover:bg-stone-800"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#D4AF37]/20 text-[#C2B89F] hover:bg-[#1A1A20] hover:text-[#F0CA65]"
                 >
                   <LogOut className="h-4 w-4" />
                 </button>
@@ -250,22 +250,22 @@ function Navbar({
         <button
           type="button"
           onClick={openLocationPicker}
-          className="flex w-full items-center justify-between gap-2 border-t border-stone-200/70 bg-white/80 px-3.5 py-1.5 text-left text-[11px] font-semibold text-stone-800 sm:hidden dark:border-stone-800 dark:bg-stone-900/80 dark:text-stone-100"
+          className="flex w-full items-center justify-between gap-2 border-t border-[#D4AF37]/15 bg-[#0D0D10]/95 px-3.5 py-1.5 text-left text-[11px] font-semibold text-[#F5F0E6] sm:hidden"
         >
           <span className="flex min-w-0 items-center gap-1.5">
-            <MapPin className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" />
-            <span className="text-stone-500 dark:text-stone-400">Location:</span>
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-[#D4AF37]" />
+            <span className="text-[#C2B89F]">Location:</span>
             <span className="truncate">{userLoc.label || userLoc.area}</span>
           </span>
-          <span className="shrink-0 font-bold text-amber-800 dark:text-amber-400">Change</span>
+          <span className="shrink-0 font-bold text-[#F0CA65]">Change</span>
         </button>
 
         {/* Slide-down Mobile / Tablet Search Bar */}
         {mobileSearchOpen && (
-          <div className="border-t border-stone-200/80 bg-[#FAF7F2] px-3.5 py-2.5 xl:hidden dark:border-stone-800 dark:bg-stone-950">
+          <div className="border-t border-[#D4AF37]/20 bg-[#0B0B0F] px-3.5 py-2.5 xl:hidden">
             <form onSubmit={handleSearchSubmit} className="flex gap-2">
               <div className="relative flex-1">
-                <Search className="pointer-events-none absolute top-3 left-3 h-4 w-4 text-stone-400" />
+                <Search className="pointer-events-none absolute top-3 left-3 h-4 w-4 text-[#D4AF37]/70" />
                 <input
                   type="search"
                   autoFocus
@@ -277,12 +277,12 @@ function Navbar({
                     }
                   }}
                   placeholder="Search kulhad chai, bun maska, poha..."
-                  className="h-10 w-full rounded-xl border border-stone-300 bg-white pr-3 pl-9 text-sm text-stone-900 focus:border-amber-600 focus:outline-none dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100"
+                  className="h-10 w-full rounded-xl border border-[#D4AF37]/25 bg-[#141418] pr-3 pl-9 text-sm text-[#F5F0E6] placeholder:text-[#8E8572] focus:border-[#D4AF37] focus:outline-none"
                 />
               </div>
               <button
                 type="submit"
-                className="h-10 rounded-xl bg-stone-900 px-4 text-xs font-semibold text-white dark:bg-amber-500 dark:text-stone-950"
+                className="h-10 rounded-xl bg-gradient-to-r from-[#D4AF37] via-[#F0CA65] to-[#B88E22] px-4 text-xs font-bold text-[#09090B] shadow-sm transition hover:brightness-105"
               >
                 Go
               </button>
@@ -294,7 +294,7 @@ function Navbar({
       {/* Mobile Bottom Thumb-Zone Navigation Bar (< lg) */}
       <nav
         aria-label="Mobile bottom navigation"
-        className="fixed right-0 bottom-0 left-0 z-40 border-t border-stone-200/90 bg-[#FAF7F2]/95 backdrop-blur-md pb-safe lg:hidden dark:border-stone-800 dark:bg-stone-950/95"
+        className="fixed right-0 bottom-0 left-0 z-40 border-t border-[#D4AF37]/20 bg-[#09090B]/95 backdrop-blur-md pb-safe lg:hidden"
       >
         <div className="mx-auto grid h-15 max-w-lg grid-cols-5 items-center">
           <Link
@@ -302,8 +302,8 @@ function Navbar({
             onClick={() => setMoreSheetOpen(false)}
             className={`flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
               isActive("/")
-                ? "text-amber-800 dark:text-amber-400"
-                : "text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100"
+                ? "text-[#F0CA65]"
+                : "text-[#C2B89F] hover:text-[#F5F0E6]"
             }`}
           >
             <Coffee className={`h-5 w-5 ${isActive("/") ? "stroke-[2.4]" : ""}`} />
@@ -315,8 +315,8 @@ function Navbar({
             onClick={() => setMoreSheetOpen(false)}
             className={`flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
               isActive("/community")
-                ? "text-amber-800 dark:text-amber-400"
-                : "text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100"
+                ? "text-[#F0CA65]"
+                : "text-[#C2B89F] hover:text-[#F5F0E6]"
             }`}
           >
             <Sparkles
@@ -332,9 +332,9 @@ function Navbar({
               if (onOpenStoryCreator) onOpenStoryCreator();
             }}
             aria-label="Add Chai Story"
-            className="relative flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-amber-800 transition-transform active:scale-95 dark:text-amber-400"
+            className="relative flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-[#F0CA65] transition-transform active:scale-95"
           >
-            <span className="-mt-4 flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-tr from-amber-600 via-orange-500 to-rose-500 text-white shadow-lg ring-4 ring-[#FAF7F2] dark:ring-stone-950">
+            <span className="-mt-4 flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-b from-[#F0CA65] via-[#D4AF37] to-[#B88E22] text-[#09090B] shadow-lg ring-4 ring-[#09090B]">
               <Plus className="h-6 w-6 stroke-[2.6]" />
             </span>
             <span className="leading-none">Story</span>
@@ -345,8 +345,8 @@ function Navbar({
             onClick={() => setMoreSheetOpen(false)}
             className={`flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
               isActive("/orders")
-                ? "text-amber-800 dark:text-amber-400"
-                : "text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100"
+                ? "text-[#F0CA65]"
+                : "text-[#C2B89F] hover:text-[#F5F0E6]"
             }`}
           >
             <ReceiptText
@@ -360,8 +360,8 @@ function Navbar({
             onClick={() => setMoreSheetOpen(true)}
             className={`flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
               moreSheetOpen
-                ? "text-amber-800 dark:text-amber-400"
-                : "text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100"
+                ? "text-[#F0CA65]"
+                : "text-[#C2B89F] hover:text-[#F5F0E6]"
             }`}
           >
             <MoreHorizontal className="h-5 w-5" />
