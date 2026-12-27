@@ -22,9 +22,12 @@ import {
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { apiRequest } from "../services/api.js";
+import { DeviceSessionsPanel } from "./DeviceSessionsPanel.jsx";
 import { RewardsTabPanel } from "./RewardsTabPanel.jsx";
+import { SUPPORTED_CURRENCY_LOCALES, useDisplayLocale } from "../utils/localeFormat.js";
 function WalletModal({ open, initialTab = "wallet", onClose, onOpenAuth }) {
   const { user, setUser, refreshMe } = useAuth();
+  const { currencyCode, setCurrency, formatDate } = useDisplayLocale();
   const [qrUrl, setQrUrl] = useState("");
   const [copiedUpi, setCopiedUpi] = useState(false);
   const [copiedCard, setCopiedCard] = useState(false);
@@ -620,7 +623,7 @@ function WalletModal({ open, initialTab = "wallet", onClose, onOpenAuth }) {
                       <div className="min-w-0 pr-2">
                         <p className="truncate font-semibold text-stone-800 dark:text-stone-200">{tx.reason}</p>
                         <p className="text-[10px] text-stone-400">
-                          {new Date(tx.at).toLocaleString()}
+                          {formatDate(tx.at)}
                         </p>
                       </div>
                       <span
@@ -631,6 +634,29 @@ function WalletModal({ open, initialTab = "wallet", onClose, onOpenAuth }) {
                     </div>)}
               </div>
             </div>
+
+            <div className="rounded-2xl border border-amber-500/25 bg-stone-950/75 p-3.5 text-stone-200">
+              <p className="text-[11px] font-bold text-amber-300">Display Currency &amp; Date Format</p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {SUPPORTED_CURRENCY_LOCALES.map((loc) => (
+                  <button
+                    key={loc.code}
+                    type="button"
+                    onClick={() => setCurrency(loc.code)}
+                    className={`rounded-lg px-2.5 py-1 text-[10px] font-semibold transition ${
+                      currencyCode === loc.code
+                        ? "bg-amber-500 text-black"
+                        : "border border-stone-700 bg-stone-900 text-stone-300 hover:bg-stone-800"
+                    }`}
+                    title={`Format dates and prices for ${loc.label}`}
+                  >
+                    {loc.code} ({loc.symbol})
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <DeviceSessionsPanel open={open && showDetails} />
                   </>
                 )}
               </div>

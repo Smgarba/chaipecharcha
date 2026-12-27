@@ -98,7 +98,23 @@ function CustomerStorefront({
     reloadBootstrap
   } = useStoreBootstrap();
   const [slideIdx, setSlideIdx] = useState(0);
-  const [selectedCategory, setSelectedCategory] = useState("All");
+  const [selectedCategory, setSelectedCategory] = useState(() => {
+    try {
+      const cat = new URLSearchParams(window.location.search).get("category");
+      return cat && cat.trim() ? cat.trim() : "All";
+    } catch {
+      return "All";
+    }
+  });
+  const [priceFilter, setPriceFilter] = useState(() => {
+    try {
+      const f = (new URLSearchParams(window.location.search).get("filter") || "").toLowerCase();
+      return ["under20", "under50", "under100"].includes(f) ? f : "all";
+    } catch {
+      return "all";
+    }
+  });
+  const [priceSort, setPriceSort] = useState("default");
   const [onlyBestSellers, setOnlyBestSellers] = useState(false);
   const [selectedSlotFilter, setSelectedSlotFilter] = useState("All Slots");
   const [customizingItem, setCustomizingItem] = useState(null);
@@ -264,17 +280,24 @@ function CustomerStorefront({
     return () => window.removeEventListener("cpc:heysip-filter", onHeySipFilter);
   }, [setSearchQuery]);
   const filteredMenu = useMemo(() => {
-    return menuItems.filter((item) => {
+    const list = menuItems.filter((item) => {
       if (selectedCategory !== "All" && item.category !== selectedCategory) return false;
       if (onlyBestSellers && !item.isBestSeller) return false;
       if (selectedSlotFilter !== "All Slots" && !item.slotTags.includes(selectedSlotFilter)) return false;
+      const p = Number(item.price) || 0;
+      if (priceFilter === "under20" && p > 20) return false;
+      if (priceFilter === "under50" && p > 50) return false;
+      if (priceFilter === "under100" && p > 100) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         return item.name.toLowerCase().includes(q) || item.description.toLowerCase().includes(q) || item.category.toLowerCase().includes(q);
       }
       return true;
     });
-  }, [menuItems, selectedCategory, onlyBestSellers, selectedSlotFilter, searchQuery]);
+    if (priceSort === "low") return [...list].sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0));
+    if (priceSort === "high") return [...list].sort((a, b) => (Number(b.price) || 0) - (Number(a.price) || 0));
+    return list;
+  }, [menuItems, selectedCategory, onlyBestSellers, selectedSlotFilter, priceFilter, priceSort, searchQuery]);
   const showToast = (msg) => {
     setToastMsg(msg);
     setTimeout(() => setToastMsg(""), 3e3);
@@ -771,6 +794,40 @@ function CustomerStorefront({
               {cat}
             </button>
           ))}
+        </div>
+
+        {/* Smart Price Filters & Sort */}
+        <div className="no-scrollbar mt-2.5 flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap">
+          {[
+            ["all", "All Prices"],
+            ["under20", "Under ₹20"],
+            ["under50", "Under ₹50"],
+            ["under100", "Under ₹100"]
+          ].map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setPriceFilter(key)}
+              title={`Filter items: ${label}`}
+              className={`shrink-0 rounded-lg border px-3 py-1.5 text-[11px] font-semibold whitespace-nowrap transition ${
+                priceFilter === key
+                  ? "border-amber-400 bg-amber-500/20 text-amber-200"
+                  : "border-stone-700 bg-stone-950/70 text-stone-300 hover:border-amber-500/40"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+          <select
+            aria-label="Sort menu by price"
+            value={priceSort}
+            onChange={(e) => setPriceSort(e.target.value)}
+            className="ml-auto shrink-0 rounded-lg border border-stone-700 bg-stone-950/80 px-2.5 py-1.5 text-[11px] font-semibold text-stone-200"
+          >
+            <option value="default">Sort: Featured</option>
+            <option value="low">Price: Low to High</option>
+            <option value="high">Price: High to Low</option>
+          </select>
         </div>
 
         {/* Upgraded 3D Dish Grid */}

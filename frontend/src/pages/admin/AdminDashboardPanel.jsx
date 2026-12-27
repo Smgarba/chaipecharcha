@@ -7,6 +7,7 @@ import { AdminLiveMapPanel } from "../../components/AdminLiveMapPanel.jsx";
 import { AdminTrafficAnalyticsPanel } from "../../components/AdminTrafficAnalyticsPanel.jsx";
 import { AdminNotificationPanel } from "../../components/AdminNotificationPanel.jsx";
 import { AdminRegistrationsPanel } from "../../components/AdminRegistrationsPanel.jsx";
+import { AdminProductionReadinessPanel } from "../../components/AdminProductionReadinessPanel.jsx";
 import { AdminSipAnalyticsSection } from "../../components/AdminSipAnalyticsSection.jsx";
 import {
   Activity,
@@ -90,6 +91,7 @@ const VALID_ADMIN_TABS = new Set([
   "traffic-sources",
   "notifications",
   "trust-docs",
+  "production",
   "night-ops"
 ]);
 
@@ -265,7 +267,16 @@ function AdminDashboardPanel() {
     setCloudinaryMessage("");
     try {
       const res = await apiRequest("/api/admin/cloudinary/migrate-all", { method: "POST" });
-      const msg = `Cloudinary sync done: ${res.uploaded || 0} uploaded, ${res.skipped || 0} skipped${res.failed ? `, ${res.failed} failed` : ""}.`;
+      const parts = [`${res.uploaded || 0} uploaded`];
+      if (res.alreadyOnCloudinary) parts.push(`${res.alreadyOnCloudinary} already on Cloudinary`);
+      if (res.reusedFromCache) parts.push(`${res.reusedFromCache} reused`);
+      if (res.missingOrUnreachable) parts.push(`${res.missingOrUnreachable} missing`);
+      if (!res.alreadyOnCloudinary && !res.reusedFromCache && !res.missingOrUnreachable && res.skipped) {
+        parts.push(`${res.skipped} skipped`);
+      }
+      if (res.failed) parts.push(`${res.failed} failed`);
+      const detail = [...(res.errors || []), ...(res.skippedReasons || [])].slice(0, 2).join(" | ");
+      const msg = `Cloudinary sync: ${parts.join(", ")}.${detail ? ` (${detail})` : ""}`;
       setCloudinaryMessage(msg);
       notify(msg);
       await Promise.all([loadCloudinaryStatus(), loadOverview(), reloadBootstrap()]);
@@ -912,6 +923,7 @@ function AdminDashboardPanel() {
     { id: "traffic-sources", label: "Traffic & QR Links", icon: QrCode },
     { id: "notifications", label: "Notifications", icon: Bell },
     { id: "trust-docs", label: "Trust & Udyam Docs", icon: ShieldCheck },
+    { id: "production", label: "Security & Scale (30)", icon: ShieldCheck },
     { id: "night-ops", label: "Outlet Info", icon: Settings }
   ];
   return <div className="min-h-screen bg-[#09090B] text-[#F5F0E6]">
@@ -4017,6 +4029,14 @@ function AdminDashboardPanel() {
           {tab === "traffic-sources" && <AdminTrafficAnalyticsPanel />}
           {tab === "notifications" && <AdminNotificationPanel />}
           {tab === "trust-docs" && <AdminRegistrationsPanel />}
+          {tab === "production" && (
+            <AdminProductionReadinessPanel
+              menuItems={data?.menuItems || []}
+              onRefreshMenu={async () => {
+                await Promise.all([loadOverview(), reloadBootstrap()]);
+              }}
+            />
+          )}
           {tab === "night-ops" && <div className="space-y-6">
               <h1 className="font-display text-2xl font-bold">Night Operations &amp; Customer Payment QR Controls</h1>
               <div className="grid gap-4 sm:grid-cols-3">

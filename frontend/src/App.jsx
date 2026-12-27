@@ -11,6 +11,8 @@ import { ReferralModal } from "./components/ReferralModal.jsx";
 import { SeoHead } from "./components/SeoHead.jsx";
 import { StoryCreatorModal } from "./components/StoryCreatorModal.jsx";
 import { WalletModal } from "./components/WalletModal.jsx";
+import { CommandPalette } from "./components/CommandPalette.jsx";
+import { OnboardingTour, isOnboardingDone } from "./components/OnboardingTour.jsx";
 import { LocationPickerModal } from "./components/LocationPickerModal.jsx";
 import { VisitorTracker } from "./components/VisitorTracker.jsx";
 import { AuthProvider, useAuth } from "./context/AuthContext.jsx";
@@ -51,6 +53,28 @@ function AppShell() {
   const [walletInitialTab, setWalletInitialTab] = useState("wallet");
   const [storyCreatorOpen, setStoryCreatorOpen] = useState(false);
   const [referralModalOpen, setReferralModalOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCommandOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("tour") === "1") {
+      setTourOpen(true);
+    } else if (!isStandalonePartnerRoute && !location.pathname.startsWith("/admin") && !isOnboardingDone()) {
+      const t = setTimeout(() => setTourOpen(true), 1800);
+      return () => clearTimeout(t);
+    }
+    if (params.get("cmd") === "1") setCommandOpen(true);
+  }, [isStandalonePartnerRoute, location.pathname]);
   useEffect(() => {
     if (user) return;
     const params = new URLSearchParams(window.location.search);
@@ -244,6 +268,20 @@ function AppShell() {
         }}
         onOpenAuth={() => setAuthModalOpen(true)}
       />
+      <CommandPalette
+        open={commandOpen}
+        onClose={() => setCommandOpen(false)}
+        menuItems={menuItems}
+        onOpenCart={() => setCartOpen(true)}
+        onOpenWallet={() => {
+          setWalletInitialTab("wallet");
+          setWalletOpen(true);
+        }}
+        onOpenAuth={() => setAuthModalOpen(true)}
+        onStartTour={() => setTourOpen(true)}
+        onSelectMenuSearch={(q) => setSearchQuery(q)}
+      />
+      <OnboardingTour open={tourOpen} onClose={() => setTourOpen(false)} />
     </div>;
 }
 function ScrollToTop() {
