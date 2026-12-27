@@ -157,7 +157,7 @@ function SeoHead({ title, description, keywords, canonicalPath, noIndex, schema 
     const finalKeywords = keywords || routeMeta.keywords || DEFAULT_SEO.keywords;
     const finalRobots = noIndex ? "noindex, nofollow" : routeMeta.robots;
     const canonicalUrl = `${window.location.origin}${cleanPath}`;
-    const ogImage = `${window.location.origin}/assets/chuskify/christmas-auth-3d.jpg`;
+    const ogImage = `${window.location.origin}/assets/chuskify/chuskify-og-badge.png`;
 
     document.title = finalTitle;
     upsertMeta("name", "description", finalDescription);

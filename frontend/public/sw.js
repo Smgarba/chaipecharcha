@@ -45,8 +45,8 @@ self.addEventListener("push", (event) => {
   const title = data.title || "Chai Pe Charcha";
   const options = {
     body: data.body || "",
-    icon: "/favicon.svg",
-    badge: "/favicon.svg",
+    icon: "/icon-192x192.png",
+    badge: "/favicon-96x96.png",
     tag: data.tag || "cpc-notification",
     data: { url: data.route || "/" }
   };

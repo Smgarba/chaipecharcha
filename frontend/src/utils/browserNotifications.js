@@ -86,8 +86,8 @@ async function showNativeNotification({ title, body, route = "/", tag }) {
   if (!isNotificationSupported() || Notification.permission !== "granted") return false;
   const options = {
     body: body || "",
-    icon: "/favicon.svg",
-    badge: "/favicon.svg",
+    icon: "/icon-192x192.png",
+    badge: "/favicon-96x96.png",
     tag: tag || `cpc-${Date.now()}`,
     data: { url: route || "/" }
   };
