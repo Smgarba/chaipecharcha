@@ -105,13 +105,26 @@ function AppShell() {
       const menuItem = menuItems.find((m) => m.id === item.menuItemId);
       if (!menuItem || !menuItem.isAvailable) continue;
       const addons = Array.isArray(item.addonNames) ? [...item.addonNames].sort() : [];
+      const variantObj = Array.isArray(menuItem.variants)
+        ? menuItem.variants.find((v) => v.name === item.variantName)
+        : null;
+      const addonTotal = addons.reduce((acc, aName) => {
+        const found = Array.isArray(menuItem.addons)
+          ? menuItem.addons.find((a) => a.name === aName)
+          : null;
+        return acc + (found ? Number(found.price) || 0 : 0);
+      }, 0);
+      const liveUnitPrice =
+        (Number(menuItem.price) || 0) +
+        (variantObj ? Number(variantObj.priceDelta) || 0 : 0) +
+        addonTotal;
       const cartKey = `${menuItem.id}::${item.variantName || ""}::${addons.join(",")}`;
       newLines.push({
         cartKey,
         menuItem,
         variantName: item.variantName,
         addonNames: item.addonNames || [],
-        unitPrice: item.unitPrice,
+        unitPrice: liveUnitPrice,
         qty: item.qty,
         notes: item.notes
       });

@@ -550,7 +550,7 @@ export function matchIdentityOrCompany(norm, storeSettings = {}) {
   if (/\b(website kya hai|website url|website link|web address|site kya hai|domain)\b/.test(norm)) {
     return {
       intent: "company_website",
-      reply: "Hamari website hai chaipecharcha-kappa.vercel.app.",
+      reply: "Hamari website hai www.chuskify.live.",
       stateAfter: "speaking"
     };
   }

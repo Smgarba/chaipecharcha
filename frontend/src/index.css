@@ -64,17 +64,6 @@
     transition: background-color 5000s ease-in-out 0s;
   }
 
-  .dark input:-webkit-autofill,
-  .dark input:-webkit-autofill:hover,
-  .dark input:-webkit-autofill:focus,
-  .dark textarea:-webkit-autofill,
-  .dark select:-webkit-autofill {
-    -webkit-text-fill-color: #f5f0e6;
-    -webkit-box-shadow: 0 0 0 1000px #15151a inset;
-    caret-color: #f0ca65;
-    transition: background-color 5000s ease-in-out 0s;
-  }
-
   /* Dedicated high-contrast Auth input styling (Obsidian & Gold) */
   .chuskify-auth-input {
     background-color: #141418;
@@ -93,20 +82,7 @@
     border-color: #d4af37;
   }
 
-  .dark .chuskify-auth-input {
-    background-color: #141418;
-    color: #f5f0e6;
-    caret-color: #f0ca65;
-    border-color: rgba(212, 175, 55, 0.28);
-  }
-
-  .dark .chuskify-auth-input::placeholder {
-    color: rgba(245, 240, 230, 0.42);
-  }
-
   .dark .chuskify-auth-input:focus {
-    background-color: #1a1a20;
-    color: #ffffff;
     border-color: #f0ca65;
   }
 

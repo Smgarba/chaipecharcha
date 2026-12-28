@@ -71,6 +71,17 @@ import { apiRequest, ensureSocketConnected, getAuthToken } from "../../services/
 import { downloadCsv } from "../../utils/exportReports.js";
 import { playMusicPreview, playOrderChime, stopMusicPreview } from "../../utils/soundAlert.js";
 const ADMIN_TAB_STORAGE_KEY = "cpc_admin_active_tab_v1";
+const SOCIAL_PLATFORM_OPTIONS = [
+  { value: "instagram", label: "Instagram" },
+  { value: "whatsapp", label: "WhatsApp" },
+  { value: "youtube", label: "YouTube" },
+  { value: "facebook", label: "Facebook" },
+  { value: "twitter", label: "X (Twitter)" },
+  { value: "linkedin", label: "LinkedIn" },
+  { value: "threads", label: "Threads" },
+  { value: "telegram", label: "Telegram" },
+  { value: "website", label: "Website / Blog" }
+];
 const VALID_ADMIN_TABS = new Set([
   "overview",
   "live-orders",
@@ -868,20 +879,37 @@ function AdminDashboardPanel() {
         slotTags: productModal.slotTags
       };
       if (productModal.editingId) {
-        await apiRequest(`/api/admin/menu/${productModal.editingId}`, {
+        const res = await apiRequest(`/api/admin/menu/${productModal.editingId}`, {
           method: "PATCH",
           body: JSON.stringify(payload)
         });
-        notify(`Updated "${payload.name}"`);
+        if (res?.menuItems) {
+          setData((prev) => (prev ? { ...prev, menuItems: res.menuItems } : prev));
+        } else if (res?.item) {
+          setData((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  menuItems: (prev.menuItems || []).map((m) => (m.id === res.item.id ? res.item : m))
+                }
+              : prev
+          );
+        }
+        notify(`Updated "${payload.name}" (₹${payload.price})`);
       } else {
-        await apiRequest("/api/admin/menu", {
+        const res = await apiRequest("/api/admin/menu", {
           method: "POST",
           body: JSON.stringify(payload)
         });
-        notify(`Added "${payload.name}" to menu`);
+        if (res?.item) {
+          setData((prev) =>
+            prev ? { ...prev, menuItems: [...(prev.menuItems || []), res.item] } : prev
+          );
+        }
+        notify(`Added "${payload.name}" (₹${payload.price}) to menu`);
       }
       setProductModal((p) => ({ ...p, open: false, editingId: null }));
-      await Promise.all([loadOverview(), reloadBootstrap()]);
+      await Promise.all([loadOverview(), reloadBootstrap(true)]);
     } catch (err) {
       notify(err instanceof Error ? err.message : "Failed to save food item");
     } finally {
@@ -893,7 +921,10 @@ function AdminDashboardPanel() {
     try {
       await apiRequest(`/api/admin/menu/${dish.id}`, { method: "DELETE" });
       setConfirmDeleteDish(null);
-      await Promise.all([loadOverview(), reloadBootstrap()]);
+      setData((prev) =>
+        prev ? { ...prev, menuItems: (prev.menuItems || []).filter((m) => m.id !== dish.id) } : prev
+      );
+      await Promise.all([loadOverview(), reloadBootstrap(true)]);
       notify(`Deleted "${dish.name}" from menu`);
     } catch (err) {
       notify(err instanceof Error ? err.message : "Unable to delete menu item");
@@ -1680,12 +1711,24 @@ function AdminDashboardPanel() {
                     <button
                       type="button"
                       onClick={async () => {
-                        await apiRequest("/api/admin/menu/bulk-price", {
-                          method: "POST",
-                          body: JSON.stringify({ percentChange: Number(bulkPct) })
-                        });
-                        await Promise.all([loadOverview(), reloadBootstrap()]);
-                        notify("Bulk pricing updated");
+                        const pct = Number(bulkPct);
+                        if (!Number.isFinite(pct) || pct === 0 || Math.abs(pct) > 50) {
+                          notify("Enter a non-zero percentage between -50 and +50.");
+                          return;
+                        }
+                        try {
+                          const res = await apiRequest("/api/admin/menu/bulk-price", {
+                            method: "POST",
+                            body: JSON.stringify({ percentChange: pct })
+                          });
+                          if (Array.isArray(res?.menuItems)) {
+                            setData((prev) => (prev ? { ...prev, menuItems: res.menuItems } : prev));
+                          }
+                          await Promise.all([loadOverview(), reloadBootstrap(true)]);
+                          notify(`Bulk pricing updated (${pct > 0 ? "+" : ""}${pct}%)`);
+                        } catch (err) {
+                          notify(err instanceof Error ? err.message : "Failed to update bulk pricing");
+                        }
                       }}
                       className="rounded-xl bg-stone-900 px-4 py-2 text-xs font-semibold text-white"
                     >
@@ -1804,11 +1847,18 @@ function AdminDashboardPanel() {
                             <button
                               type="button"
                               onClick={async () => {
-                                await apiRequest(`/api/admin/menu/${m.id}`, {
-                                  method: "PATCH",
-                                  body: JSON.stringify({ isAvailable: !m.isAvailable })
-                                });
-                                await Promise.all([loadOverview(), reloadBootstrap()]);
+                                try {
+                                  const res = await apiRequest(`/api/admin/menu/${m.id}`, {
+                                    method: "PATCH",
+                                    body: JSON.stringify({ isAvailable: !m.isAvailable })
+                                  });
+                                  if (Array.isArray(res?.menuItems)) {
+                                    setData((prev) => (prev ? { ...prev, menuItems: res.menuItems } : prev));
+                                  }
+                                  await Promise.all([loadOverview(), reloadBootstrap(true)]);
+                                } catch (err) {
+                                  notify(err instanceof Error ? err.message : "Failed to toggle availability");
+                                }
                               }}
                               className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${m.isAvailable ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"}`}
                             >
@@ -4206,15 +4256,9 @@ function AdminDashboardPanel() {
     onChange={(e) => setNewSocialPlatform(e.target.value)}
     className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
   >
-                      <option value="instagram">Instagram</option>
-                      <option value="whatsapp">WhatsApp</option>
-                      <option value="youtube">YouTube</option>
-                      <option value="facebook">Facebook</option>
-                      <option value="twitter">X (Twitter)</option>
-                      <option value="linkedin">LinkedIn</option>
-                      <option value="threads">Threads</option>
-                      <option value="telegram">Telegram</option>
-                      <option value="website">Website / Blog</option>
+                      {SOCIAL_PLATFORM_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                      ))}
                     </select>
                   </div>
                   <div className="sm:col-span-3">
@@ -4286,15 +4330,9 @@ function AdminDashboardPanel() {
     }}
     className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-semibold dark:border-stone-700 dark:bg-stone-900"
   >
-                          <option value="instagram">Instagram</option>
-                          <option value="whatsapp">WhatsApp</option>
-                          <option value="youtube">YouTube</option>
-                          <option value="facebook">Facebook</option>
-                          <option value="twitter">X (Twitter)</option>
-                          <option value="linkedin">LinkedIn</option>
-                          <option value="threads">Threads</option>
-                          <option value="telegram">Telegram</option>
-                          <option value="website">Website</option>
+                          {SOCIAL_PLATFORM_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>{opt.label}</option>
+                          ))}
                         </select>
                         <input
     type="text"

@@ -1,20 +1,23 @@
-# Chai Pe Charcha — Powered by ITN
+# Chuskify — Premium Chai & Snacks
 
 > Indore's late-night kulhad chai & snacks delivery platform (10:00 PM – 4:00 AM IST) paired with Charcha Hub, an open idea-to-execution community for students, builders, and founders. Sirf Charcha Nahi, Ab Kuch Karna Hai!
 
 ## Core Pages
-- [Storefront & Menu](https://chaipecharcha-kappa.vercel.app/): Browse and order late-night kulhad chai, snacks, combos, and beverages across Indore.
-- [My Orders & Invoices](https://chaipecharcha-kappa.vercel.app/orders): Live order tracking, rider contact details, and itemized GST invoices for signed-in customers.
-- [Charcha Hub (Community, Ideas & Projects)](https://chaipecharcha-kappa.vercel.app/community): Share tapri stories, pitch 300-character ideas, and collaborate on active open-loop projects.
-- [Refund & Cancellation Policy](https://chaipecharcha-kappa.vercel.app/refund-policy): Details on UPI refunds, COD cancellation rules, and wallet credit handling.
+- [Storefront & Menu](https://www.chuskify.live/): Browse and order late-night kulhad chai, snacks, combos, and beverages across Indore.
+- [Charcha Hub (Community, Ideas & Projects)](https://www.chuskify.live/community): Share tapri stories, pitch 300-character ideas, and collaborate on active open-loop projects.
+- [Influencer Partnership Program](https://www.chuskify.live/influencer-partnership): Partner with Chuskify in Indore and earn commission on eligible delivered orders.
+- [Apply for IPP](https://www.chuskify.live/ipp/apply): Submit your creator application for the Chuskify Influencer Partnership Program.
+- [Terms & Conditions](https://www.chuskify.live/terms): Official platform terms, account rules, and delivery policies.
+- [Refund & Cancellation Policy](https://www.chuskify.live/refund-policy): Details on UPI refunds, COD cancellation rules, and wallet credit handling.
+- [Business Registrations](https://www.chuskify.live/registrations): Official MSME/Udyam and legal registration credentials.
 
 ## Indore Delivery Zones
-- [Vijay Nagar & Scheme 54](https://chaipecharcha-kappa.vercel.app/indore/vijay-nagar)
-- [Bhawarkuan & Hostels](https://chaipecharcha-kappa.vercel.app/indore/bhawarkuan)
-- [Sarafa & Old Palasia](https://chaipecharcha-kappa.vercel.app/indore/sarafa)
+- [Vijay Nagar & Scheme 54](https://www.chuskify.live/indore/vijay-nagar)
+- [Bhawarkuan & Hostels](https://www.chuskify.live/indore/bhawarkuan)
+- [Sarafa & Old Palasia](https://www.chuskify.live/indore/sarafa)
 
 ## Key Facts
 - Cuisine: Pure Veg Indian Tea, Indori Street Food, Late-Night Snacks
 - Operating Hours: 10:00 PM – 4:00 AM (daily)
 - Location: Scheme No. 54, Vijay Nagar, Indore, MP 452010, India
-- Contact Handle: @chaipecharcha.in
+- Contact Handle: @chuskify.live

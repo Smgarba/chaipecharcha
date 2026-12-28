@@ -18,39 +18,7 @@ import { SeoHead } from "../components/SeoHead.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useStoreBootstrap } from "../context/ThemeContext.jsx";
 import { apiRequest, ensureSocketConnected, getAuthToken } from "../services/api.js";
-
-function orderBelongsToUser(order, user) {
-  if (!order || !user) return false;
-  if (order.userId && order.userId === user.id) return true;
-  if (!order.userId) {
-    const myPhone = String(user.phone || "").replace(/\D/g, "");
-    const ordPhone = String(order.customerPhone || "").replace(/\D/g, "");
-    return myPhone.length >= 10 && ordPhone === myPhone;
-  }
-  return false;
-}
-
-function mergeOrderIntoList(prevList, incomingOrder, query) {
-  const q = String(query || "").trim().toUpperCase();
-  if (q && !String(incomingOrder.orderNumber || "").toUpperCase().includes(q)) {
-    return prevList;
-  }
-  const incomingTs = new Date(incomingOrder.updatedAt || incomingOrder.createdAt || 0).getTime();
-  const idx = prevList.findIndex((o) => o.id === incomingOrder.id);
-  if (idx === -1) {
-    return [incomingOrder, ...prevList].sort(
-      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    );
-  }
-  const existing = prevList[idx];
-  const existingTs = new Date(existing.updatedAt || existing.createdAt || 0).getTime();
-  if (Number.isFinite(incomingTs) && Number.isFinite(existingTs) && incomingTs < existingTs) {
-    return prevList;
-  }
-  const next = prevList.slice();
-  next[idx] = incomingOrder;
-  return next;
-}
+import { mergeOrderIntoList, orderBelongsToUser } from "../utils/orderHelpers.js";
 
 function OrderHistoryPage({ onRepeatOrder, onOpenAuth, onOpenRewards }) {
   const { user, refreshMe } = useAuth();
@@ -233,6 +201,7 @@ function OrderHistoryPage({ onRepeatOrder, onOpenAuth, onOpenRewards }) {
         title="Track Order & Past Invoices | Chuskify"
         description="Track your live late-night chai delivery stage in Indore, view itemized GST invoices, or repeat past orders in one tap."
         canonicalPath="/orders"
+        noIndex
       />
 
       {toastMsg && (

@@ -1537,17 +1537,21 @@ export function parseHeySipCommand(rawText, ctx = {}) {
       normalizeRaw(matchedCat).includes(singularize(t))
     );
 
-  if (isPureCategoryQuery) {
-    const catItems = menuItems.filter((m) => m.category === matchedCat);
+  const buildCategoryFilterResponse = (cat) => {
+    const catItems = menuItems.filter((m) => m.category === cat);
     return {
       intent: "filter_category",
-      action: { type: "filter_category", category: matchedCat },
+      action: { type: "filter_category", category: cat },
       lastMatchedProducts: catItems,
       lastProductIdx: 0,
       lastProduct: catItems[0] || null,
-      reply: `${matchedCat} section khol diya hai (${catItems.filter((i) => i.isAvailable).length} items available). Kisi bhi item ka naam bolkar add kar sakte hain.`,
+      reply: `${cat} section khol diya hai (${catItems.filter((i) => i.isAvailable).length} items available). Kisi bhi item ka naam bolkar add kar sakte hain.`,
       stateAfter: "speaking"
     };
+  };
+
+  if (isPureCategoryQuery) {
+    return buildCategoryFilterResponse(matchedCat);
   }
 
   // If user clearly asked for a specific product (e.g., "Masala chai dikhao", "Elaichi chai")
@@ -1577,16 +1581,7 @@ export function parseHeySipCommand(rawText, ctx = {}) {
 
   // Broad category fallback request
   if (matchedCat) {
-    const catItems = menuItems.filter((m) => m.category === matchedCat);
-    return {
-      intent: "filter_category",
-      action: { type: "filter_category", category: matchedCat },
-      lastMatchedProducts: catItems,
-      lastProductIdx: 0,
-      lastProduct: catItems[0] || null,
-      reply: `${matchedCat} section khol diya hai (${catItems.filter((i) => i.isAvailable).length} items available). Kisi bhi item ka naam bolkar add kar sakte hain.`,
-      stateAfter: "speaking"
-    };
+    return buildCategoryFilterResponse(matchedCat);
   }
 
   // Ambiguous partial match (2+ similar items) -> ask user politely

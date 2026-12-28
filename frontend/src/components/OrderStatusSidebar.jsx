@@ -18,45 +18,13 @@ import { DeliveryPartnerCard } from "./DeliveryPartnerCard.jsx";
 import { RejectedPaymentActionBox } from "./RejectedPaymentActionBox.jsx";
 import { RetryOrderPaymentModal } from "./RetryOrderPaymentModal.jsx";
 import { apiRequest, ensureSocketConnected, getAuthToken } from "../services/api.js";
+import { mergeOrderIntoList, orderBelongsToUser } from "../utils/orderHelpers.js";
 
 const ORDER_STEPS = ["New", "Accepted", "Preparing", "Ready", "Out for Delivery", "Delivered"];
 
 function getStepIndex(status) {
   const idx = ORDER_STEPS.indexOf(status);
   return idx >= 0 ? idx : 0;
-}
-
-function orderBelongsToUser(order, user) {
-  if (!order || !user) return false;
-  if (order.userId && order.userId === user.id) return true;
-  if (!order.userId) {
-    const myPhone = String(user.phone || "").replace(/\D/g, "");
-    const ordPhone = String(order.customerPhone || "").replace(/\D/g, "");
-    return myPhone.length >= 10 && ordPhone === myPhone;
-  }
-  return false;
-}
-
-function mergeOrderIntoList(prevList, incomingOrder, query) {
-  const q = String(query || "").trim().toUpperCase();
-  if (q && !String(incomingOrder.orderNumber || "").toUpperCase().includes(q)) {
-    return prevList;
-  }
-  const incomingTs = new Date(incomingOrder.updatedAt || incomingOrder.createdAt || 0).getTime();
-  const idx = prevList.findIndex((o) => o.id === incomingOrder.id);
-  if (idx === -1) {
-    return [incomingOrder, ...prevList].sort(
-      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    );
-  }
-  const existing = prevList[idx];
-  const existingTs = new Date(existing.updatedAt || existing.createdAt || 0).getTime();
-  if (Number.isFinite(incomingTs) && Number.isFinite(existingTs) && incomingTs < existingTs) {
-    return prevList;
-  }
-  const next = prevList.slice();
-  next[idx] = incomingOrder;
-  return next;
 }
 
 function OrderStatusSidebar({

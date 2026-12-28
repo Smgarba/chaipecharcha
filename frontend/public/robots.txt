@@ -1,9 +1,7 @@
 User-agent: *
 Allow: /
-Allow: /menu
 Allow: /community
 Allow: /indore/
-Allow: /orders
 Allow: /terms
 Allow: /refund-policy
 Allow: /registrations

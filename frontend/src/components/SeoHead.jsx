@@ -28,7 +28,7 @@ const ROUTE_SEO = {
     title: "My Orders, Live Tracking & Invoices | Chuskify",
     description:
       "Track your live late-night chai order, call your assigned delivery partner, check Chai Club 50 rewards, and download GST invoices.",
-    robots: DEFAULT_SEO.robots
+    robots: "noindex, nofollow"
   },
   "/indore/vijay-nagar": {
     title: "Late-Night Chai Delivery Vijay Nagar | Chuskify",
@@ -93,6 +93,31 @@ const ROUTE_SEO = {
     description: "Track referral clicks, orders, commissions, payouts, QR codes, and marketing kit assets.",
     robots: "noindex, nofollow"
   },
+  "/ipp/orders": {
+    title: "Partner Orders | Chuskify",
+    description: "Track referred orders in your Chuskify Influencer Partnership Dashboard.",
+    robots: "noindex, nofollow"
+  },
+  "/ipp/earnings": {
+    title: "Partner Earnings | Chuskify",
+    description: "Track referral commissions in your Chuskify Influencer Partnership Dashboard.",
+    robots: "noindex, nofollow"
+  },
+  "/ipp/payouts": {
+    title: "Partner Payouts | Chuskify",
+    description: "View commission payouts in your Chuskify Influencer Partnership Dashboard.",
+    robots: "noindex, nofollow"
+  },
+  "/ipp/marketing-kit": {
+    title: "Partner Marketing Kit | Chuskify",
+    description: "Access referral banners and QR assets in your Chuskify Influencer Partnership Dashboard.",
+    robots: "noindex, nofollow"
+  },
+  "/ipp/profile": {
+    title: "Partner Profile | Chuskify",
+    description: "Manage your Chuskify Influencer Partner profile settings.",
+    robots: "noindex, nofollow"
+  },
   "/delivery-partner": {
     title: "Delivery Partner Portal | Chuskify",
     description: "Manage live late-night chai deliveries, pickup statuses, and rider payouts.",
@@ -145,6 +170,14 @@ function upsertRouteJsonLd(schema) {
   if (!existing) document.head.appendChild(script);
 }
 
+function resolveCanonicalOrigin() {
+  const host = window.location.hostname.toLowerCase();
+  if (host === "chuskify.live" || host === "www.chuskify.live") {
+    return "https://www.chuskify.live";
+  }
+  return window.location.origin;
+}
+
 function SeoHead({ title, description, keywords, canonicalPath, noIndex, schema } = {}) {
   const { pathname } = useLocation();
   const schemaJson = schema ? JSON.stringify(schema) : "";
@@ -156,8 +189,9 @@ function SeoHead({ title, description, keywords, canonicalPath, noIndex, schema 
     const finalDescription = description || routeMeta.description;
     const finalKeywords = keywords || routeMeta.keywords || DEFAULT_SEO.keywords;
     const finalRobots = noIndex ? "noindex, nofollow" : routeMeta.robots;
-    const canonicalUrl = `${window.location.origin}${cleanPath}`;
-    const ogImage = `${window.location.origin}/assets/chuskify/chuskify-og-badge.png`;
+    const canonicalOrigin = resolveCanonicalOrigin();
+    const canonicalUrl = `${canonicalOrigin}${cleanPath}`;
+    const ogImage = `${canonicalOrigin}/assets/chuskify/chuskify-og-badge.png`;
 
     document.title = finalTitle;
     upsertMeta("name", "description", finalDescription);

@@ -428,8 +428,15 @@ function CustomerStorefront({
     return true;
   };
   const submitOrder = async (paymentMethod, utrNumber) => {
+    const idempotencyKey =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? `ord_${crypto.randomUUID()}`
+        : `ord_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
     const res = await apiRequest("/api/orders", {
       method: "POST",
+      headers: {
+        "Idempotency-Key": idempotencyKey
+      },
       body: JSON.stringify({
         customerName,
         customerPhone,
