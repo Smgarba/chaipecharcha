@@ -290,7 +290,7 @@ function AdminDashboardPanel() {
       const msg = `Cloudinary sync: ${parts.join(", ")}.${detail ? ` (${detail})` : ""}`;
       setCloudinaryMessage(msg);
       notify(msg);
-      await Promise.all([loadCloudinaryStatus(), loadOverview(), reloadBootstrap()]);
+      await Promise.all([loadCloudinaryStatus(), loadOverview(), reloadBootstrap(true)]);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Cloudinary migration failed.";
       setCloudinaryMessage(msg);
@@ -681,13 +681,14 @@ function AdminDashboardPanel() {
       });
       if (res?.storeSettings) {
         setStoreSettings(res.storeSettings);
+        setData((prev) => (prev ? { ...prev, storeSettings: res.storeSettings } : prev));
         if (Array.isArray(res.storeSettings.socialLinks)) {
           socialLinksDirtyRef.current = false;
           setSocialLinksDraft(res.storeSettings.socialLinks);
         }
       }
-      await Promise.all([loadOverview(), reloadBootstrap()]);
-      notify("Store settings synced live");
+      await Promise.all([loadOverview(), reloadBootstrap(true)]);
+      notify("Store settings saved to database & synced live");
       return true;
     } catch (err) {
       notify(err instanceof Error ? err.message : "Unable to save store settings");
@@ -695,17 +696,24 @@ function AdminDashboardPanel() {
     }
   };
   const applyThemePreset = async (presetKey) => {
-    await apiRequest("/api/admin/theme", {
-      method: "PATCH",
-      body: JSON.stringify(
-        presetKey ? { presetKey } : {
-          taglineBanner: themeBannerEdit,
-          greetingText: themeGreetingEdit
-        }
-      )
-    });
-    await Promise.all([loadOverview(), reloadBootstrap()]);
-    notify("3D Festival theme broadcasted!");
+    try {
+      const res = await apiRequest("/api/admin/theme", {
+        method: "PATCH",
+        body: JSON.stringify(
+          presetKey ? { presetKey } : {
+            taglineBanner: themeBannerEdit,
+            greetingText: themeGreetingEdit
+          }
+        )
+      });
+      if (res?.festivalTheme) {
+        setData((prev) => (prev ? { ...prev, festivalTheme: res.festivalTheme } : prev));
+      }
+      await Promise.all([loadOverview(), reloadBootstrap(true)]);
+      notify("Festival theme saved to database & broadcasted!");
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Unable to save theme");
+    }
   };
   const handleImageRead = (e, onUrl) => {
     const file = e.target.files?.[0];
@@ -2025,7 +2033,7 @@ function AdminDashboardPanel() {
       setNewCouponTerms("");
       setSelectedCouponSkus([]);
       setNewCouponOneTime(true);
-      await Promise.all([loadOverview(), reloadBootstrap()]);
+      await Promise.all([loadOverview(), reloadBootstrap(true)]);
     }}
     className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900"
   >
@@ -2201,7 +2209,7 @@ function AdminDashboardPanel() {
           method: "PATCH",
           body: JSON.stringify({ active: !c.active })
         });
-        await Promise.all([loadOverview(), reloadBootstrap()]);
+        await Promise.all([loadOverview(), reloadBootstrap(true)]);
         notify(`${c.code} ${c.active ? "paused" : "activated"}`);
       }}
       className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-900"
@@ -2213,7 +2221,7 @@ function AdminDashboardPanel() {
       type="button"
       onClick={async () => {
         await apiRequest(`/api/admin/coupons/${c.id}`, { method: "DELETE" });
-        await Promise.all([loadOverview(), reloadBootstrap()]);
+        await Promise.all([loadOverview(), reloadBootstrap(true)]);
         notify(`Deleted coupon ${c.code}`);
       }}
       className="ml-auto inline-flex items-center gap-1 rounded-lg bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-red-700"
@@ -2373,7 +2381,7 @@ function AdminDashboardPanel() {
         setSlideCtaRoute("#menu-catalog");
         setSlideSortOrder("1");
         setSlideImageUrl("");
-        await Promise.all([loadOverview(), reloadBootstrap()]);
+        await Promise.all([loadOverview(), reloadBootstrap(true)]);
       } catch (err) {
         notify(err instanceof Error ? err.message : "Failed to save slide");
       }
@@ -2513,10 +2521,10 @@ function AdminDashboardPanel() {
           method: "PATCH",
           body: JSON.stringify({ active: !s.active })
         });
-        await Promise.all([loadOverview(), reloadBootstrap()]);
+        await Promise.all([loadOverview(), reloadBootstrap(true)]);
         notify(s.active ? "Slide hidden" : "Slide activated");
       } catch (err) {
-        await Promise.all([loadOverview(), reloadBootstrap()]);
+        await Promise.all([loadOverview(), reloadBootstrap(true)]);
         notify(err instanceof Error ? err.message : "Slide could not be updated");
       }
     }}
@@ -2529,10 +2537,10 @@ function AdminDashboardPanel() {
     onClick={async () => {
       try {
         await apiRequest(`/api/admin/slides/${s.id}`, { method: "DELETE" });
-        await Promise.all([loadOverview(), reloadBootstrap()]);
+        await Promise.all([loadOverview(), reloadBootstrap(true)]);
         notify("Slide deleted");
       } catch (err) {
-        await Promise.all([loadOverview(), reloadBootstrap()]);
+        await Promise.all([loadOverview(), reloadBootstrap(true)]);
         notify(err instanceof Error ? err.message : "Slide could not be deleted");
       }
     }}
@@ -2665,7 +2673,7 @@ function AdminDashboardPanel() {
         setMusicArtist("");
         setMusicDataUrl("");
         setMusicFileName("");
-        await Promise.all([loadOverview(), reloadBootstrap()]);
+        await Promise.all([loadOverview(), reloadBootstrap(true)]);
         notify("Track added to Story Music Library!");
       } catch (err) {
         notify(err instanceof Error ? err.message : "Failed to save song");
@@ -2782,7 +2790,7 @@ function AdminDashboardPanel() {
               method: "PATCH",
               body: JSON.stringify({ isTrending: !track.isTrending })
             });
-            await Promise.all([loadOverview(), reloadBootstrap()]);
+            await Promise.all([loadOverview(), reloadBootstrap(true)]);
             notify(track.isTrending ? "Removed from Trending" : "Marked as Trending!");
           } catch (err) {
             notify(err instanceof Error ? err.message : "Unable to update track");
@@ -2816,7 +2824,7 @@ function AdminDashboardPanel() {
         onClick={async () => {
           try {
             await apiRequest(`/api/admin/music/${track.id}`, { method: "DELETE" });
-            await Promise.all([loadOverview(), reloadBootstrap()]);
+            await Promise.all([loadOverview(), reloadBootstrap(true)]);
             notify("Track deleted");
           } catch (err) {
             notify(err instanceof Error ? err.message : "Unable to delete track");
@@ -2852,7 +2860,7 @@ function AdminDashboardPanel() {
       });
       setStoryTitle("");
       setStoryCaption("");
-      await Promise.all([loadOverview(), reloadBootstrap()]);
+      await Promise.all([loadOverview(), reloadBootstrap(true)]);
       notify("Published Tapri Story!");
     }}
     className="space-y-3 rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900"
@@ -2916,7 +2924,7 @@ function AdminDashboardPanel() {
                         })
                       });
                       setEditingStoryAdmin(null);
-                      await Promise.all([loadOverview(), reloadBootstrap()]);
+                      await Promise.all([loadOverview(), reloadBootstrap(true)]);
                       notify("Story updated");
                     }}
                     className="space-y-2.5 rounded-xl border border-amber-300 bg-amber-50/70 p-4 dark:border-amber-800 dark:bg-amber-950/30"
@@ -3020,7 +3028,7 @@ function AdminDashboardPanel() {
                                 method: "PATCH",
                                 body: JSON.stringify({ deletedFromFeed: !st.deletedFromFeed })
                               });
-                              await Promise.all([loadOverview(), reloadBootstrap()]);
+                              await Promise.all([loadOverview(), reloadBootstrap(true)]);
                               notify(st.deletedFromFeed ? "Restored to feed" : "Hidden from public feed");
                             }}
                             className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-900"
@@ -3032,7 +3040,7 @@ function AdminDashboardPanel() {
                             type="button"
                             onClick={async () => {
                               await apiRequest(`/api/stories/${st.id}?permanent=true`, { method: "DELETE" });
-                              await Promise.all([loadOverview(), reloadBootstrap()]);
+                              await Promise.all([loadOverview(), reloadBootstrap(true)]);
                               notify("Story permanently deleted");
                             }}
                             className="ml-auto inline-flex items-center gap-1 rounded-lg bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-red-700"
@@ -4083,7 +4091,7 @@ function AdminDashboardPanel() {
             <AdminProductionReadinessPanel
               menuItems={data?.menuItems || []}
               onRefreshMenu={async () => {
-                await Promise.all([loadOverview(), reloadBootstrap()]);
+                await Promise.all([loadOverview(), reloadBootstrap(true)]);
               }}
             />
           )}
@@ -4239,7 +4247,7 @@ function AdminDashboardPanel() {
         }
         setNewSocialLabel("");
         setNewSocialUrl("");
-        await Promise.all([loadOverview(), reloadBootstrap()]);
+        await Promise.all([loadOverview(), reloadBootstrap(true)]);
         notify("Social link added and published live!");
       } catch (err) {
         notify(err instanceof Error ? err.message : "Unable to add social link");
@@ -4374,7 +4382,7 @@ function AdminDashboardPanel() {
           socialLinksDirtyRef.current = false;
           if (Array.isArray(res?.socialLinks)) setSocialLinksDraft(res.socialLinks);
           if (res?.storeSettings) setStoreSettings(res.storeSettings);
-          await Promise.all([loadOverview(), reloadBootstrap()]);
+          await Promise.all([loadOverview(), reloadBootstrap(true)]);
           notify("Social link updated!");
         } else {
           await patchStoreSettings({ socialLinks: socialLinksDraft });
@@ -4412,7 +4420,7 @@ function AdminDashboardPanel() {
           socialLinksDirtyRef.current = false;
           if (Array.isArray(res?.socialLinks)) setSocialLinksDraft(res.socialLinks);
           if (res?.storeSettings) setStoreSettings(res.storeSettings);
-          await Promise.all([loadOverview(), reloadBootstrap()]);
+          await Promise.all([loadOverview(), reloadBootstrap(true)]);
           notify("Social link removed!");
         } else {
           const updated = socialLinksDraft.filter((_, i) => i !== idx);
