@@ -7,6 +7,7 @@ import {
   Coffee,
   Coins,
   Gift,
+  HelpCircle,
   LogOut,
   MapPin,
   MoreHorizontal,
@@ -45,10 +46,10 @@ function Navbar({
   const [moreSheetOpen, setMoreSheetOpen] = useState(false);
 
   const navItems = [
-    { label: "Menu", to: "/" },
+    { label: "Home", to: "/" },
+    { label: "Menu", to: "/menu" },
     { label: "Charcha Hub", to: "/community" },
     { label: "Orders", to: "/orders" },
-    { label: "Rider", to: "/delivery-partner" },
   ];
 
   const isActive = (to) => {
@@ -58,17 +59,15 @@ function Navbar({
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
-    if (location.pathname !== "/") {
-      navigate("/");
+    if (location.pathname !== "/menu") {
+      navigate("/menu");
     }
     setMobileSearchOpen(false);
-    const el = document.getElementById("menu-catalog");
-    if (el) el.scrollIntoView({ behavior: "smooth" });
   };
 
   const handleBagTap = () => {
-    if (location.pathname !== "/") {
-      navigate("/");
+    if (location.pathname !== "/" && location.pathname !== "/menu") {
+      navigate("/menu");
     }
     if (onOpenCart) {
       setTimeout(() => onOpenCart(), 30);
@@ -151,8 +150,8 @@ function Navbar({
                   value={searchQuery}
                   onChange={(e) => {
                     onSearchChange(e.target.value);
-                    if (location.pathname !== "/" && e.target.value.trim()) {
-                      navigate("/");
+                    if (location.pathname !== "/menu" && e.target.value.trim()) {
+                      navigate("/menu");
                     }
                   }}
                   placeholder="Search chai, poha..."
@@ -489,6 +488,21 @@ function Navbar({
                 </span>
                 <ChevronRight className="h-4 w-4 text-stone-400" />
               </Link>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreSheetOpen(false);
+                  window.dispatchEvent(new CustomEvent("cpc:open-support", { detail: { tab: "chat" } }));
+                }}
+                className="flex min-h-[48px] w-full items-center justify-between px-4 py-3 text-left text-sm font-medium text-stone-900 dark:text-stone-100"
+              >
+                <span className="flex items-center gap-3">
+                  <HelpCircle className="h-4 w-4 text-amber-700 dark:text-amber-400" />
+                  Help &amp; Support
+                </span>
+                <ChevronRight className="h-4 w-4 text-stone-400" />
+              </button>
 
               <Link
                 to="/delivery-partner"

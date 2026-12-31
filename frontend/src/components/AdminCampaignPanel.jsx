@@ -128,7 +128,7 @@ function AdminCampaignPanel() {
 
   if (loading || !data || !form) {
     return (
-      <div className="rounded-2xl border border-amber-200 bg-white p-5 text-xs text-stone-500 dark:border-stone-800 dark:bg-stone-900">
+      <div className="rounded-2xl border border-[#D4AF37]/25 bg-[#121216] p-5 text-xs text-[#9A9AA4]">
         Loading Chai Club 50 &amp; Mystery Box Control Center...
       </div>
     );
@@ -138,21 +138,21 @@ function AdminCampaignPanel() {
   const selectedMember = members.find((m) => m.id === selectedMemberId) || null;
 
   return (
-    <div className="space-y-4 rounded-2xl border-2 border-amber-300/80 bg-gradient-to-br from-[#FFFBF0] to-white p-5 dark:border-amber-800/70 dark:from-[#1D150A] dark:to-stone-900">
+    <div className="space-y-4 rounded-2xl border border-[#D4AF37]/30 bg-gradient-to-b from-[#171410] to-[#121216] p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 font-display text-xl font-bold text-stone-900 dark:text-white">
-            <Trophy className="h-5 w-5 text-amber-600" />
+          <h2 className="flex items-center gap-2 font-display text-xl font-bold text-[#F5F0E6]">
+            <Trophy className="h-5 w-5 text-[#D4AF37]" />
             Chai Club 50 &amp; Mystery Box Controls
           </h2>
-          <p className="text-xs text-stone-600 dark:text-stone-400">
+          <p className="text-xs text-[#A8A8B3]">
             Configure the 50-chai golden bar, Mystery Box prize/boost, Tier 1 &amp; 2 cashback rules, run lucky draw &amp; process UPI payouts.
           </p>
         </div>
         <button
           type="button"
           onClick={load}
-          className="inline-flex items-center gap-1 rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-950"
+          className="inline-flex items-center gap-1 rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-1.5 text-xs font-semibold hover:bg-white/[0.08]"
         >
           <RefreshCw className="h-3.5 w-3.5" /> Refresh
         </button>
@@ -170,13 +170,13 @@ function AdminCampaignPanel() {
         ].map((card) => (
           <div
             key={card.label}
-            className="rounded-xl border border-amber-200/80 bg-white p-3 dark:border-stone-800 dark:bg-stone-950"
+            className="rounded-xl border border-amber-200/80 bg-[#121216] p-3"
           >
-            <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-stone-500">
-              <card.icon className="h-3 w-3 text-amber-600" />
+            <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-[#9A9AA4]">
+              <card.icon className="h-3 w-3 text-[#D4AF37]" />
               {card.label}
             </p>
-            <p className="mt-1 font-mono text-lg font-bold tabular-nums text-stone-900 dark:text-white">
+            <p className="mt-1 font-mono text-lg font-bold tabular-nums text-[#F5F0E6]">
               {card.val}
             </p>
           </div>
@@ -184,19 +184,19 @@ function AdminCampaignPanel() {
       </div>
 
       {msg && (
-        <div className="flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200">
+        <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-300">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           {msg}
         </div>
       )}
       {err && (
-        <div className="rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-xs font-bold text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300">
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-bold text-rose-400">
           {err}
         </div>
       )}
 
       {/* Sub-tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-amber-200 pb-2 dark:border-stone-800">
+      <div className="flex flex-wrap gap-2 border-b border-[#D4AF37]/25 pb-2">
         {[
           { id: "settings", label: "Offer & Mystery Box Settings" },
           { id: "members", label: `Participants (${members.length})` },
@@ -210,8 +210,8 @@ function AdminCampaignPanel() {
             onClick={() => setSubTab(t.id)}
             className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
               subTab === t.id
-                ? "bg-amber-700 text-white"
-                : "bg-white text-stone-700 hover:bg-amber-100 dark:bg-stone-950 dark:text-stone-300"
+                ? "bg-[#D4AF37] text-[#09090B]"
+                : "bg-[#121216] text-[#D5D5DC] hover:bg-amber-100"
             }`}
           >
             {t.label}
@@ -227,7 +227,7 @@ function AdminCampaignPanel() {
               <input
                 value={form.title || ""}
                 onChange={(e) => setForm({ ...form, title: e.target.value })}
-                className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+                className="mt-1 w-full rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 text-xs"
               />
             </label>
             <label className="text-[11px] font-semibold">
@@ -235,7 +235,7 @@ function AdminCampaignPanel() {
               <select
                 value={form.status || "Active"}
                 onChange={(e) => setForm({ ...form, status: e.target.value })}
-                className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+                className="mt-1 w-full rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 text-xs"
               >
                 {["Draft", "Scheduled", "Active", "Paused", "Completed"].map((s) => (
                   <option key={s} value={s}>{s}</option>
@@ -248,7 +248,7 @@ function AdminCampaignPanel() {
                 value={form.mysteryBoxPrizeLabel || ""}
                 onChange={(e) => setForm({ ...form, mysteryBoxPrizeLabel: e.target.value })}
                 placeholder="1 Cup Free Chai"
-                className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+                className="mt-1 w-full rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 text-xs"
               />
             </label>
             <label className="text-[11px] font-semibold">
@@ -258,7 +258,7 @@ function AdminCampaignPanel() {
                 min={1}
                 value={form.coinsPerChai ?? 5}
                 onChange={(e) => setForm({ ...form, coinsPerChai: Number(e.target.value) })}
-                className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+                className="mt-1 w-full rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 font-mono text-xs"
               />
             </label>
             <label className="text-[11px] font-semibold">
@@ -268,7 +268,7 @@ function AdminCampaignPanel() {
                 min={5}
                 value={form.targetChai ?? 50}
                 onChange={(e) => setForm({ ...form, targetChai: Number(e.target.value) })}
-                className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+                className="mt-1 w-full rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 font-mono text-xs"
               />
             </label>
             <label className="text-[11px] font-semibold">
@@ -278,7 +278,7 @@ function AdminCampaignPanel() {
                 min={1}
                 value={form.mysteryBoxInterval ?? 5}
                 onChange={(e) => setForm({ ...form, mysteryBoxInterval: Number(e.target.value) })}
-                className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+                className="mt-1 w-full rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 font-mono text-xs"
               />
             </label>
             <label className="text-[11px] font-semibold">
@@ -288,7 +288,7 @@ function AdminCampaignPanel() {
                 min={0}
                 value={form.highOrderThreshold ?? 250}
                 onChange={(e) => setForm({ ...form, highOrderThreshold: Number(e.target.value) })}
-                className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+                className="mt-1 w-full rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 font-mono text-xs"
               />
             </label>
             <label className="text-[11px] font-semibold">
@@ -298,7 +298,7 @@ function AdminCampaignPanel() {
                 min={1}
                 value={form.highOrderFillCount ?? 3}
                 onChange={(e) => setForm({ ...form, highOrderFillCount: Number(e.target.value) })}
-                className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+                className="mt-1 w-full rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 font-mono text-xs"
               />
             </label>
             <label className="text-[11px] font-semibold">
@@ -307,7 +307,7 @@ function AdminCampaignPanel() {
                 type="number"
                 value={form.tier1MinCashback ?? 150}
                 onChange={(e) => setForm({ ...form, tier1MinCashback: Number(e.target.value) })}
-                className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+                className="mt-1 w-full rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 font-mono text-xs"
               />
             </label>
             <label className="text-[11px] font-semibold">
@@ -316,7 +316,7 @@ function AdminCampaignPanel() {
                 type="number"
                 value={form.tier1MaxCashback ?? 500}
                 onChange={(e) => setForm({ ...form, tier1MaxCashback: Number(e.target.value) })}
-                className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+                className="mt-1 w-full rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 font-mono text-xs"
               />
             </label>
             <label className="text-[11px] font-semibold">
@@ -330,7 +330,7 @@ function AdminCampaignPanel() {
                   const v = Math.max(0, Math.min(100, Number(e.target.value)));
                   setForm({ ...form, cashSplitPct: v, coinSplitPct: 100 - v });
                 }}
-                className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+                className="mt-1 w-full rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 font-mono text-xs"
               />
             </label>
             <label className="text-[11px] font-semibold">
@@ -339,7 +339,7 @@ function AdminCampaignPanel() {
                 type="number"
                 readOnly
                 value={form.coinSplitPct ?? 30}
-                className="mt-1 w-full rounded-xl border border-stone-200 bg-stone-100 px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-900"
+                className="mt-1 w-full rounded-xl border border-white/[0.08] bg-[#18181D] px-3 py-2 font-mono text-xs"
               />
             </label>
             <label className="text-[11px] font-semibold">
@@ -349,13 +349,13 @@ function AdminCampaignPanel() {
                   type="number"
                   value={form.tier2MinCashback ?? 200}
                   onChange={(e) => setForm({ ...form, tier2MinCashback: Number(e.target.value) })}
-                  className="w-1/2 rounded-xl border border-stone-300 bg-white px-2 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+                  className="w-1/2 rounded-xl border border-white/[0.12] bg-[#121216] px-2 py-2 font-mono text-xs"
                 />
                 <input
                   type="number"
                   value={form.tier2MaxCashback ?? 1000}
                   onChange={(e) => setForm({ ...form, tier2MaxCashback: Number(e.target.value) })}
-                  className="w-1/2 rounded-xl border border-stone-300 bg-white px-2 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+                  className="w-1/2 rounded-xl border border-white/[0.12] bg-[#121216] px-2 py-2 font-mono text-xs"
                 />
               </div>
             </label>
@@ -366,7 +366,7 @@ function AdminCampaignPanel() {
                 min={1}
                 value={form.tier2MaxWinners ?? 10}
                 onChange={(e) => setForm({ ...form, tier2MaxWinners: Number(e.target.value) })}
-                className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+                className="mt-1 w-full rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 font-mono text-xs"
               />
             </label>
             <label className="text-[11px] font-semibold">
@@ -377,7 +377,7 @@ function AdminCampaignPanel() {
                 max={100}
                 value={form.tier2WinProbabilityPct ?? 25}
                 onChange={(e) => setForm({ ...form, tier2WinProbabilityPct: Number(e.target.value) })}
-                className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+                className="mt-1 w-full rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 font-mono text-xs"
               />
             </label>
             <label className="text-[11px] font-semibold">
@@ -387,7 +387,7 @@ function AdminCampaignPanel() {
                 min={0}
                 value={form.tier2Budget ?? 10000}
                 onChange={(e) => setForm({ ...form, tier2Budget: Number(e.target.value) })}
-                className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+                className="mt-1 w-full rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 font-mono text-xs"
               />
             </label>
             <label className="text-[11px] font-semibold">
@@ -396,7 +396,7 @@ function AdminCampaignPanel() {
                 type="date"
                 value={form.announcementDate || ""}
                 onChange={(e) => setForm({ ...form, announcementDate: e.target.value })}
-                className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+                className="mt-1 w-full rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 text-xs"
               />
             </label>
             <label className="text-[11px] font-semibold">
@@ -405,7 +405,7 @@ function AdminCampaignPanel() {
                 type="date"
                 value={form.tier1Deadline || ""}
                 onChange={(e) => setForm({ ...form, tier1Deadline: e.target.value })}
-                className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+                className="mt-1 w-full rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 text-xs"
               />
             </label>
             <label className="text-[11px] font-semibold">
@@ -414,7 +414,7 @@ function AdminCampaignPanel() {
                 type="date"
                 value={form.tier2Deadline || ""}
                 onChange={(e) => setForm({ ...form, tier2Deadline: e.target.value })}
-                className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+                className="mt-1 w-full rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 text-xs"
               />
             </label>
             <label className="text-[11px] font-semibold">
@@ -423,7 +423,7 @@ function AdminCampaignPanel() {
                 type="date"
                 value={form.drawDate || ""}
                 onChange={(e) => setForm({ ...form, drawDate: e.target.value })}
-                className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+                className="mt-1 w-full rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 text-xs"
               />
             </label>
           </div>
@@ -434,7 +434,7 @@ function AdminCampaignPanel() {
               rows={3}
               value={form.termsText || ""}
               onChange={(e) => setForm({ ...form, termsText: e.target.value })}
-              className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+              className="mt-1 w-full rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 text-xs"
             />
           </label>
 
@@ -468,7 +468,7 @@ function AdminCampaignPanel() {
             <button
               type="submit"
               disabled={saving}
-              className="rounded-xl bg-amber-700 px-5 py-2 text-xs font-bold text-white hover:bg-amber-800 disabled:opacity-50"
+              className="rounded-xl bg-[#D4AF37] px-5 py-2 text-xs font-bold text-[#09090B] hover:bg-[#E2BF52] disabled:opacity-50"
             >
               {saving ? "Saving..." : `Save Campaign (v${data.campaign.version || 1})`}
             </button>
@@ -479,11 +479,11 @@ function AdminCampaignPanel() {
       {subTab === "members" && (
         <div className="space-y-3">
           {members.length === 0 ? (
-            <p className="text-xs text-stone-500">No customers tracked yet. Progress appears after Delivered orders or joining.</p>
+            <p className="text-xs text-[#9A9AA4]">No customers tracked yet. Progress appears after Delivered orders or joining.</p>
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-950">
+            <div className="overflow-x-auto rounded-xl border border-white/[0.08] bg-[#121216]">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-stone-200 bg-stone-50 text-stone-500 dark:border-stone-800 dark:bg-stone-900">
+                <thead className="border-b border-white/[0.08] bg-[#0F0F13] text-[#9A9AA4]">
                   <tr>
                     <th className="px-3 py-2">Customer</th>
                     <th className="px-3 py-2">Joined</th>
@@ -494,12 +494,12 @@ function AdminCampaignPanel() {
                     <th className="px-3 py-2 text-right">Details</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
+                <tbody className="divide-y divide-white/[0.05]">
                   {members.map((m) => (
                     <tr key={m.id}>
                       <td className="px-3 py-2">
                         <p className="font-semibold">{m.userName}</p>
-                        <p className="font-mono text-[10px] text-stone-500">{m.userPhone}</p>
+                        <p className="font-mono text-[10px] text-[#9A9AA4]">{m.userPhone}</p>
                       </td>
                       <td className="px-3 py-2">{m.joined ? "Yes" : "No"}</td>
                       <td className="px-3 py-2 font-mono font-bold">
@@ -512,7 +512,7 @@ function AdminCampaignPanel() {
                         <button
                           type="button"
                           onClick={() => setSelectedMemberId(selectedMemberId === m.id ? null : m.id)}
-                          className="rounded-lg border border-amber-300 px-2 py-1 text-[10px] font-bold text-amber-800 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-300"
+                          className="rounded-lg border border-[#D4AF37]/30 px-2 py-1 text-[10px] font-bold text-[#F0CA65] hover:bg-[#D4AF37]/15"
                         >
                           {selectedMemberId === m.id ? "Hide" : "Inspect"}
                         </button>
@@ -525,34 +525,34 @@ function AdminCampaignPanel() {
           )}
 
           {selectedMember && (
-            <div className="rounded-xl border border-amber-300 bg-white p-4 text-xs dark:border-amber-800 dark:bg-stone-950">
+            <div className="rounded-xl border border-[#D4AF37]/30 bg-[#121216] p-4 text-xs">
               <p className="font-bold">
                 {selectedMember.userName} — Counted Orders ({selectedMember.countedOrders?.length || 0}) &amp; Excluded ({selectedMember.excludedOrders?.length || 0})
               </p>
               <div className="mt-2 grid gap-3 sm:grid-cols-2">
                 <div>
-                  <p className="text-[10px] font-bold uppercase text-emerald-700">Counted Delivered Orders</p>
+                  <p className="text-[10px] font-bold uppercase text-emerald-400">Counted Delivered Orders</p>
                   <ul className="mt-1 space-y-1 text-[11px]">
                     {(selectedMember.countedOrders || []).map((o) => (
-                      <li key={o.orderId} className="rounded bg-emerald-50 px-2 py-1 font-mono dark:bg-emerald-950/30">
+                      <li key={o.orderId} className="rounded bg-emerald-500/10 px-2 py-1 font-mono">
                         {o.orderNumber}: +{o.chaiCount} chai {o.boostApplied ? `(₹${o.orderAmount} boost)` : ""}
                       </li>
                     ))}
                     {(!selectedMember.countedOrders || selectedMember.countedOrders.length === 0) && (
-                      <li className="text-stone-400">None yet</li>
+                      <li className="text-[#7A7A86]">None yet</li>
                     )}
                   </ul>
                 </div>
                 <div>
-                  <p className="text-[10px] font-bold uppercase text-red-600">Excluded / Reversed Orders</p>
+                  <p className="text-[10px] font-bold uppercase text-rose-400">Excluded / Reversed Orders</p>
                   <ul className="mt-1 space-y-1 text-[11px]">
                     {(selectedMember.excludedOrders || []).map((o) => (
-                      <li key={`${o.orderId}-${o.at}`} className="rounded bg-red-50 px-2 py-1 dark:bg-red-950/30">
+                      <li key={`${o.orderId}-${o.at}`} className="rounded bg-rose-500/10 px-2 py-1">
                         <span className="font-mono font-bold">{o.orderNumber}</span>: {o.reason}
                       </li>
                     ))}
                     {(!selectedMember.excludedOrders || selectedMember.excludedOrders.length === 0) && (
-                      <li className="text-stone-400">None</li>
+                      <li className="text-[#7A7A86]">None</li>
                     )}
                   </ul>
                 </div>
@@ -565,18 +565,18 @@ function AdminCampaignPanel() {
       {subTab === "payouts" && (
         <div className="space-y-2.5">
           {payouts.length === 0 ? (
-            <p className="text-xs text-stone-500">No cash redemption payout requests yet.</p>
+            <p className="text-xs text-[#9A9AA4]">No cash redemption payout requests yet.</p>
           ) : (
             payouts.map((p) => (
               <div
                 key={p.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white p-3 text-xs dark:border-stone-800 dark:bg-stone-950"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#121216] p-3 text-xs"
               >
                 <div>
                   <p className="font-bold">
-                    {p.userName} · <span className="font-mono text-emerald-700">₹{Number(p.amountRupees).toFixed(2)}</span>
+                    {p.userName} · <span className="font-mono text-emerald-400">₹{Number(p.amountRupees).toFixed(2)}</span>
                   </p>
-                  <p className="font-mono text-[10px] text-stone-500">
+                  <p className="font-mono text-[10px] text-[#9A9AA4]">
                     UPI Snapshot: {p.upiIdSnapshot} · Status: <strong>{p.status}</strong>
                     {p.utrRef ? ` · UTR: ${p.utrRef}` : ""}
                   </p>
@@ -588,19 +588,19 @@ function AdminCampaignPanel() {
                       placeholder="UTR Ref (for Paid)"
                       value={utrInputs[p.id] || ""}
                       onChange={(e) => setUtrInputs({ ...utrInputs, [p.id]: e.target.value })}
-                      className="w-36 rounded-lg border border-stone-300 px-2 py-1 font-mono text-[11px] dark:border-stone-700 dark:bg-stone-900"
+                      className="w-36 rounded-lg border border-white/[0.12] px-2 py-1 font-mono text-[11px]"
                     />
                     <input
                       type="text"
                       placeholder="Fail reason"
                       value={failInputs[p.id] || ""}
                       onChange={(e) => setFailInputs({ ...failInputs, [p.id]: e.target.value })}
-                      className="w-32 rounded-lg border border-stone-300 px-2 py-1 text-[11px] dark:border-stone-700 dark:bg-stone-900"
+                      className="w-32 rounded-lg border border-white/[0.12] px-2 py-1 text-[11px]"
                     />
                     <button
                       type="button"
                       onClick={() => handlePayoutStatus(p.id, "Processing")}
-                      className="rounded-lg bg-amber-600 px-2.5 py-1 text-[10px] font-bold text-white"
+                      className="rounded-lg bg-[#D4AF37] px-2.5 py-1 text-[10px] font-bold text-[#09090B]"
                     >
                       Processing
                     </button>
@@ -614,7 +614,7 @@ function AdminCampaignPanel() {
                     <button
                       type="button"
                       onClick={() => handlePayoutStatus(p.id, "Failed")}
-                      className="rounded-lg bg-red-600 px-2.5 py-1 text-[10px] font-bold text-white"
+                      className="rounded-lg bg-rose-600 px-2.5 py-1 text-[10px] font-bold text-white"
                     >
                       Failed
                     </button>
@@ -627,15 +627,15 @@ function AdminCampaignPanel() {
       )}
 
       {subTab === "draw" && (
-        <div className="rounded-xl border border-amber-300 bg-white p-4 text-xs dark:border-amber-800 dark:bg-stone-950">
+        <div className="rounded-xl border border-[#D4AF37]/30 bg-[#121216] p-4 text-xs">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="flex items-center gap-1.5 font-bold text-stone-900 dark:text-white">
-                <Sparkles className="h-4 w-4 text-amber-600" />
+              <p className="flex items-center gap-1.5 font-bold text-[#F5F0E6]">
+                <Sparkles className="h-4 w-4 text-[#D4AF37]" />
                 Tier 2 Lucky Draw (Server-Side Random Selection)
               </p>
-              <p className="mt-1 flex items-center gap-1 text-[11px] text-stone-600 dark:text-stone-400">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+              <p className="mt-1 flex items-center gap-1 text-[11px] text-[#A8A8B3]">
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
                 Powered by crypto.randomInt(). Winners and random cashback amounts are strictly immutable — manual winner selection is disabled.
               </p>
               <p className="mt-2 font-mono text-[11px]">
@@ -648,7 +648,7 @@ function AdminCampaignPanel() {
               type="button"
               disabled={drawing}
               onClick={handleRunDraw}
-              className="rounded-xl bg-amber-700 px-4 py-2 text-xs font-bold text-white hover:bg-amber-800 disabled:opacity-50"
+              className="rounded-xl bg-[#D4AF37] px-4 py-2 text-xs font-bold text-[#09090B] hover:bg-[#E2BF52] disabled:opacity-50"
             >
               {drawing ? "Running Draw..." : "Run Random Lucky Draw"}
             </button>
@@ -657,20 +657,20 @@ function AdminCampaignPanel() {
       )}
 
       {subTab === "logs" && (
-        <div className="max-h-72 space-y-1.5 overflow-y-auto rounded-xl border border-stone-200 bg-white p-3 dark:border-stone-800 dark:bg-stone-950">
+        <div className="max-h-72 space-y-1.5 overflow-y-auto rounded-xl border border-white/[0.08] bg-[#121216] p-3">
           {auditLogs.length === 0 ? (
-            <p className="text-xs text-stone-500">No campaign audit events yet.</p>
+            <p className="text-xs text-[#9A9AA4]">No campaign audit events yet.</p>
           ) : (
             auditLogs.map((log) => (
               <div
                 key={log.id}
-                className="flex flex-wrap items-start justify-between gap-2 border-b border-stone-100 pb-1.5 text-[11px] last:border-b-0 dark:border-stone-800"
+                className="flex flex-wrap items-start justify-between gap-2 border-b border-white/[0.06] pb-1.5 text-[11px] last:border-b-0"
               >
                 <div>
-                  <span className="font-mono font-bold text-amber-800 dark:text-amber-400">{log.action}</span>{" "}
-                  <span className="text-stone-700 dark:text-stone-300">{log.details}</span>
+                  <span className="font-mono font-bold text-[#F0CA65]">{log.action}</span>{" "}
+                  <span className="text-[#D5D5DC]">{log.details}</span>
                 </div>
-                <span className="font-mono text-[10px] text-stone-400">
+                <span className="font-mono text-[10px] text-[#7A7A86]">
                   {new Date(log.at).toLocaleString()}
                 </span>
               </div>

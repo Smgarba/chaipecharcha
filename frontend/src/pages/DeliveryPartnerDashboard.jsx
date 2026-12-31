@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import {
   AlertTriangle,
@@ -35,6 +35,8 @@ function DeliveryPartnerDashboard() {
   const [needsRegister, setNeedsRegister] = useState(false);
 
   const [partner, setPartner] = useState(null);
+  const [partnerToken, setPartnerToken] = useState("");
+  const partnerTokenRef = useRef("");
   const [partnerUpiEdit, setPartnerUpiEdit] = useState("");
   const [orders, setOrders] = useState([]);
   const [notices, setNotices] = useState([]);
@@ -62,10 +64,19 @@ function DeliveryPartnerDashboard() {
     setTimeout(() => setToast(""), 2600);
   };
 
+  const partnerApiRequest = (url, options = {}) => {
+    const token = partnerTokenRef.current || partnerToken;
+    const headers = {
+      ...(options.headers || {}),
+      ...(token ? { "X-Partner-Token": token } : {})
+    };
+    return apiRequest(url, { ...options, headers });
+  };
+
   const loadPartnerData = async (pid, showSpinner = false) => {
     if (showSpinner) setRefreshing(true);
     try {
-      const res = await apiRequest(`/api/delivery/partners/${pid}/orders`);
+      const res = await partnerApiRequest(`/api/delivery/partners/${pid}/orders`);
       setPartner(res.partner);
       setPartnerUpiEdit(res.partner.upiId || "");
       setOrders(res.orders || []);
@@ -80,7 +91,11 @@ function DeliveryPartnerDashboard() {
   useEffect(() => {
     if (!partner) return;
     const socket = ensureSocketConnected();
-    const joinPartner = () => socket.emit("join:partner", partner.id);
+    const joinPartner = () =>
+      socket.emit("join:partner", {
+        partnerId: partner.id,
+        token: partnerTokenRef.current || partnerToken
+      });
     if (socket.connected) joinPartner();
     const onConnect = () => {
       joinPartner();
@@ -104,7 +119,7 @@ function DeliveryPartnerDashboard() {
       socket.off("delivery:notices_updated", onUpdate);
       socket.off("orders:updated", onUpdate);
     };
-  }, [partner?.id, soundEnabled]);
+  }, [partner?.id, partnerToken, soundEnabled]);
 
   useEffect(() => {
     if (!codOrder) return;
@@ -127,6 +142,8 @@ function DeliveryPartnerDashboard() {
           upiId: needsRegister ? registerUpi : void 0
         })
       });
+      partnerTokenRef.current = res.partnerToken || "";
+      setPartnerToken(res.partnerToken || "");
       setPartner(res.partner);
       setPartnerUpiEdit(res.partner.upiId || "");
       setUpiVpa(res.upiVpa);
@@ -151,7 +168,7 @@ function DeliveryPartnerDashboard() {
     }
     setError("");
     try {
-      const res = await apiRequest(`/api/delivery/partners/${partner.id}/upi`, {
+      const res = await partnerApiRequest(`/api/delivery/partners/${partner.id}/upi`, {
         method: "PATCH",
         body: JSON.stringify({ upiId: partnerUpiEdit })
       });
@@ -166,7 +183,7 @@ function DeliveryPartnerDashboard() {
     if (!partner) return;
     setError("");
     try {
-      const res = await apiRequest(`/api/delivery/partners/${partner.id}/status`, {
+      const res = await partnerApiRequest(`/api/delivery/partners/${partner.id}/status`, {
         method: "PATCH",
         body: JSON.stringify({ isOnline: !partner.isOnline })
       });
@@ -181,7 +198,7 @@ function DeliveryPartnerDashboard() {
     if (!partner) return false;
     setError("");
     try {
-      await apiRequest(`/api/delivery/orders/${orderId}/stage`, {
+      await partnerApiRequest(`/api/delivery/orders/${orderId}/stage`, {
         method: "POST",
         body: JSON.stringify({
           partnerId: partner.id,
@@ -490,6 +507,8 @@ function DeliveryPartnerDashboard() {
                 type="button"
                 onClick={() => {
                   setDrawerOpen(false);
+                  partnerTokenRef.current = "";
+                  setPartnerToken("");
                   setPartner(null);
                   setOrders([]);
                   setError("");

@@ -1,9 +1,13 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { MotionConfig } from "motion/react";
+import { CheckCircle2 } from "lucide-react";
 import { AuthModal, readSavedAuthFlow } from "./components/AuthModal.jsx";
 import { BrandedLoader } from "./components/BrandLogo.jsx";
+import { CartDrawer } from "./components/CartDrawer.jsx";
 import { FloatingSupportChat } from "./components/FloatingSupportChat.jsx";
 import { HeySipAssistant } from "./components/HeySipAssistant.jsx";
+import { DishDetailDrawer } from "./components/menu/DishDetailDrawer.jsx";
 import { Navbar } from "./components/Navbar.jsx";
 import { OrderStatusSidebar } from "./components/OrderStatusSidebar.jsx";
 import { PushPermissionPrompt } from "./components/PushPermissionPrompt.jsx";
@@ -21,6 +25,7 @@ import { LocationProvider } from "./context/LocationContext.jsx";
 import { ThemeProvider, useStoreBootstrap } from "./context/ThemeContext.jsx";
 import { AdminDashboardPanel } from "./pages/admin/AdminDashboardPanel.jsx";
 import { AdminLogin } from "./pages/AdminLogin.jsx";
+import { AllMenuPage } from "./pages/AllMenuPage.jsx";
 import { AreaSeoLandingPage } from "./pages/AreaSeoLandingPage.jsx";
 import { CommunityAndIdeasHub } from "./pages/CommunityAndIdeasHub.jsx";
 import { CustomerStorefront } from "./pages/CustomerStorefront.jsx";
@@ -34,6 +39,12 @@ import { OrderHistoryPage } from "./pages/OrderHistoryPage.jsx";
 import { RefundPolicyPage } from "./pages/RefundPolicyPage.jsx";
 import { RegistrationsPage } from "./pages/RegistrationsPage.jsx";
 import { TermsAndConditionsPage } from "./pages/TermsAndConditionsPage.jsx";
+import {
+  buildCartKey,
+  computeMenuUnitPrice,
+  readFavoriteIds,
+  writeFavoriteIds
+} from "./utils/menuHelpers.js";
 function AppShell() {
   const location = useLocation();
   const isStandalonePartnerRoute =
@@ -55,6 +66,86 @@ function AppShell() {
   const [referralModalOpen, setReferralModalOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
+  const [favoriteIds, setFavoriteIds] = useState(() => readFavoriteIds());
+  const [detailDish, setDetailDish] = useState(null);
+  const [toastMsg, setToastMsg] = useState("");
+  const isAdminRoute = location.pathname.startsWith("/admin");
+  const isStandaloneShell = isStandalonePartnerRoute || isAdminRoute;
+
+  const showToast = useCallback((msg) => {
+    setToastMsg(String(msg || ""));
+  }, []);
+
+  useEffect(() => {
+    if (!toastMsg) return;
+    const t = setTimeout(() => setToastMsg(""), 3000);
+    return () => clearTimeout(t);
+  }, [toastMsg]);
+
+  const handleToggleFavorite = useCallback((itemId) => {
+    setFavoriteIds((prev) => {
+      const next = prev.includes(itemId)
+        ? prev.filter((id) => id !== itemId)
+        : [...prev, itemId];
+      writeFavoriteIds(next);
+      return next;
+    });
+  }, []);
+
+  const handleAddLine = useCallback((item, opts = {}) => {
+    if (!item || !item.isAvailable) return;
+    const variantName = opts.variantName || undefined;
+    const addonNames = Array.isArray(opts.addonNames) ? opts.addonNames : [];
+    const notes = opts.notes ? String(opts.notes).slice(0, 120) : undefined;
+    const pricing = computeMenuUnitPrice(item, {
+      mlSize: opts.mlSize || null,
+      variantName,
+      addonNames
+    });
+    const cartKey = buildCartKey(item.id, {
+      mlSize: pricing.mlSize,
+      variantName,
+      addonNames
+    });
+    setCart((prev) => {
+      const existing = prev.find((l) => l.cartKey === cartKey);
+      if (existing) {
+        return prev.map((l) =>
+          l.cartKey === cartKey
+            ? { ...l, qty: Math.min(25, l.qty + 1), unitPrice: pricing.unitPrice, notes: notes || l.notes }
+            : l
+        );
+      }
+      return [
+        ...prev,
+        {
+          cartKey,
+          menuItem: item,
+          mlSize: pricing.mlSize || undefined,
+          variantName,
+          addonNames,
+          unitPrice: pricing.unitPrice,
+          qty: 1,
+          notes
+        }
+      ];
+    });
+    const mlLabel = pricing.mlSize ? ` · ${pricing.mlSize}` : "";
+    showToast(`${item.name}${mlLabel} added to bag`);
+  }, [showToast]);
+
+  const handleUpdateQty = useCallback((cartKey, delta) => {
+    setCart((prev) =>
+      prev
+        .map((l) => (l.cartKey === cartKey ? { ...l, qty: Math.min(25, l.qty + delta) } : l))
+        .filter((l) => l.qty > 0)
+    );
+  }, []);
+
+  const handleOpenDetail = useCallback((item, mlSize = null) => {
+    if (!item) return;
+    setDetailDish({ item, mlSize });
+  }, []);
   useEffect(() => {
     const onKeyDown = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -105,26 +196,23 @@ function AppShell() {
       const menuItem = menuItems.find((m) => m.id === item.menuItemId);
       if (!menuItem || !menuItem.isAvailable) continue;
       const addons = Array.isArray(item.addonNames) ? [...item.addonNames].sort() : [];
-      const variantObj = Array.isArray(menuItem.variants)
-        ? menuItem.variants.find((v) => v.name === item.variantName)
-        : null;
-      const addonTotal = addons.reduce((acc, aName) => {
-        const found = Array.isArray(menuItem.addons)
-          ? menuItem.addons.find((a) => a.name === aName)
-          : null;
-        return acc + (found ? Number(found.price) || 0 : 0);
-      }, 0);
-      const liveUnitPrice =
-        (Number(menuItem.price) || 0) +
-        (variantObj ? Number(variantObj.priceDelta) || 0 : 0) +
-        addonTotal;
-      const cartKey = `${menuItem.id}::${item.variantName || ""}::${addons.join(",")}`;
+      const pricing = computeMenuUnitPrice(menuItem, {
+        mlSize: item.mlSize || null,
+        variantName: item.variantName,
+        addonNames: addons
+      });
+      const cartKey = buildCartKey(menuItem.id, {
+        mlSize: pricing.mlSize,
+        variantName: item.variantName,
+        addonNames: addons
+      });
       newLines.push({
         cartKey,
         menuItem,
+        mlSize: pricing.mlSize || undefined,
         variantName: item.variantName,
         addonNames: item.addonNames || [],
-        unitPrice: liveUnitPrice,
+        unitPrice: pricing.unitPrice,
         qty: item.qty,
         notes: item.notes
       });
@@ -141,31 +229,10 @@ function AppShell() {
     }
     setStoryCreatorOpen(true);
   };
-  const storefrontElement = (
-    <CustomerStorefront
-      cart={cart}
-      setCart={setCart}
-      cartOpen={cartOpen}
-      setCartOpen={setCartOpen}
-      searchQuery={searchQuery}
-      setSearchQuery={setSearchQuery}
-      onOpenAuth={() => setAuthModalOpen(true)}
-      onOpenReferral={() => setReferralModalOpen(true)}
-      onOpenWallet={() => {
-        setWalletInitialTab("wallet");
-        setWalletOpen(true);
-      }}
-      onOpenRewards={() => {
-        setWalletInitialTab("rewards");
-        setWalletOpen(true);
-      }}
-      onOpenOrderSidebar={() => setOrderSidebarOpen(true)}
-    />
-  );
-  return <div className={isStandalonePartnerRoute ? "min-h-screen bg-[#09090B] text-[#F5F0E6]" : "min-h-screen bg-[#09090B] pb-24 text-[#F5F0E6] lg:pb-0"}>
+  return <div className={isStandaloneShell ? "min-h-screen bg-[#09090B] text-[#F5F0E6]" : "min-h-screen bg-[#09090B] pb-24 text-[#F5F0E6] lg:pb-0"}>
       <SeoHead />
-      {!isStandalonePartnerRoute && <VisitorTracker />}
-      {!isStandalonePartnerRoute && <Navbar
+      {!isStandaloneShell && <VisitorTracker />}
+      {!isStandaloneShell && <Navbar
     cartCount={cartCount}
     searchQuery={searchQuery}
     onSearchChange={setSearchQuery}
@@ -179,10 +246,51 @@ function AppShell() {
     onOpenReferral={() => setReferralModalOpen(true)}
   />}
 
+      {toastMsg && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`fixed top-20 right-4 z-[70] flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold shadow-2xl ${
+            toastMsg.toLowerCase().includes("order placed successfully")
+              ? "border-emerald-400/30 bg-emerald-600 text-white"
+              : "border-[#D4AF37]/35 bg-[#121216] text-[#F5F0E6]"
+          }`}
+        >
+          {toastMsg.toLowerCase().includes("order placed successfully") && (
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />
+          )}
+          <span>{toastMsg}</span>
+        </div>
+      )}
+
       <main id="main-content">
       <Routes>
-        <Route path="/" element={storefrontElement} />
-        <Route path="/menu" element={storefrontElement} />
+        <Route
+          path="/"
+          element={<CustomerStorefront
+            cart={cart}
+            favoriteIds={favoriteIds}
+            onToggleFavorite={handleToggleFavorite}
+            onAddLine={handleAddLine}
+            onUpdateQty={handleUpdateQty}
+            onOpenDetail={handleOpenDetail}
+            onOpenReferral={() => setReferralModalOpen(true)}
+          />}
+        />
+        <Route
+          path="/menu"
+          element={<AllMenuPage
+            cart={cart}
+            searchQuery={searchQuery}
+            setSearchQuery={setSearchQuery}
+            favoriteIds={favoriteIds}
+            onToggleFavorite={handleToggleFavorite}
+            onAddLine={handleAddLine}
+            onUpdateQty={handleUpdateQty}
+            onOpenDetail={handleOpenDetail}
+            onOpenReferral={() => setReferralModalOpen(true)}
+          />}
+        />
         <Route
     path="/community"
     element={<CommunityAndIdeasHub
@@ -264,23 +372,55 @@ function AppShell() {
             onClose={() => setReferralModalOpen(false)}
             onOpenAuth={() => setAuthModalOpen(true)}
           />
-          <PushPermissionPrompt />
-          <FloatingSupportChat />
+          <DishDetailDrawer
+            item={detailDish?.item || null}
+            cart={cart}
+            initialMlSize={detailDish?.mlSize || null}
+            favorite={Boolean(detailDish?.item && favoriteIds.includes(detailDish.item.id))}
+            onToggleFavorite={handleToggleFavorite}
+            onClose={() => setDetailDish(null)}
+            onAddLine={handleAddLine}
+            onUpdateQty={handleUpdateQty}
+          />
+          {!isAdminRoute && (
+            <CartDrawer
+              cart={cart}
+              setCart={setCart}
+              cartOpen={cartOpen}
+              setCartOpen={setCartOpen}
+              onUpdateQty={handleUpdateQty}
+              onOpenAuth={() => setAuthModalOpen(true)}
+              onOpenWallet={() => {
+                setWalletInitialTab("wallet");
+                setWalletOpen(true);
+              }}
+              onOpenRewards={() => {
+                setWalletInitialTab("rewards");
+                setWalletOpen(true);
+              }}
+              onOpenOrderSidebar={() => setOrderSidebarOpen(true)}
+              onShowToast={showToast}
+            />
+          )}
+          {!isAdminRoute && <PushPermissionPrompt />}
+          {!isAdminRoute && <FloatingSupportChat />}
           <LocationPickerModal />
         </>
       )}
-      <HeySipAssistant
-        cart={cart}
-        setCart={setCart}
-        setCartOpen={setCartOpen}
-        setSearchQuery={setSearchQuery}
-        setOrderSidebarOpen={setOrderSidebarOpen}
-        onOpenWallet={(tab = "wallet") => {
-          setWalletInitialTab(tab);
-          setWalletOpen(true);
-        }}
-        onOpenAuth={() => setAuthModalOpen(true)}
-      />
+      {!isStandaloneShell && (
+        <HeySipAssistant
+          cart={cart}
+          setCart={setCart}
+          setCartOpen={setCartOpen}
+          setSearchQuery={setSearchQuery}
+          setOrderSidebarOpen={setOrderSidebarOpen}
+          onOpenWallet={(tab = "wallet") => {
+            setWalletInitialTab(tab);
+            setWalletOpen(true);
+          }}
+          onOpenAuth={() => setAuthModalOpen(true)}
+        />
+      )}
       <CommandPalette
         open={commandOpen}
         onClose={() => setCommandOpen(false)}
@@ -312,18 +452,20 @@ function ScrollToTop() {
   return null;
 }
 function App() {
-  return <BrowserRouter>
-      <ScrollToTop />
-      <LanguageProvider>
-        <AuthProvider>
-          <LocationProvider>
-            <ThemeProvider>
-              <AppShell />
-            </ThemeProvider>
-          </LocationProvider>
-        </AuthProvider>
-      </LanguageProvider>
-    </BrowserRouter>;
+  return <MotionConfig reducedMotion="user">
+      <BrowserRouter>
+        <ScrollToTop />
+        <LanguageProvider>
+          <AuthProvider>
+            <LocationProvider>
+              <ThemeProvider>
+                <AppShell />
+              </ThemeProvider>
+            </LocationProvider>
+          </AuthProvider>
+        </LanguageProvider>
+      </BrowserRouter>
+    </MotionConfig>;
 }
 export {
   App as default

@@ -21,8 +21,8 @@ const CHANNEL_OPTIONS = [
   { key: "instagram", label: "Instagram", color: "bg-pink-600" },
   { key: "direct", label: "Direct / Website Search", color: "bg-sky-600" },
   { key: "whatsapp", label: "WhatsApp", color: "bg-green-600" },
-  { key: "google_search", label: "Google / Web Search", color: "bg-amber-500" },
-  { key: "youtube", label: "YouTube", color: "bg-red-600" },
+  { key: "google_search", label: "Google / Web Search", color: "bg-[#D4AF37]" },
+  { key: "youtube", label: "YouTube", color: "bg-rose-600" },
   { key: "facebook", label: "Facebook", color: "bg-blue-600" },
   { key: "referral_link", label: "Referral Link", color: "bg-violet-600" }
 ];
@@ -178,10 +178,10 @@ export function AdminTrafficAnalyticsPanel() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 font-display text-2xl font-bold">
-            <Share2 className="h-6 w-6 text-emerald-700 dark:text-emerald-400" />
+            <Share2 className="h-6 w-6 text-emerald-400" />
             Traffic Sources &amp; QR Referral Analytics
           </h1>
-          <p className="text-xs text-stone-500">
+          <p className="text-xs text-[#9A9AA4]">
             Track QR Code Scans, Instagram, Direct Website Search, WhatsApp, YouTube, Google &amp; create custom referral links with downloadable QR codes.
           </p>
         </div>
@@ -200,7 +200,7 @@ export function AdminTrafficAnalyticsPanel() {
               className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                 range === r.id
                   ? "bg-emerald-700 text-white"
-                  : "border border-stone-300 bg-white text-stone-700 hover:bg-stone-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"
+                  : "border border-white/[0.12] bg-[#121216] text-[#D5D5DC] hover:bg-white/[0.05]"
               }`}
             >
               {r.label}
@@ -209,7 +209,7 @@ export function AdminTrafficAnalyticsPanel() {
           <button
             type="button"
             onClick={() => load(range)}
-            className="inline-flex items-center gap-1 rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-semibold text-white dark:bg-emerald-600"
+            className="inline-flex items-center gap-1 rounded-lg bg-[#D4AF37] text-[#09090B] px-3 py-1.5 text-xs font-semibold"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             Refresh
@@ -218,67 +218,67 @@ export function AdminTrafficAnalyticsPanel() {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-red-300 bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300">
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs font-semibold text-rose-400">
           {error}
         </div>
       )}
 
       {/* Primary KPI Cards */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-        <div className="rounded-2xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900">
-          <p className="text-[11px] font-medium text-stone-500">Total Visits ({range})</p>
+        <div className="rounded-2xl border border-white/[0.08] bg-[#121216] p-4">
+          <p className="text-[11px] font-medium text-[#9A9AA4]">Total Visits ({range})</p>
           <p className="mt-1 font-mono text-2xl font-bold tabular-nums">{summary.totalVisits || 0}</p>
-          <p className="text-[10px] text-stone-400">Today: {summary.todayVisits || 0} · Unique: {summary.uniqueVisitors || 0}</p>
+          <p className="text-[10px] text-[#7A7A86]">Today: {summary.todayVisits || 0} · Unique: {summary.uniqueVisitors || 0}</p>
         </div>
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-900/60 dark:bg-emerald-950/30">
-          <p className="flex items-center gap-1 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+        <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/10 p-4">
+          <p className="flex items-center gap-1 text-[11px] font-semibold text-emerald-300">
             <QrCode className="h-3.5 w-3.5" /> QR Code Scans
           </p>
-          <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-emerald-700 dark:text-emerald-300">
+          <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-emerald-400">
             {summary.qrScans || 0}
           </p>
-          <p className="text-[10px] text-emerald-800/75 dark:text-emerald-300/75">
+          <p className="text-[10px] text-emerald-800/75">
             Hits: {summary.totalQrScanHits || summary.qrScans || 0} · Unique: {summary.uniqueQrScanners || 0}
           </p>
         </div>
-        <div className="rounded-2xl border border-teal-200 bg-teal-50/70 p-4 dark:border-teal-900/60 dark:bg-teal-950/30">
-          <p className="flex items-center gap-1 text-[11px] font-semibold text-teal-800 dark:text-teal-300">
+        <div className="rounded-2xl border border-teal-200 bg-teal-50/70 p-4">
+          <p className="flex items-center gap-1 text-[11px] font-semibold text-teal-800">
             <UserPlus className="h-3.5 w-3.5" /> QR Registrations
           </p>
-          <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-teal-700 dark:text-teal-300">
+          <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-teal-700">
             {summary.qrRegistrations || 0}
           </p>
-          <p className="text-[10px] text-teal-800/75 dark:text-teal-300/75">
+          <p className="text-[10px] text-teal-800/75">
             {summary.qrConversionPct || 0}% scan-to-signup
           </p>
         </div>
-        <div className="rounded-2xl border border-violet-200 bg-violet-50/70 p-4 dark:border-violet-900/60 dark:bg-violet-950/30">
-          <p className="flex items-center gap-1 text-[11px] font-semibold text-violet-800 dark:text-violet-300">
+        <div className="rounded-2xl border border-violet-200 bg-violet-50/70 p-4">
+          <p className="flex items-center gap-1 text-[11px] font-semibold text-violet-800">
             <UserPlus className="h-3.5 w-3.5" /> Total Signups
           </p>
-          <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-violet-700 dark:text-violet-300">
+          <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-violet-700">
             {summary.totalRegistrations || 0}
           </p>
-          <p className="text-[10px] text-violet-800/75 dark:text-violet-300/75">
+          <p className="text-[10px] text-violet-800/75">
             IG: {summary.instagramRegistrations || 0} · Direct: {summary.directRegistrations || 0}
           </p>
         </div>
-        <div className="rounded-2xl border border-pink-200 bg-pink-50/70 p-4 dark:border-pink-900/60 dark:bg-pink-950/30">
-          <p className="flex items-center gap-1 text-[11px] font-semibold text-pink-800 dark:text-pink-300">
+        <div className="rounded-2xl border border-pink-200 bg-pink-50/70 p-4">
+          <p className="flex items-center gap-1 text-[11px] font-semibold text-pink-800">
             <Instagram className="h-3.5 w-3.5" /> Instagram
           </p>
-          <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-pink-700 dark:text-pink-300">
+          <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-pink-700">
             {summary.instagramVisits || 0}
           </p>
-          <p className="text-[10px] text-pink-800/75 dark:text-pink-300/75">
+          <p className="text-[10px] text-pink-800/75">
             Signups: {summary.instagramRegistrations || 0}
           </p>
         </div>
-        <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-4 dark:border-sky-900/60 dark:bg-sky-950/30">
-          <p className="flex items-center gap-1 text-[11px] font-semibold text-sky-800 dark:text-sky-300">
+        <div className="rounded-2xl border border-sky-500/25 bg-sky-500/10 p-4">
+          <p className="flex items-center gap-1 text-[11px] font-semibold text-sky-300">
             <Globe className="h-3.5 w-3.5" /> Direct / Other
           </p>
-          <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-sky-700 dark:text-sky-300">
+          <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-sky-400">
             {(summary.directVisits || 0) +
               (summary.googleVisits || 0) +
               (summary.whatsappVisits || 0) +
@@ -286,7 +286,7 @@ export function AdminTrafficAnalyticsPanel() {
               (summary.facebookVisits || 0) +
               (summary.referralVisits || 0)}
           </p>
-          <p className="text-[10px] text-sky-800/75 dark:text-sky-300/75">
+          <p className="text-[10px] text-sky-800/75">
             Direct: {summary.directVisits || 0} · Signups: {(summary.directRegistrations || 0) + (summary.otherRegistrations || 0)}
           </p>
         </div>
@@ -294,7 +294,7 @@ export function AdminTrafficAnalyticsPanel() {
 
       {/* Breakdown Bars + Day-wise Trend */}
       <div className="grid gap-5 lg:grid-cols-12">
-        <div className="rounded-2xl border border-stone-200 bg-white p-5 lg:col-span-5 dark:border-stone-800 dark:bg-stone-900">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#121216] p-5 lg:col-span-5">
           <h2 className="text-sm font-bold">Source Breakdown (Visits &amp; Signups)</h2>
           <div className="mt-4 space-y-3">
             {breakdown.map((row) => (
@@ -302,13 +302,13 @@ export function AdminTrafficAnalyticsPanel() {
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="font-semibold">{row.label}</span>
                   <span className="font-mono font-bold tabular-nums">
-                    {row.count} <span className="text-stone-400">({row.sharePct}%)</span>
-                    <span className="ml-1.5 rounded bg-teal-100 px-1.5 py-0.5 text-[10px] font-semibold text-teal-800 dark:bg-teal-950/60 dark:text-teal-300">
+                    {row.count} <span className="text-[#7A7A86]">({row.sharePct}%)</span>
+                    <span className="ml-1.5 rounded bg-teal-100 px-1.5 py-0.5 text-[10px] font-semibold text-teal-800">
                       {row.registrations || 0} reg
                     </span>
                   </span>
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-stone-100 dark:bg-stone-800">
+                <div className="h-2 w-full overflow-hidden rounded-full bg-[#18181D]">
                   <div
                     className={`h-full rounded-full transition-all ${CHANNEL_COLOR[row.key] || "bg-emerald-600"}`}
                     style={{ width: `${row.sharePct > 0 ? Math.max(4, row.sharePct) : 0}%` }}
@@ -319,14 +319,14 @@ export function AdminTrafficAnalyticsPanel() {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-stone-200 bg-white p-5 lg:col-span-7 dark:border-stone-800 dark:bg-stone-900">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#121216] p-5 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-bold">Day-Wise Traffic Trend</h2>
-            <div className="flex items-center gap-3 text-[11px] text-stone-500">
+            <div className="flex items-center gap-3 text-[11px] text-[#9A9AA4]">
               <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-xs bg-emerald-600" /> QR</span>
               <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-xs bg-pink-600" /> IG</span>
               <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-xs bg-sky-600" /> Direct</span>
-              <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-xs bg-amber-500" /> Other</span>
+              <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-xs bg-[#D4AF37]" /> Other</span>
             </div>
           </div>
           <div className="mt-4 grid h-40 grid-cols-7 items-end gap-2 sm:grid-cols-14">
@@ -342,17 +342,17 @@ export function AdminTrafficAnalyticsPanel() {
                   className="flex h-full flex-col items-center justify-end gap-1"
                   title={`${d.day}: ${d.total} visits (QR: ${d.qr_scan}, IG: ${d.instagram}, Direct: ${d.direct}, Other: ${d.other})`}
                 >
-                  <span className="font-mono text-[9px] text-stone-500">{d.total > 0 ? d.total : ""}</span>
+                  <span className="font-mono text-[9px] text-[#9A9AA4]">{d.total > 0 ? d.total : ""}</span>
                   <div
-                    className="flex w-full flex-col justify-end overflow-hidden rounded-t-md bg-stone-200 dark:bg-stone-800"
+                    className="flex w-full flex-col justify-end overflow-hidden rounded-t-md bg-white/[0.08]"
                     style={{ height: `${totalPct}%` }}
                   >
-                    {othPct > 0 && <div className="w-full bg-amber-500" style={{ height: `${othPct}%` }} />}
+                    {othPct > 0 && <div className="w-full bg-[#D4AF37]" style={{ height: `${othPct}%` }} />}
                     {dirPct > 0 && <div className="w-full bg-sky-600" style={{ height: `${dirPct}%` }} />}
                     {igPct > 0 && <div className="w-full bg-pink-600" style={{ height: `${igPct}%` }} />}
                     {qrPct > 0 && <div className="w-full bg-emerald-600" style={{ height: `${qrPct}%` }} />}
                   </div>
-                  <span className="text-[9px] text-stone-500">{d.label.slice(0, 2)}</span>
+                  <span className="text-[9px] text-[#9A9AA4]">{d.label.slice(0, 2)}</span>
                 </div>
               );
             })}
@@ -361,21 +361,21 @@ export function AdminTrafficAnalyticsPanel() {
       </div>
 
       {/* Trackable Referral Links & QR Code Generator */}
-      <div className="rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900">
+      <div className="rounded-2xl border border-white/[0.08] bg-[#121216] p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="flex items-center gap-2 text-base font-bold">
-              <Link2 className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
+              <Link2 className="h-4 w-4 text-emerald-400" />
               Referral Links &amp; QR Codes
             </h2>
-            <p className="text-xs text-stone-500">
+            <p className="text-xs text-[#9A9AA4]">
               Share these tracked links on Instagram, WhatsApp, YouTube or download printable QR codes for posters/tables.
             </p>
           </div>
           <select
             value={baseDomain}
             onChange={(e) => setBaseDomain(e.target.value)}
-            className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 font-mono text-[11px] dark:border-stone-700 dark:bg-stone-950"
+            className="rounded-lg border border-white/[0.12] bg-[#121216] px-2.5 py-1.5 font-mono text-[11px]"
           >
             <option value="https://www.chuskify.live">https://www.chuskify.live</option>
             <option value="https://chuskify.live">https://chuskify.live</option>
@@ -385,19 +385,19 @@ export function AdminTrafficAnalyticsPanel() {
           </select>
         </div>
 
-        <form onSubmit={handleCreateLink} className="mt-4 grid gap-2.5 rounded-xl border border-stone-200 bg-stone-50 p-3.5 sm:grid-cols-5 dark:border-stone-800 dark:bg-stone-950">
+        <form onSubmit={handleCreateLink} className="mt-4 grid gap-2.5 rounded-xl border border-white/[0.08] bg-[#0F0F13] p-3.5 sm:grid-cols-5">
           <input
             type="text"
             required
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder="Campaign Name (e.g. Sarafa Poster QR)"
-            className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs sm:col-span-2 dark:border-stone-700 dark:bg-stone-900"
+            className="rounded-lg border border-white/[0.12] bg-[#121216] px-3 py-2 text-xs sm:col-span-2"
           />
           <select
             value={newChannel}
             onChange={(e) => setNewChannel(e.target.value)}
-            className="rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
+            className="rounded-lg border border-white/[0.12] bg-[#121216] px-2.5 py-2 text-xs"
           >
             {CHANNEL_OPTIONS.map((c) => (
               <option key={c.key} value={c.key}>{c.label}</option>
@@ -408,7 +408,7 @@ export function AdminTrafficAnalyticsPanel() {
             value={newCode}
             onChange={(e) => setNewCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 24))}
             placeholder="Code (e.g. SARAFAQR)"
-            className="rounded-lg border border-stone-300 bg-white px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-900"
+            className="rounded-lg border border-white/[0.12] bg-[#121216] px-3 py-2 font-mono text-xs"
           />
           <button
             type="submit"
@@ -422,7 +422,7 @@ export function AdminTrafficAnalyticsPanel() {
 
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-stone-200 text-[11px] text-stone-500 dark:border-stone-800">
+            <thead className="border-b border-white/[0.08] text-[11px] text-[#9A9AA4]">
               <tr>
                 <th className="py-2 pr-3">Campaign / Name</th>
                 <th className="py-2 pr-3">Channel</th>
@@ -432,14 +432,14 @@ export function AdminTrafficAnalyticsPanel() {
                 <th className="py-2 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
+            <tbody className="divide-y divide-white/[0.05]">
               {links.map((link) => {
                 const fullUrl = buildTrackedUrl(link, baseDomain);
                 return (
                   <tr key={link.id}>
                     <td className="py-2.5 pr-3">
                       <p className="font-bold">{link.name}</p>
-                      <p className="font-mono text-[10px] text-stone-400">Code: {link.code}</p>
+                      <p className="font-mono text-[10px] text-[#7A7A86]">Code: {link.code}</p>
                     </td>
                     <td className="py-2.5 pr-3">
                       <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold text-white ${CHANNEL_COLOR[link.channel] || "bg-stone-600"}`}>
@@ -447,19 +447,19 @@ export function AdminTrafficAnalyticsPanel() {
                       </span>
                     </td>
                     <td className="max-w-[260px] py-2.5 pr-3">
-                      <code className="block truncate rounded bg-stone-100 px-2 py-1 text-[10.5px] text-stone-700 dark:bg-stone-950 dark:text-stone-300">
+                      <code className="block truncate rounded bg-[#18181D] px-2 py-1 text-[10.5px] text-[#D5D5DC]">
                         {fullUrl}
                       </code>
                     </td>
                     <td className="py-2.5 pr-3 text-right font-mono font-bold tabular-nums">
                       {link.rangeVisits || 0}
-                      <span className="block text-[10px] font-normal text-stone-400">
+                      <span className="block text-[10px] font-normal text-[#7A7A86]">
                         Total Hits: {link.totalScans || link.clicks || 0}
                       </span>
                     </td>
-                    <td className="py-2.5 pr-3 text-right font-mono font-bold tabular-nums text-teal-700 dark:text-teal-300">
+                    <td className="py-2.5 pr-3 text-right font-mono font-bold tabular-nums text-teal-700">
                       {link.rangeRegistrations || 0}
-                      <span className="block text-[10px] font-normal text-stone-400">
+                      <span className="block text-[10px] font-normal text-[#7A7A86]">
                         All: {link.totalRegistrations || 0} · {link.conversionPct || 0}%
                       </span>
                     </td>
@@ -468,9 +468,9 @@ export function AdminTrafficAnalyticsPanel() {
                         <button
                           type="button"
                           onClick={() => handleCopy(link.id, fullUrl)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-stone-300 px-2.5 py-1 text-[11px] font-semibold hover:bg-stone-50 dark:border-stone-700"
+                          className="inline-flex items-center gap-1 rounded-lg border border-white/[0.12] px-2.5 py-1 text-[11px] font-semibold hover:bg-white/[0.05]"
                         >
-                          {copiedId === link.id ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
+                          {copiedId === link.id ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
                           {copiedId === link.id ? "Copied" : "Copy"}
                         </button>
                         <button
@@ -486,7 +486,7 @@ export function AdminTrafficAnalyticsPanel() {
                             type="button"
                             onClick={() => handleDeleteLink(link.id)}
                             aria-label="Delete link"
-                            className="rounded-lg border border-red-200 p-1 text-red-600 hover:bg-red-50 dark:border-red-900/50 dark:hover:bg-red-950/30"
+                            className="rounded-lg border border-rose-500/25 p-1 text-rose-400 hover:bg-rose-500/15"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -503,11 +503,11 @@ export function AdminTrafficAnalyticsPanel() {
 
       {/* Recent Traffic Visits + Recent Signups by Source */}
       <div className="grid gap-5 lg:grid-cols-12">
-        <div className="rounded-2xl border border-stone-200 bg-white p-5 lg:col-span-7 dark:border-stone-800 dark:bg-stone-900">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#121216] p-5 lg:col-span-7">
           <h2 className="text-sm font-bold">Recent Traffic Visits</h2>
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-stone-200 text-[11px] text-stone-500 dark:border-stone-800">
+              <thead className="border-b border-white/[0.08] text-[11px] text-[#9A9AA4]">
                 <tr>
                   <th className="py-2 pr-3">Time</th>
                   <th className="py-2 pr-3">Source</th>
@@ -516,17 +516,17 @@ export function AdminTrafficAnalyticsPanel() {
                   <th className="py-2">Area / Device</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
+              <tbody className="divide-y divide-white/[0.05]">
                 {recentEvents.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-6 text-center text-stone-500">
+                    <td colSpan={5} className="py-6 text-center text-[#9A9AA4]">
                       No tracked source visits yet in this range. Share a referral link or scan a QR code to see live entries!
                     </td>
                   </tr>
                 ) : (
                   recentEvents.slice(0, 40).map((ev) => (
                     <tr key={ev.id}>
-                      <td className="whitespace-nowrap py-2 pr-3 font-mono text-[11px] text-stone-500">
+                      <td className="whitespace-nowrap py-2 pr-3 font-mono text-[11px] text-[#9A9AA4]">
                         {new Date(ev.timestamp).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
                       </td>
                       <td className="py-2 pr-3">
@@ -535,8 +535,8 @@ export function AdminTrafficAnalyticsPanel() {
                         </span>
                       </td>
                       <td className="py-2 pr-3 font-mono text-[11px]">{ev.refCode || "—"}</td>
-                      <td className="py-2 pr-3 font-mono text-[11px] text-stone-600 dark:text-stone-300">{ev.path || "/"}</td>
-                      <td className="py-2 text-[11px] text-stone-500">{ev.area || "Indore"} · {ev.device || "Mobile"}</td>
+                      <td className="py-2 pr-3 font-mono text-[11px] text-[#A8A8B3]">{ev.path || "/"}</td>
+                      <td className="py-2 text-[11px] text-[#9A9AA4]">{ev.area || "Indore"} · {ev.device || "Mobile"}</td>
                     </tr>
                   ))
                 )}
@@ -545,14 +545,14 @@ export function AdminTrafficAnalyticsPanel() {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-stone-200 bg-white p-5 lg:col-span-5 dark:border-stone-800 dark:bg-stone-900">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#121216] p-5 lg:col-span-5">
           <h2 className="flex items-center gap-1.5 text-sm font-bold">
-            <UserPlus className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+            <UserPlus className="h-4 w-4 text-teal-600" />
             Recent Signups by Source
           </h2>
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-stone-200 text-[11px] text-stone-500 dark:border-stone-800">
+              <thead className="border-b border-white/[0.08] text-[11px] text-[#9A9AA4]">
                 <tr>
                   <th className="py-2 pr-3">User</th>
                   <th className="py-2 pr-3">Source</th>
@@ -560,10 +560,10 @@ export function AdminTrafficAnalyticsPanel() {
                   <th className="py-2">Time</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
+              <tbody className="divide-y divide-white/[0.05]">
                 {recentRegistrations.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="py-6 text-center text-stone-500">
+                    <td colSpan={4} className="py-6 text-center text-[#9A9AA4]">
                       No attributed registrations yet in this range.
                     </td>
                   </tr>
@@ -577,7 +577,7 @@ export function AdminTrafficAnalyticsPanel() {
                         </span>
                       </td>
                       <td className="py-2 pr-3 font-mono text-[11px]">{reg.refCode || "—"}</td>
-                      <td className="whitespace-nowrap py-2 font-mono text-[10.5px] text-stone-500">
+                      <td className="whitespace-nowrap py-2 font-mono text-[10.5px] text-[#9A9AA4]">
                         {new Date(reg.timestamp).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
                       </td>
                     </tr>
@@ -593,15 +593,15 @@ export function AdminTrafficAnalyticsPanel() {
       {qrPreview && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4" onClick={() => setQrPreview(null)}>
           <div
-            className="w-full max-w-sm rounded-2xl border border-emerald-300 bg-white p-6 text-center text-stone-900 shadow-2xl"
+            className="w-full max-w-sm rounded-2xl border border-emerald-500/30 bg-[#121216] p-6 text-center text-[#F5F0E6] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <h3 className="font-display text-lg font-bold">{qrPreview.link.name}</h3>
-            <p className="mt-1 font-mono text-[11px] text-emerald-700">Code: {qrPreview.link.code}</p>
-            <div className="mt-4 flex justify-center rounded-xl border border-stone-200 bg-white p-3">
+            <p className="mt-1 font-mono text-[11px] text-emerald-400">Code: {qrPreview.link.code}</p>
+            <div className="mt-4 flex justify-center rounded-xl border border-white/[0.08] bg-[#121216] p-3">
               <img src={qrPreview.dataUrl} alt={qrPreview.link.name} className="h-56 w-56" />
             </div>
-            <p className="mt-2 break-all font-mono text-[10px] text-stone-500">{qrPreview.url}</p>
+            <p className="mt-2 break-all font-mono text-[10px] text-[#9A9AA4]">{qrPreview.url}</p>
             <div className="mt-4 grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -614,7 +614,7 @@ export function AdminTrafficAnalyticsPanel() {
               <button
                 type="button"
                 onClick={() => setQrPreview(null)}
-                className="rounded-xl border border-stone-300 py-2.5 text-xs font-semibold text-stone-700 hover:bg-stone-50"
+                className="rounded-xl border border-white/[0.12] py-2.5 text-xs font-semibold text-[#D5D5DC] hover:bg-white/[0.05]"
               >
                 Close
               </button>

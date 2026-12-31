@@ -13,9 +13,9 @@ const DEFAULT_SEO = {
 const ROUTE_SEO = {
   "/": DEFAULT_SEO,
   "/menu": {
-    title: "Late-Night Chai Menu Indore | Chuskify",
+    title: "Midnight Chai & Snacks Menu (100ml–500ml) | Chuskify",
     description:
-      "Browse kulhad masala chai, adrak chai, bun maska, maggi, and Indori poha combos delivered hot from 10 PM to 4 AM across Indore.",
+      "Browse Chuskify's full late-night Indore menu: kulhad chai in 100ml, 250ml & 500ml flasks, sandwiches, and snacks delivered hot 10 PM–4 AM.",
     robots: DEFAULT_SEO.robots
   },
   "/community": {

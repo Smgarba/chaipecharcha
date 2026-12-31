@@ -48,6 +48,15 @@ function StoreFooter({ onOpenReferralModal }) {
           <h4 className="text-xs font-semibold uppercase tracking-wider text-white">Orders &amp; Operations</h4>
           <ul className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-stone-300 md:grid-cols-1">
             <li><Link to="/orders" className="inline-flex min-h-[36px] items-center py-1 hover:text-amber-400">Track &amp; Repeat Orders</Link></li>
+            <li>
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new CustomEvent("cpc:open-support", { detail: { tab: "chat" } }))}
+                className="inline-flex min-h-[36px] cursor-pointer items-center py-1 text-left hover:text-amber-400"
+              >
+                Help &amp; Support
+              </button>
+            </li>
             <li><Link to="/delivery-partner" className="inline-flex min-h-[36px] items-center py-1 hover:text-amber-400">Delivery Partner Portal</Link></li>
             <li><Link to="/influencer-partnership" className="inline-flex min-h-[36px] items-center py-1 text-amber-400 hover:underline">Influencer Partnership</Link></li>
             <li><Link to="/ipptermsandcondition" className="inline-flex min-h-[36px] items-center py-1 hover:text-amber-400">IPP Terms (23 Sections)</Link></li>

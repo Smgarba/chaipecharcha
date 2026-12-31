@@ -8,7 +8,12 @@ import { AdminTrafficAnalyticsPanel } from "../../components/AdminTrafficAnalyti
 import { AdminNotificationPanel } from "../../components/AdminNotificationPanel.jsx";
 import { AdminRegistrationsPanel } from "../../components/AdminRegistrationsPanel.jsx";
 import { AdminProductionReadinessPanel } from "../../components/AdminProductionReadinessPanel.jsx";
-import { AdminSipAnalyticsSection } from "../../components/AdminSipAnalyticsSection.jsx";
+import { AdminLayout } from "./AdminLayout.jsx";
+import { AdminOverviewView } from "./AdminOverviewView.jsx";
+import { AdminAuditLogsView } from "./AdminAuditLogsView.jsx";
+import { AdminRolesView, AdminSecurityEventsView } from "./AdminSecurityView.jsx";
+import { AdminBanner } from "./AdminUI.jsx";
+import { ADMIN_TAB_STORAGE_KEY, VALID_ADMIN_TABS } from "./adminConfig.js";
 import {
   Activity,
   AlertCircle,
@@ -70,7 +75,6 @@ import { useStoreBootstrap } from "../../context/ThemeContext.jsx";
 import { apiRequest, ensureSocketConnected, getAuthToken } from "../../services/api.js";
 import { downloadCsv } from "../../utils/exportReports.js";
 import { playMusicPreview, playOrderChime, stopMusicPreview } from "../../utils/soundAlert.js";
-const ADMIN_TAB_STORAGE_KEY = "cpc_admin_active_tab_v1";
 const SOCIAL_PLATFORM_OPTIONS = [
   { value: "instagram", label: "Instagram" },
   { value: "whatsapp", label: "WhatsApp" },
@@ -82,29 +86,6 @@ const SOCIAL_PLATFORM_OPTIONS = [
   { value: "telegram", label: "Telegram" },
   { value: "website", label: "Website / Blog" }
 ];
-const VALID_ADMIN_TABS = new Set([
-  "overview",
-  "live-orders",
-  "kds",
-  "menu",
-  "delivery",
-  "coupons",
-  "slider",
-  "theme",
-  "stories-music",
-  "inventory",
-  "finance",
-  "crm-staff",
-  "charcha-mod",
-  "support",
-  "ipp",
-  "live-map",
-  "traffic-sources",
-  "notifications",
-  "trust-docs",
-  "production",
-  "night-ops"
-]);
 
 function readInitialAdminTab() {
   try {
@@ -149,6 +130,7 @@ function AdminDashboardPanel() {
   const [toast, setToast] = useState("");
   const [alarmOn, setAlarmOn] = useState(true);
   const [topSearch, setTopSearch] = useState("");
+  const [dashboardAlerts, setDashboardAlerts] = useState([]);
   const [kotOrder, setKotOrder] = useState(null);
   const [codSettlePartner, setCodSettlePartner] = useState(null);
   const [codSettleQr, setCodSettleQr] = useState("");
@@ -528,13 +510,21 @@ function AdminDashboardPanel() {
     return Array.from(new Set([...base, ...fromItems]));
   }, [data?.menuItems]);
   if (authLoading) {
-    return <div className="p-10 text-center text-sm text-stone-500">Checking DB permissions...</div>;
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#09090B] p-10 text-center text-xs font-medium text-[#9A9AA4]">
+        Verifying admin permissions...
+      </div>
+    );
   }
   if (!user || !isAdmin) {
     return <Navigate to="/admin/login" replace />;
   }
   if (loading || !data) {
-    return <div className="p-10 text-center text-sm text-stone-500">Loading Operations Console...</div>;
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#09090B] p-10 text-center text-xs font-medium text-[#9A9AA4]">
+        Loading Chuskify Admin Console...
+      </div>
+    );
   }
   const acknowledgeOrder = (orderId) => {
     setAcknowledgedOrderIds((prev) => (prev.includes(orderId) ? prev : [...prev, orderId]));
@@ -942,329 +932,66 @@ function AdminDashboardPanel() {
   const supportAgents = data.users.filter((u) => ["support_agent", "admin", "manager"].includes(u.role));
   const selectedTicket = data.supportTickets.find((t) => t.id === selectedTicketId) || null;
   const ticketIsClosed = selectedTicket?.status === "Resolved";
-  const sidebarNav = [
-    { id: "overview", label: "Dashboard", icon: BarChart3 },
-    { id: "live-orders", label: "Orders", icon: Bell, badge: stats.newCount || void 0 },
-    { id: "kds", label: "Kitchen (KDS)", icon: ChefHat },
-    { id: "menu", label: "Menu", icon: UtensilsCrossed },
-    { id: "delivery", label: "Delivery Fleet", icon: Truck },
-    { id: "coupons", label: "Coupons", icon: Tag },
-    { id: "slider", label: "Hero Slider", icon: Images },
-    { id: "theme", label: "3D Themes", icon: Palette },
-    { id: "stories-music", label: "Stories & Music", icon: Music2 },
-    { id: "inventory", label: "Inventory", icon: Layers, badge: stats.lowStock || void 0 },
-    { id: "finance", label: "Finance", icon: IndianRupee },
-    { id: "crm-staff", label: "Users & Wallet", icon: Users },
-    { id: "charcha-mod", label: "Charcha & Activity", icon: Activity },
-    { id: "support", label: "Support Agents", icon: Headphones, badge: stats.openTickets || void 0 },
-    { id: "ipp", label: "Influencer (IPP)", icon: Handshake },
-    { id: "live-map", label: "Live Visitors & Map", icon: MapPin },
-    { id: "traffic-sources", label: "Traffic & QR Links", icon: QrCode },
-    { id: "notifications", label: "Notifications", icon: Bell },
-    { id: "trust-docs", label: "Trust & Udyam Docs", icon: ShieldCheck },
-    { id: "production", label: "Security & Scale (30)", icon: ShieldCheck },
-    { id: "night-ops", label: "Outlet Info", icon: Settings }
-  ];
-  return <div className="min-h-screen bg-[#09090B] text-[#F5F0E6]">
+  const criticalAlertsCount = dashboardAlerts.filter((a) => a.level === "critical").length;
+  return (
+    <>
       <SeoHead
-    title="Admin Operations & KDS | chuskify"
-    description="Internal kitchen display, fleet dispatch, and store management console."
-    canonicalPath="/admin"
-    noIndex
-  />
-      {toast && <div className="fixed top-20 right-4 z-50 rounded-xl border border-[#F0CA65]/40 bg-gradient-to-r from-[#F0CA65] to-[#D4AF37] px-4 py-2.5 text-xs font-bold text-[#09090B] shadow-lg">
+        title="Admin Operations & Security | chuskify"
+        description="Internal operations, finance, analytics, and audit console."
+        canonicalPath="/admin"
+        noIndex
+      />
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-18 right-4 z-[80] rounded-lg border border-[#D4AF37]/40 bg-[#18181D] px-4 py-2.5 text-xs font-medium text-[#F5F0E6] shadow-2xl"
+        >
           {toast}
-        </div>}
-
-      {
-    /* Obsidian & Gold Top Header Bar */
-  }
-      <div className="border-b border-[#D4AF37]/20 bg-[#111114] px-4 py-3 sm:px-6">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-b from-[#F0CA65] via-[#D4AF37] to-[#B88E22] text-[#09090B] shadow-sm">
-              <ShieldCheck className="h-5 w-5" />
-            </span>
-            <div>
-              <p className="text-sm font-bold text-[#F5F0E6]">CHUSKIFY · Partner Ops</p>
-              <p className="font-mono text-[10px] text-[#C2B89F]">{user.email} ({user.role})</p>
-            </div>
-          </div>
-
-          <div className="relative min-w-[240px] flex-1 max-w-md">
-            <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-[#C2B89F]/70" />
-            <input
-    type="search"
-    value={topSearch}
-    onChange={(e) => setTopSearch(e.target.value)}
-    placeholder="Look for order ID, food item, or customer name..."
-    className="w-full rounded-xl border border-[#D4AF37]/25 bg-[#09090B] py-2 pr-3 pl-9 text-xs text-[#F5F0E6] placeholder:text-[#C2B89F]/50 focus:border-[#D4AF37] focus:outline-none"
-  />
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              Riders Online ({String(stats.onlineRiders).padStart(2, "0")})
-            </span>
-
-            {unacknowledgedNewOrders.length > 0 && alarmOn && (
-              <button
-                type="button"
-                onClick={silenceAllRings}
-                className="inline-flex items-center gap-1 rounded-xl bg-red-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-700"
-              >
-                Stop Ring ({unacknowledgedNewOrders.length})
-              </button>
-            )}
-
-            <button
-    type="button"
-    onClick={() => setAlarmOn((v) => !v)}
-    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold ${alarmOn && unacknowledgedNewOrders.length > 0 ? "border-red-400 bg-red-50 text-red-800" : alarmOn ? "border-orange-300 bg-orange-50 text-orange-800" : "border-stone-200 bg-white text-stone-500"}`}
-  >
-              <Volume2 className="h-3.5 w-3.5" />
-              {alarmOn ? unacknowledgedNewOrders.length > 0 ? `Ringing (${unacknowledgedNewOrders.length} New)` : "Bell On" : "Muted"}
-            </button>
-          </div>
         </div>
-      </div>
+      )}
 
-      <div className="mx-auto grid max-w-[1440px] gap-6 px-4 py-6 lg:grid-cols-12">
-        {
-    /* Crisp White Left Navigation Sidebar */
-  }
-        <aside className="lg:col-span-2">
-          <div className="flex gap-1 overflow-x-auto rounded-2xl border border-[#D4AF37]/20 bg-[#111114] p-2 shadow-2xs lg:flex-col">
-            {sidebarNav.map((item) => {
-    const Icon = item.icon;
-    const active = tab === item.id;
-    return <button
-      key={item.id}
-      type="button"
-      onClick={() => setTab(item.id)}
-      className={`flex shrink-0 items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition ${active ? "bg-gradient-to-r from-[#F0CA65] via-[#D4AF37] to-[#B88E22] font-bold text-[#09090B] shadow-sm" : "text-[#C2B89F] hover:bg-[#1A1A20] hover:text-[#F5F0E6]"}`}
-    >
-                  <span className="flex items-center gap-2 whitespace-nowrap">
-                    <Icon className="h-4 w-4" />
-                    {item.label}
-                  </span>
-                  {item.badge ? <span className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold ${active ? "bg-[#09090B] text-[#F0CA65]" : "bg-red-600 text-white"}`}>
-                      {item.badge}
-                    </span> : null}
-                </button>;
-  })}
+      <AdminLayout
+        activeTab={tab}
+        onSelectTab={setTab}
+        badges={{
+          newCount: stats.newCount,
+          lowStock: stats.lowStock,
+          openTickets: stats.openTickets,
+          criticalEvents: criticalAlertsCount
+        }}
+        searchValue={topSearch}
+        onSearchChange={setTopSearch}
+        alarmOn={alarmOn}
+        onToggleAlarm={() => setAlarmOn((v) => !v)}
+        unacknowledgedCount={unacknowledgedNewOrders.length}
+        onSilenceAll={silenceAllRings}
+        alerts={dashboardAlerts}
+      >
+        {error && (
+          <div className="mb-5">
+            <AdminBanner tone="error" message={error} onDismiss={() => setError("")} />
           </div>
-        </aside>
+        )}
 
-        {
-    /* Main Operations Workspace */
-  }
-        <div className="lg:col-span-10">
-          {error && <div className="mb-4 flex items-center gap-2 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-xs text-red-800">
-              <AlertCircle className="h-4 w-4" />
-              {error}
-            </div>}
+        {tab === "overview" && (
+          <AdminOverviewView
+            data={data}
+            onNavigateTab={setTab}
+            onAlertsLoaded={setDashboardAlerts}
+          />
+        )}
 
-          {
-    /* 1. OVERVIEW TAB (Screenshot 4 & 8 Aesthetic: 5-KPI + Timeline SVG + Donut Breakdown + Delivery Execs + Order List) */
-  }
-          {tab === "overview" && <div className="space-y-6">
-              {
-    /* 5-KPI Bar */
-  }
-              <div className="grid gap-3 rounded-2xl border border-stone-200 bg-white p-5 sm:grid-cols-2 lg:grid-cols-5 dark:border-stone-800 dark:bg-stone-900">
-                <div>
-                  <p className="text-xs font-medium text-stone-500">Total Orders</p>
-                  <p className="mt-1 font-mono text-3xl font-bold tabular-nums">{stats.totalOrders}</p>
-                </div>
-                <div>
-                  <p className="text-xs font-medium text-stone-500">Fulfilled Orders</p>
-                  <p className="mt-1 font-mono text-3xl font-bold tabular-nums text-emerald-700">{stats.fulfilled}</p>
-                </div>
-                <div>
-                  <p className="text-xs font-medium text-stone-500">Cancelled / Rejected</p>
-                  <p className="mt-1 font-mono text-3xl font-bold tabular-nums text-red-600">{stats.cancelled}</p>
-                </div>
-                <div>
-                  <p className="text-xs font-medium text-stone-500">Delayed (+Prep)</p>
-                  <p className="mt-1 font-mono text-3xl font-bold tabular-nums text-amber-600">{stats.delayed}</p>
-                </div>
-                <div>
-                  <p className="text-xs font-medium text-stone-500">Gross Revenue</p>
-                  <p className="mt-1 font-mono text-3xl font-bold tabular-nums text-stone-900 dark:text-amber-400">
-                    ₹{stats.revenue}
-                  </p>
-                </div>
-              </div>
-
-              <div className="grid gap-6 lg:grid-cols-12">
-                {
-    /* Order Timeline + Food Ready Breakdown Donut */
-  }
-                <div className="space-y-6 lg:col-span-8">
-                  <div className="rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h2 className="text-base font-bold">Order Timeline (Indore Night Shift)</h2>
-                        <p className="text-xs text-stone-500">10:00 PM – 04:00 AM Live Order Flow</p>
-                      </div>
-                      <button
-    type="button"
-    onClick={() => downloadCsv(
-      "itn-orders-report.csv",
-      ["Order Number", "Customer", "Area", "Payment Method", "Status", "Total Amount", "Date"],
-      data.orders.map((o) => [
-        o.orderNumber,
-        o.customerName,
-        o.area,
-        o.paymentMethod,
-        o.status,
-        o.totalAmount,
-        o.createdAt
-      ])
-    )}
-    className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 px-3 py-1.5 text-xs font-semibold hover:bg-stone-50 dark:border-stone-700"
-  >
-                        <Download className="h-3.5 w-3.5" />
-                        Export CSV
-                      </button>
-                    </div>
-                    <svg viewBox="0 0 600 150" className="mt-4 h-36 w-full overflow-visible">
-                      <defs>
-                        <linearGradient id="timelineFill" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="#F97316" stopOpacity="0.35" />
-                          <stop offset="100%" stopColor="#F97316" stopOpacity="0.02" />
-                        </linearGradient>
-                      </defs>
-                      <line x1="0" y1="120" x2="600" y2="120" stroke="#E5E7EB" strokeWidth="1" />
-                      <line x1="0" y1="70" x2="600" y2="70" stroke="#F3F4F6" strokeWidth="1" />
-                      <line x1="0" y1="25" x2="600" y2="25" stroke="#F3F4F6" strokeWidth="1" />
-                      <path
-    d="M 20 105 L 110 85 L 200 45 L 290 62 L 380 35 L 470 72 L 570 40 L 570 120 L 20 120 Z"
-    fill="url(#timelineFill)"
-  />
-                      <polyline
-    fill="none"
-    stroke="#F97316"
-    strokeWidth="3"
-    points="20,105 110,85 200,45 290,62 380,35 470,72 570,40"
-  />
-                      <circle cx="570" cy="40" r="5" fill="#18181B" stroke="#F97316" strokeWidth="2.5" />
-                      {["22:00", "23:00", "00:00", "01:00", "02:00", "03:00", "04:00"].map((lbl, i) => <text key={lbl} x={20 + i * 90} y="140" fontSize="11" fill="#78716C">
-                          {lbl}
-                        </text>)}
-                    </svg>
-                  </div>
-
-                  {
-    /* Donut Breakdown + Order List */
-  }
-                  <div className="grid gap-6 md:grid-cols-2">
-                    <div className="rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900">
-                      <h3 className="text-sm font-bold">Kitchen Breakdown</h3>
-                      <div className="mt-4 flex items-center gap-5">
-                        <svg viewBox="0 0 120 120" className="h-28 w-28 shrink-0">
-                          <circle cx="60" cy="60" r="44" fill="none" stroke="#E5E7EB" strokeWidth="14" />
-                          <circle cx="60" cy="60" r="44" fill="none" stroke="#4F46E5" strokeWidth="14" strokeDasharray="175 276" strokeDashoffset="0" />
-                          <circle cx="60" cy="60" r="44" fill="none" stroke="#F59E0B" strokeWidth="14" strokeDasharray="65 276" strokeDashoffset="-175" />
-                          <circle cx="60" cy="60" r="44" fill="none" stroke="#EF4444" strokeWidth="14" strokeDasharray="36 276" strokeDashoffset="-240" />
-                          <text x="60" y="57" textAnchor="middle" fontSize="18" fontWeight="bold" fill="currentColor">
-                            {stats.totalOrders}
-                          </text>
-                          <text x="60" y="72" textAnchor="middle" fontSize="9" fill="#78716C">
-                            Orders
-                          </text>
-                        </svg>
-                        <div className="flex-1 space-y-2 text-xs">
-                          <div className="rounded-lg bg-indigo-600 px-3 py-1.5 font-semibold text-white">
-                            {stats.fulfilled + stats.readyCount} Ready / Fulfilled
-                          </div>
-                          <div className="rounded-lg bg-amber-500 px-3 py-1.5 font-semibold text-stone-950">
-                            {stats.preparingCount + stats.newCount} New / Preparing
-                          </div>
-                          <div className="rounded-lg bg-rose-500 px-3 py-1.5 font-semibold text-white">
-                            {stats.delayed} Delayed / Extended
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900">
-                      <h3 className="text-sm font-bold">Recent Order List</h3>
-                      <div className="mt-3 space-y-2 text-xs">
-                        {filteredOrders.slice(0, 4).map((o) => <div
-    key={o.id}
-    className="flex items-center justify-between rounded-xl border border-stone-100 bg-stone-50 px-3 py-2 dark:border-stone-800 dark:bg-stone-950"
-  >
-                            <div>
-                              <p className="font-mono font-bold">{o.orderNumber}</p>
-                              <p className="text-[11px] text-stone-500">{o.customerName} · {o.area}</p>
-                            </div>
-                            <div className="text-right">
-                              <p className="font-mono font-bold">₹{o.totalAmount}</p>
-                              <span className="text-[10px] font-semibold text-emerald-700">{o.status}</span>
-                            </div>
-                          </div>)}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {
-    /* Right Rail: Delivery Executives & Alerts */
-  }
-                <div className="space-y-4 lg:col-span-4">
-                  {stats.newCount > 0 && <div className="rounded-2xl border border-red-300 bg-red-50 p-4 text-xs text-red-900">
-                      <p className="font-bold">Attention: {stats.newCount} New Order(s) Waiting</p>
-                      <button
-    type="button"
-    onClick={() => setTab("live-orders")}
-    className="mt-2 rounded-lg bg-red-600 px-3 py-1.5 font-semibold text-white"
-  >
-                        Review Live Orders →
-                      </button>
-                    </div>}
-
-                  <div className="rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900">
-                    <h3 className="text-sm font-bold">Delivery Executives</h3>
-                    <div className="mt-3 space-y-3">
-                      {data.deliveryPartners.map((p) => <div key={p.id} className="flex items-center justify-between text-xs">
-                          <div className="flex items-center gap-2.5">
-                            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-orange-100 font-bold text-orange-800">
-                              {p.name.charAt(0)}
-                            </div>
-                            <div>
-                              <p className="font-bold">{p.name}</p>
-                              <p className="font-mono text-[10px] text-stone-500">{p.upiId || p.phone}</p>
-                            </div>
-                          </div>
-                          <span
-    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${p.isOnline ? "bg-emerald-100 text-emerald-800" : "bg-stone-100 text-stone-500"}`}
-  >
-                            {p.isOnline ? "Online" : "Offline"}
-                          </span>
-                        </div>)}
-                    </div>
-                  </div>
-
-                  <div className="rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900">
-                    <h3 className="text-sm font-bold">High-Demand Zones (Indore)</h3>
-                    <div className="mt-3 space-y-2 text-xs text-stone-600 dark:text-stone-400">
-                      {data.storeSettings.serviceAreas.map((zone) => <div key={zone} className="flex items-center justify-between">
-                          <span>{zone}</span>
-                          <span className="font-mono font-bold text-stone-900 dark:text-stone-200">
-                            {data.orders.filter((o) => o.area === zone).length} orders
-                          </span>
-                        </div>)}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Integrated Sip Voice Assistant Analytics & Full Per-User Audit inside existing Dashboard */}
-              <AdminSipAnalyticsSection />
-            </div>}
+        {tab === "audit-logs" && <AdminAuditLogsView />}
+        {tab === "security-events" && <AdminSecurityEventsView />}
+        {tab === "roles" && <AdminRolesView />}
+        {tab === "login-history" && (
+          <AdminAuditLogsView
+            defaultCategory="SECURITY"
+            title="Login & Session History"
+            description="Sign-in activity, failed attempts, account lockouts, logouts, and session revocations."
+          />
+        )}
 
           {
     /* 2. LIVE ORDERS + UPI VERIFY */
@@ -1275,7 +1002,7 @@ function AdminDashboardPanel() {
                 <button
     type="button"
     onClick={() => loadOverview()}
-    className="rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold dark:border-stone-700 dark:bg-stone-900"
+    className="rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-1.5 text-xs font-semibold"
   >
                   Refresh Queue
                 </button>
@@ -1287,70 +1014,70 @@ function AdminDashboardPanel() {
     const replyDraft = orderReplyDraft[ord.id] ?? "";
     return <div
     key={ord.id}
-    className={`rounded-2xl border p-5 shadow-2xs ${isFinalized ? "border-stone-200 bg-stone-50/70 dark:border-stone-800 dark:bg-stone-900/60" : "border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900"}`}
+    className={`rounded-2xl border p-5 shadow-2xs ${isFinalized ? "border-white/[0.08] bg-[#0F0F13]/70" : "border-white/[0.08] bg-[#121216]"}`}
   >
-                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-stone-100 pb-3 dark:border-stone-800">
+                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.06] pb-3">
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono text-base font-bold">{ord.orderNumber}</span>
                         <span
-    className={`rounded-lg px-2 py-0.5 text-xs font-bold ${ord.status === "Cancelled" || ord.status === "Rejected" ? "bg-red-100 text-red-800" : ord.status === "Delivered" ? "bg-emerald-100 text-emerald-800" : "bg-orange-100 text-orange-800"}`}
+    className={`rounded-lg px-2 py-0.5 text-xs font-bold ${ord.status === "Cancelled" || ord.status === "Rejected" ? "bg-rose-500/15 text-rose-300" : ord.status === "Delivered" ? "bg-emerald-500/15 text-emerald-300" : "bg-[#D4AF37]/15 text-[#F0CA65]"}`}
   >
                           {ord.status}
                         </span>
-                        <span className="font-mono text-xs text-stone-500">
+                        <span className="font-mono text-xs text-[#9A9AA4]">
                           {ord.paymentMethod} · {ord.paymentStatus}
                         </span>
                       </div>
-                      <p className="mt-1 text-xs text-stone-600 dark:text-stone-400">
+                      <p className="mt-1 text-xs text-[#A8A8B3]">
                         {ord.customerName} ({ord.customerPhone}) · {ord.address}, {ord.area}
                       </p>
-                      {ord.utrNumber && <p className="mt-1 font-mono text-xs font-semibold text-amber-800 dark:text-amber-300">
+                      {ord.utrNumber && <p className="mt-1 font-mono text-xs font-semibold text-[#F0CA65]">
                           UTR Ref: {ord.utrNumber}
                         </p>}
                       {(ord.couponCode || ord.influencerCode || ord.referrerCode || (ord.walletCoinsUsed || 0) > 0 || (ord.cashbackEarned || 0) > 0) && (
                         <div className="mt-1.5 flex flex-wrap items-center gap-2 font-mono text-[11px]">
                           {ord.influencerCode && (
-                            <span className="rounded bg-indigo-50 px-2 py-0.5 font-semibold text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">
+                            <span className="rounded bg-sky-500/10 px-2 py-0.5 font-semibold text-sky-300">
                               Influencer IPP: {ord.influencerCode}
                               {ord.influencerName ? ` · ${ord.influencerName}` : ""}
                             </span>
                           )}
                           {!ord.influencerCode && ord.referrerCode && (
-                            <span className="rounded bg-sky-50 px-2 py-0.5 font-semibold text-sky-800 dark:bg-sky-950/60 dark:text-sky-300">
+                            <span className="rounded bg-sky-500/10 px-2 py-0.5 font-semibold text-sky-300">
                               User Ref: {ord.referrerCode}
                               {ord.referrerName ? ` · ${ord.referrerName}` : ""}
                             </span>
                           )}
                           {ord.couponCode && (
-                            <span className="rounded bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                            <span className="rounded bg-emerald-500/10 px-2 py-0.5 font-semibold text-emerald-300">
                               Coupon: {ord.couponCode}
                               {(ord.couponDiscount || 0) > 0 ? ` (-₹${ord.couponDiscount})` : ""}
                               {(ord.cashbackEarned || 0) > 0 ? ` (+${ord.cashbackEarned} Cashback Coins)` : ""}
                             </span>
                           )}
                           {(ord.walletCoinsUsed || 0) > 0 && (
-                            <span className="rounded bg-amber-50 px-2 py-0.5 font-semibold text-amber-900 dark:bg-amber-950/60 dark:text-amber-300">
+                            <span className="rounded bg-[#D4AF37]/10 px-2 py-0.5 font-semibold text-[#F0CA65]">
                               Wallet Coins Used: {ord.walletCoinsUsed} Coins (-₹{ord.walletCoinsUsed})
                             </span>
                           )}
                         </div>
                       )}
                       {ord.cancelReason && (
-                        <p className="mt-1 text-xs font-medium text-red-700 dark:text-red-400">
+                        <p className="mt-1 text-xs font-medium text-rose-400">
                           Reason: {ord.cancelReason}
                         </p>
                       )}
                       {Array.isArray(ord.adminMessages) && ord.adminMessages.length > 0 ? (
                         <div className="mt-1.5 space-y-1">
                           {ord.adminMessages.map((msg) => (
-                            <p key={msg.id} className="text-xs font-medium text-amber-800 dark:text-amber-300">
+                            <p key={msg.id} className="text-xs font-medium text-[#F0CA65]">
                               {msg.source === "kitchen" ? "Kitchen Msg" : "Admin Msg"}: {msg.text}
                             </p>
                           ))}
                         </div>
                       ) : ord.adminReply ? (
-                        <p className="mt-1 text-xs font-medium text-stone-700 dark:text-stone-300">
+                        <p className="mt-1 text-xs font-medium text-[#D5D5DC]">
                           Admin Reply: {ord.adminReply}
                         </p>
                       ) : null}
@@ -1361,7 +1088,7 @@ function AdminDashboardPanel() {
                       <button
     type="button"
     onClick={() => setKotOrder(ord)}
-    className="mt-1 inline-flex items-center gap-1 rounded-lg border border-stone-300 px-2.5 py-1 text-[11px] font-semibold dark:border-stone-700"
+    className="mt-1 inline-flex items-center gap-1 rounded-lg border border-white/[0.12] px-2.5 py-1 text-[11px] font-semibold"
   >
                         <Printer className="h-3 w-3" />
                         Print KOT
@@ -1382,13 +1109,13 @@ function AdminDashboardPanel() {
                   </div>
 
                   {isFinalized ? (
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-3 text-xs dark:border-stone-800">
-                      <span className="inline-flex items-center gap-1.5 font-semibold text-stone-500">
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3 text-xs">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-[#9A9AA4]">
                         <Lock className="h-3.5 w-3.5" />
                         Order {ord.status} — Status &amp; Dispatch controls are locked
                       </span>
                       {ord.deliveryPartnerName && (
-                        <span className="font-mono text-stone-500">
+                        <span className="font-mono text-[#9A9AA4]">
                           Rider: {ord.deliveryPartnerName}
                           {ord.deliveryPartnerVehicleNumber ? ` · ${ord.deliveryPartnerVehicleNumber}` : ""}
                         </span>
@@ -1396,7 +1123,7 @@ function AdminDashboardPanel() {
                     </div>
                   ) : (
                     <>
-                      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-stone-100 pt-3 dark:border-stone-800">
+                      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/[0.06] pt-3">
                         {ord.paymentMethod === "UPI" && ord.paymentStatus === "Pending" && <>
                             <button
         type="button"
@@ -1408,14 +1135,14 @@ function AdminDashboardPanel() {
                             <button
         type="button"
         onClick={() => verifyUpi(ord.id, "Rejected")}
-        className="rounded-xl bg-red-600 px-3 py-1.5 text-xs font-semibold text-white"
+        className="rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white"
       >
                               Reject UTR
                             </button>
                           </>}
 
                         {ord.paymentMethod === "UPI" && ord.paymentStatus === "Rejected" && (
-                          <span className="rounded-xl border border-red-300 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-800 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200">
+                          <span className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs font-semibold text-rose-300">
                             UTR Rejected — Waiting for customer to Pay Again, enter new UTR, or switch to COD
                           </span>
                         )}
@@ -1433,7 +1160,7 @@ function AdminDashboardPanel() {
           await updateOrderStatus(ord.id, st, void 0, msg, "admin");
           if (msg) setOrderReplyDraft((prev) => ({ ...prev, [ord.id]: "" }));
         }}
-        className={`rounded-xl px-2.5 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45 ${ord.status === st ? "bg-stone-900 text-white dark:bg-amber-500 dark:text-stone-950" : "border border-stone-300 text-stone-700 dark:border-stone-700 dark:text-stone-300"}`}
+        className={`rounded-xl px-2.5 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45 ${ord.status === st ? "bg-[#D4AF37] text-[#09090B]" : "border border-white/[0.12] text-[#D5D5DC]"}`}
       >
                             {st}
                           </button>;
@@ -1452,13 +1179,13 @@ function AdminDashboardPanel() {
                             );
                             if (msg) setOrderReplyDraft((prev) => ({ ...prev, [ord.id]: "" }));
                           }}
-                          className="inline-flex items-center gap-1 rounded-xl border border-red-300 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+                          className="inline-flex items-center gap-1 rounded-xl border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs font-semibold text-rose-400 hover:bg-rose-500/20"
                         >
                           <Ban className="h-3.5 w-3.5" />
                           Reject Order
                         </button>
 
-                        {ord.kitchenDispatched ? <span className="inline-flex items-center gap-1 rounded-xl border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+                        {ord.kitchenDispatched ? <span className="inline-flex items-center gap-1 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-xs font-bold text-emerald-300">
                               <CheckCircle2 className="h-3.5 w-3.5" />
                               Dispatched
                             </span> : <button
@@ -1466,7 +1193,7 @@ function AdminDashboardPanel() {
         disabled={!hasRider || (ord.paymentMethod === "UPI" && ord.paymentStatus !== "Verified")}
         title={ord.paymentMethod === "UPI" && ord.paymentStatus !== "Verified" ? "Verify UPI UTR before dispatching" : !hasRider ? "Assign a delivery partner before dispatching" : "Dispatch order to assigned partner"}
         onClick={() => dispatchOrder(ord.id)}
-        className="inline-flex items-center gap-1 rounded-xl bg-indigo-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-45"
+        className="inline-flex items-center gap-1 rounded-xl bg-[#D4AF37] px-3 py-1.5 text-xs font-bold text-[#09090B] hover:bg-[#E2BF52] disabled:cursor-not-allowed disabled:opacity-45"
       >
                               <Send className="h-3.5 w-3.5" />
                               {hasRider ? "Dispatch Order" : "Assign Partner to Dispatch"}
@@ -1475,7 +1202,7 @@ function AdminDashboardPanel() {
                         <select
         value={ord.deliveryPartnerId || ""}
         onChange={(e) => assignRider(ord.id, e.target.value)}
-        className="ml-auto rounded-xl border border-stone-300 bg-white px-2.5 py-1.5 text-xs dark:border-stone-700 dark:bg-stone-950"
+        className="ml-auto rounded-xl border border-white/[0.12] bg-[#121216] px-2.5 py-1.5 text-xs"
       >
                           <option value="">
                             {stats.onlineRiders === 0 ? "No Online Riders Available" : "Assign Online Rider..."}
@@ -1496,7 +1223,7 @@ function AdminDashboardPanel() {
                         setOrderReplyDraft((prev) => ({ ...prev, [ord.id]: e.target.value }))
                       }
                       placeholder="Send message to customer on this order..."
-                      className="min-w-[220px] flex-1 rounded-xl border border-stone-300 bg-stone-50 px-3 py-1.5 text-xs dark:border-stone-700 dark:bg-stone-950"
+                      className="min-w-[220px] flex-1 rounded-xl border border-white/[0.12] bg-[#0F0F13] px-3 py-1.5 text-xs"
                     />
                     <button
                       type="button"
@@ -1505,7 +1232,7 @@ function AdminDashboardPanel() {
                         await updateOrderStatus(ord.id, void 0, void 0, replyDraft.trim(), "admin");
                         setOrderReplyDraft((prev) => ({ ...prev, [ord.id]: "" }));
                       }}
-                      className="rounded-xl bg-stone-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-stone-800 dark:bg-amber-500 dark:text-stone-950"
+                      className="rounded-xl bg-[#D4AF37] text-[#09090B] px-3 py-1.5 text-xs font-semibold hover:bg-[#E2BF52]"
                     >
                       Send Message to User
                     </button>
@@ -1522,8 +1249,8 @@ function AdminDashboardPanel() {
                 <h1 className="font-display text-2xl font-bold">Kitchen Display (KDS)</h1>
                 <div className="flex flex-wrap gap-2 text-xs font-bold">
                   <span className="rounded-xl bg-slate-700 px-3 py-1.5 text-white">New ({stats.newCount})</span>
-                  <span className="rounded-xl bg-amber-500 px-3 py-1.5 text-stone-950">In Kitchen ({stats.preparingCount})</span>
-                  <span className="rounded-xl bg-red-600 px-3 py-1.5 text-white">Delayed ({stats.delayed})</span>
+                  <span className="rounded-xl bg-[#D4AF37] px-3 py-1.5 text-stone-950">In Kitchen ({stats.preparingCount})</span>
+                  <span className="rounded-xl bg-rose-600 px-3 py-1.5 text-white">Delayed ({stats.delayed})</span>
                   <span className="rounded-xl bg-emerald-600 px-3 py-1.5 text-white">Ready / Done ({stats.readyCount})</span>
                 </div>
               </div>
@@ -1531,23 +1258,23 @@ function AdminDashboardPanel() {
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {filteredOrders.filter((o) => o.status !== "Cancelled" && o.status !== "Rejected").map((ord) => {
     const isDelayed = ord.prepExtraMins > 0;
-    const headerColor = ord.status === "Ready" || ord.status === "Delivered" || ord.status === "Out for Delivery" ? "bg-emerald-600 text-white" : isDelayed ? "bg-red-600 text-white" : ord.status === "New" ? "bg-slate-600 text-white" : "bg-amber-500 text-white";
+    const headerColor = ord.status === "Ready" || ord.status === "Delivered" || ord.status === "Out for Delivery" ? "bg-emerald-600 text-white" : isDelayed ? "bg-rose-600 text-white" : ord.status === "New" ? "bg-slate-600 text-white" : "bg-[#D4AF37] text-[#09090B]";
     return <div
       key={ord.id}
-      className="flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm dark:border-stone-800 dark:bg-stone-900"
+      className="flex flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-[#121216]"
     >
                         <div className={`flex items-center justify-between px-4 py-3 ${headerColor}`}>
                           <div>
                             <p className="text-xs font-bold">{ord.customerName}</p>
                             <p className="text-[11px] opacity-90">{ord.area} · {ord.paymentMethod}</p>
                           </div>
-                          <span className="rounded-lg bg-white px-2 py-0.5 font-mono text-xs font-bold text-stone-900">
+                          <span className="rounded-lg bg-[#121216] px-2 py-0.5 font-mono text-xs font-bold text-[#F5F0E6]">
                             {ord.orderNumber}
                           </span>
                         </div>
 
-                        <div className="flex items-center justify-between border-b border-stone-100 px-4 py-2 text-[11px] text-stone-500 dark:border-stone-800">
-                          <span className="font-mono font-semibold text-stone-800 dark:text-stone-200">
+                        <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-2 text-[11px] text-[#9A9AA4]">
+                          <span className="font-mono font-semibold text-[#EAE4D7]">
                             Status: {ord.status}
                           </span>
                           <span>ETA ~{ord.etaMins}m</span>
@@ -1565,14 +1292,14 @@ function AdminDashboardPanel() {
                             </div>)}
 
                           {Array.isArray(ord.adminMessages) && ord.adminMessages.length > 0 && (
-                            <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50/70 p-2 text-[11px] text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+                            <div className="mt-2 rounded-lg border border-[#D4AF37]/25 bg-[#D4AF37]/10 p-2 text-[11px] text-[#F5F0E6]">
                               <span className="font-bold">Last Msg: </span>
                               {ord.adminMessages[ord.adminMessages.length - 1].text}
                             </div>
                           )}
                         </div>
 
-                        <div className="flex items-center gap-1.5 border-t border-stone-100 px-3 py-2 dark:border-stone-800">
+                        <div className="flex items-center gap-1.5 border-t border-white/[0.06] px-3 py-2">
                           <input
                             type="text"
                             value={orderReplyDraft[`kds_${ord.id}`] || ""}
@@ -1580,7 +1307,7 @@ function AdminDashboardPanel() {
                               setOrderReplyDraft((prev) => ({ ...prev, [`kds_${ord.id}`]: e.target.value }))
                             }
                             placeholder="Message customer from kitchen..."
-                            className="min-w-0 flex-1 rounded-lg border border-stone-300 bg-stone-50 px-2.5 py-1.5 text-[11px] dark:border-stone-700 dark:bg-stone-950"
+                            className="min-w-0 flex-1 rounded-lg border border-white/[0.12] bg-[#0F0F13] px-2.5 py-1.5 text-[11px]"
                           />
                           <button
                             type="button"
@@ -1590,21 +1317,21 @@ function AdminDashboardPanel() {
                               await updateOrderStatus(ord.id, void 0, void 0, txt, "kitchen");
                               setOrderReplyDraft((prev) => ({ ...prev, [`kds_${ord.id}`]: "" }));
                             }}
-                            className="rounded-lg bg-stone-900 px-2.5 py-1.5 text-[11px] font-semibold text-white dark:bg-amber-500 dark:text-stone-950"
+                            className="rounded-lg bg-[#D4AF37] text-[#09090B] px-2.5 py-1.5 text-[11px] font-semibold"
                           >
                             Send
                           </button>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-2 border-t border-stone-100 p-3 dark:border-stone-800">
+                        <div className="grid grid-cols-2 gap-2 border-t border-white/[0.06] p-3">
                           <button
       type="button"
       onClick={() => updateOrderStatus(ord.id, void 0, 5)}
-      className="rounded-xl border border-stone-300 py-2 text-xs font-semibold hover:bg-stone-50 dark:border-stone-700"
+      className="rounded-xl border border-white/[0.12] py-2 text-xs font-semibold hover:bg-white/[0.05]"
     >
                             +5 Min Prep
                           </button>
-                          {ord.kitchenDispatched ? <span className="inline-flex items-center justify-center gap-1 rounded-xl border border-emerald-300 bg-emerald-50 py-2 text-xs font-bold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+                          {ord.kitchenDispatched ? <span className="inline-flex items-center justify-center gap-1 rounded-xl border border-emerald-500/30 bg-emerald-500/10 py-2 text-xs font-bold text-emerald-300">
                               <CheckCircle2 className="h-3.5 w-3.5" />
                               Dispatched
                             </span> : <button
@@ -1630,7 +1357,7 @@ function AdminDashboardPanel() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h1 className="font-display text-2xl font-bold">Menu &amp; Dish Management</h1>
-                  <p className="text-xs text-stone-500">
+                  <p className="text-xs text-[#9A9AA4]">
                     Create, edit, or delete dishes with descriptions, variants, add-ons, portion size, timing, and pricing.
                   </p>
                 </div>
@@ -1639,7 +1366,7 @@ function AdminDashboardPanel() {
                     type="button"
                     disabled={cloudinaryMigrating}
                     onClick={handleMigrateAllToCloudinary}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/50 bg-stone-950 px-3.5 py-2.5 text-xs font-bold text-amber-300 shadow-sm hover:border-amber-400 hover:bg-stone-900 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/50 bg-[#09090B] px-3.5 py-2.5 text-xs font-bold text-amber-300 hover:border-amber-400 hover:bg-stone-900 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {cloudinaryMigrating ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <CloudUpload className="h-4 w-4" />}
                     {cloudinaryMigrating ? "Uploading to Cloudinary..." : "Sync All Images to Cloudinary"}
@@ -1647,7 +1374,7 @@ function AdminDashboardPanel() {
                   <button
                     type="button"
                     onClick={openCreateProductModal}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-amber-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-amber-800"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#D4AF37] px-4 py-2.5 text-xs font-bold text-[#09090B] hover:bg-[#E2BF52]"
                   >
                     <Plus className="h-4 w-4" />
                     Add New Food Item
@@ -1656,12 +1383,12 @@ function AdminDashboardPanel() {
               </div>
 
               {cloudinaryStatus && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/35 bg-stone-950/90 px-4 py-3 text-xs text-stone-200">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/35 bg-stone-950/90 px-4 py-3 text-xs text-white/[0.12]">
                   <div className="space-y-0.5">
                     <p className="font-bold text-amber-300">
                       Cloudinary CDN: {cloudinaryStatus.configured ? `Connected (${cloudinaryStatus.cloudName || cloudinaryStatus.folder})` : "Keys Not Set on Backend"}
                     </p>
-                    <p className="text-[11px] text-stone-400">
+                    <p className="text-[11px] text-[#7A7A86]">
                       {cloudinaryStatus.configured
                         ? `Uploaded on Cloudinary: ${cloudinaryStatus.migrated ?? 0} • Pending local/inline: ${cloudinaryStatus.pending ?? 0}. All new uploads go straight to Cloudinary automatically.`
                         : "Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET (or CLOUDINARY_URL) on Render backend env vars. Until then, local images stay active so nothing breaks."}
@@ -1673,7 +1400,7 @@ function AdminDashboardPanel() {
                   <button
                     type="button"
                     onClick={loadCloudinaryStatus}
-                    className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-stone-900 px-2.5 py-1.5 text-[11px] font-semibold text-amber-200 hover:bg-stone-800"
+                    className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-[#D4AF37] text-[#09090B] px-2.5 py-1.5 text-[11px] font-semibold text-amber-200 hover:bg-[#E2BF52]"
                   >
                     <RefreshCw className="h-3 w-3" />
                     Refresh Status
@@ -1682,10 +1409,10 @@ function AdminDashboardPanel() {
               )}
 
               <div className="grid gap-4 md:grid-cols-2">
-                <div className="flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900">
+                <div className="flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#121216] p-4">
                   <div>
-                    <p className="text-xs font-bold uppercase text-stone-500">Complete Food Item Editor</p>
-                    <p className="mt-1 text-xs text-stone-600 dark:text-stone-400">
+                    <p className="text-xs font-bold uppercase text-[#9A9AA4]">Complete Food Item Editor</p>
+                    <p className="mt-1 text-xs text-[#A8A8B3]">
                       Add full descriptions, Variants (e.g. Half:0, Full:40), Add-Ons (e.g. Extra Ginger:10), Original MRP, Prep Time, Portion Size, SKU &amp; Availability window.
                     </p>
                   </div>
@@ -1693,28 +1420,28 @@ function AdminDashboardPanel() {
                     <button
                       type="button"
                       onClick={openCreateProductModal}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-amber-700 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-800"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#D4AF37] px-4 py-2 text-xs font-semibold text-[#09090B] hover:bg-[#E2BF52]"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       Open Add Dish Form
                     </button>
-                    <span className="inline-flex items-center rounded-xl bg-stone-100 px-3 py-2 font-mono text-[11px] font-semibold text-stone-700 dark:bg-stone-800 dark:text-stone-300">
+                    <span className="inline-flex items-center rounded-xl bg-[#18181D] px-3 py-2 font-mono text-[11px] font-semibold text-[#D5D5DC]">
                       {data.menuItems.length} Total Dishes
                     </span>
                   </div>
                 </div>
 
-                <div className="flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900">
+                <div className="flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#121216] p-4">
                   <div>
-                    <p className="text-xs font-bold uppercase text-stone-500">Bulk Price Adjustment</p>
-                    <p className="mt-1 text-xs text-stone-500">Apply a uniform percentage increase/decrease across all menu items.</p>
+                    <p className="text-xs font-bold uppercase text-[#9A9AA4]">Bulk Price Adjustment</p>
+                    <p className="mt-1 text-xs text-[#9A9AA4]">Apply a uniform percentage increase/decrease across all menu items.</p>
                   </div>
                   <div className="mt-3 flex gap-2">
                     <input
                       type="number"
                       value={bulkPct}
                       onChange={(e) => setBulkPct(e.target.value)}
-                      className="w-24 rounded-xl border border-stone-300 px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+                      className="w-24 rounded-xl border border-white/[0.12] px-3 py-2 font-mono text-xs"
                     />
                     <button
                       type="button"
@@ -1738,7 +1465,7 @@ function AdminDashboardPanel() {
                           notify(err instanceof Error ? err.message : "Failed to update bulk pricing");
                         }
                       }}
-                      className="rounded-xl bg-stone-900 px-4 py-2 text-xs font-semibold text-white"
+                      className="rounded-xl bg-[#D4AF37] text-[#09090B] px-4 py-2 text-xs font-semibold"
                     >
                       Apply % Change
                     </button>
@@ -1746,11 +1473,11 @@ function AdminDashboardPanel() {
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-xs dark:border-amber-900 dark:bg-amber-950/25">
-                <p className="font-bold text-amber-950 dark:text-amber-300">
+              <div className="rounded-2xl border border-[#D4AF37]/25 bg-[#D4AF37]/10 p-4 text-xs">
+                <p className="font-bold text-[#F5F0E6]">
                   Menu Table Column Declaration (Field Usage Guide)
                 </p>
-                <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3 text-[11px] text-stone-700 dark:text-stone-300">
+                <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3 text-[11px] text-[#D5D5DC]">
                   <p><strong>SKU &amp; Dish:</strong> Unique SKU code (for Item-Wise Coupons), food name, description &amp; Veg/Combo tags.</p>
                   <p><strong>Category &amp; Portion:</strong> Storefront filter tab grouping + portion size &amp; prep timing.</p>
                   <p><strong>Variants &amp; Add-ons:</strong> Size options (Name:Delta) and optional toppings (Name:Price) shown on order.</p>
@@ -1760,9 +1487,9 @@ function AdminDashboardPanel() {
                 </div>
               </div>
 
-              <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900">
+              <div className="overflow-x-auto rounded-2xl border border-white/[0.08] bg-[#121216]">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-stone-200 bg-stone-50 text-stone-500 dark:border-stone-800 dark:bg-stone-950">
+                  <thead className="border-b border-white/[0.08] bg-[#0F0F13] text-[#9A9AA4]">
                     <tr>
                       <th className="px-4 py-3">Dish &amp; Description</th>
                       <th className="px-4 py-3">Category &amp; Portion</th>
@@ -1772,7 +1499,7 @@ function AdminDashboardPanel() {
                       <th className="px-4 py-3">Status &amp; Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
+                  <tbody className="divide-y divide-white/[0.05]">
                     {data.menuItems.map((m) => <tr key={m.id} className="align-top">
                         <td className="px-4 py-3 max-w-xs">
                           <div className="flex items-start gap-2.5">
@@ -1780,46 +1507,46 @@ function AdminDashboardPanel() {
                               <img
                                 src={m.imageUrl}
                                 alt={m.name}
-                                className="h-11 w-11 shrink-0 rounded-lg border border-stone-200 object-cover dark:border-stone-700"
+                                className="h-11 w-11 shrink-0 rounded-lg border border-white/[0.08] object-cover"
                               />
                             ) : (
-                              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-[10px] font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#D4AF37]/15 text-[10px] font-bold text-[#F0CA65]">
                                 {m.isVeg ? "VEG" : "NV"}
                               </div>
                             )}
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="font-mono text-[10px] text-stone-400">{m.sku}</span>
+                                <span className="font-mono text-[10px] text-[#7A7A86]">{m.sku}</span>
                                 {m.isBestSeller && (
-                                  <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-800">
+                                  <span className="rounded bg-[#D4AF37]/15 px-1.5 py-0.5 text-[9px] font-bold text-[#F0CA65]">
                                     BEST SELLER
                                   </span>
                                 )}
                                 {m.isCombo && (
-                                  <span className="rounded bg-purple-100 px-1.5 py-0.5 text-[9px] font-bold text-purple-800">
+                                  <span className="rounded bg-[#D4AF37]/15 px-1.5 py-0.5 text-[9px] font-bold text-[#F0CA65]">
                                     COMBO
                                   </span>
                                 )}
                               </div>
-                              <p className="font-bold text-stone-900 dark:text-stone-100">{m.name}</p>
-                              <p className="mt-0.5 line-clamp-2 text-[11px] text-stone-500">{m.description}</p>
+                              <p className="font-bold text-[#F5F0E6]">{m.name}</p>
+                              <p className="mt-0.5 line-clamp-2 text-[11px] text-[#9A9AA4]">{m.description}</p>
                             </div>
                           </div>
                         </td>
                         <td className="px-4 py-3">
                           <p className="font-semibold">{m.category}</p>
-                          <p className="text-[11px] text-stone-500">
+                          <p className="text-[11px] text-[#9A9AA4]">
                             {m.portionSize || "Standard"} · {m.prepTimeMins}m prep
                           </p>
                         </td>
                         <td className="px-4 py-3 text-[11px]">
-                          <p className="text-stone-700 dark:text-stone-300">
+                          <p className="text-[#D5D5DC]">
                             <strong>Variants:</strong>{" "}
                             {Array.isArray(m.variants) && m.variants.length > 0
                               ? m.variants.map((v) => `${v.name} (+₹${v.priceDelta})`).join(", ")
                               : "None"}
                           </p>
-                          <p className="mt-0.5 text-stone-500">
+                          <p className="mt-0.5 text-[#9A9AA4]">
                             <strong>Add-ons:</strong>{" "}
                             {Array.isArray(m.addons) && m.addons.length > 0
                               ? m.addons.map((a) => `${a.name} (+₹${a.price})`).join(", ")
@@ -1827,24 +1554,24 @@ function AdminDashboardPanel() {
                           </p>
                         </td>
                         <td className="px-4 py-3 font-mono tabular-nums">
-                          <p className="font-bold text-stone-900 dark:text-amber-400">
+                          <p className="font-bold text-[#F5F0E6]">
                             ₹{m.price}
                             {m.originalPrice && m.originalPrice > m.price && (
-                              <span className="ml-1.5 text-[11px] font-normal text-stone-400 line-through">
+                              <span className="ml-1.5 text-[11px] font-normal text-[#7A7A86] line-through">
                                 ₹{m.originalPrice}
                               </span>
                             )}
                           </p>
-                          <p className="text-[11px] text-stone-500">Cost: ₹{m.foodCost}</p>
+                          <p className="text-[11px] text-[#9A9AA4]">Cost: ₹{m.foodCost}</p>
                         </td>
                         <td className="px-4 py-3 text-[11px]">
                           <p className="font-mono font-semibold">{m.stockQty} units</p>
                           {(m.startTime || m.endTime) && (
-                            <p className="font-mono text-[10px] text-stone-500">
+                            <p className="font-mono text-[10px] text-[#9A9AA4]">
                               {m.startTime || "22:00"} – {m.endTime || "04:00"}
                             </p>
                           )}
-                          <p className="mt-0.5 text-[10px] text-stone-400">
+                          <p className="mt-0.5 text-[10px] text-[#7A7A86]">
                             {Array.isArray(m.slotTags) && m.slotTags.length > 0
                               ? `${m.slotTags.length} slots`
                               : "All Night"}
@@ -1868,14 +1595,14 @@ function AdminDashboardPanel() {
                                   notify(err instanceof Error ? err.message : "Failed to toggle availability");
                                 }
                               }}
-                              className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${m.isAvailable ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"}`}
+                              className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${m.isAvailable ? "bg-emerald-500/15 text-emerald-300" : "bg-rose-500/15 text-rose-300"}`}
                             >
                               {m.isAvailable ? "Available" : "Sold Out"}
                             </button>
                             <button
                               type="button"
                               onClick={() => openEditProductModal(m)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-stone-300 px-2.5 py-1 text-[11px] font-semibold hover:bg-stone-100 dark:border-stone-700 dark:hover:bg-stone-800"
+                              className="inline-flex items-center gap-1 rounded-lg border border-white/[0.12] px-2.5 py-1 text-[11px] font-semibold hover:bg-white/[0.08]"
                             >
                               <Edit3 className="h-3 w-3" />
                               Edit
@@ -1883,7 +1610,7 @@ function AdminDashboardPanel() {
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteDish(m)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/40"
+                              className="inline-flex items-center gap-1 rounded-lg border border-rose-500/25 px-2 py-1 text-[11px] font-semibold text-rose-400 hover:bg-rose-500/15"
                             >
                               <Trash2 className="h-3 w-3" />
                               Delete
@@ -1902,23 +1629,23 @@ function AdminDashboardPanel() {
           {tab === "delivery" && <div className="space-y-6">
               <h1 className="font-display text-2xl font-bold">Delivery Partners &amp; Partner UPI QR Settlement</h1>
               <div className="grid gap-4 md:grid-cols-3">
-                {data.deliveryPartners.map((p) => <div key={p.id} className="rounded-2xl border border-stone-200 bg-white p-5 text-xs dark:border-stone-800 dark:bg-stone-900">
+                {data.deliveryPartners.map((p) => <div key={p.id} className="rounded-2xl border border-white/[0.08] bg-[#121216] p-5 text-xs">
                     <div className="flex items-center justify-between">
                       <span className="flex items-center gap-1.5 text-sm font-bold">
-                        <Bike className="h-4 w-4 text-amber-700" />
+                        <Bike className="h-4 w-4 text-[#D4AF37]" />
                         {p.name}
                       </span>
-                      <span className={p.isOnline ? "font-bold text-emerald-700" : "text-stone-400"}>
+                      <span className={p.isOnline ? "font-bold text-emerald-400" : "text-[#7A7A86]"}>
                         {p.isOnline ? "Online" : "Offline"}
                       </span>
                     </div>
-                    <p className="mt-1 text-stone-500">{p.phone} · {p.vehicleNumber} · {p.zone}</p>
-                    <p className="mt-1.5 rounded-lg bg-stone-50 px-2.5 py-1 font-mono text-[11px] text-stone-700 dark:bg-stone-950 dark:text-stone-300">
+                    <p className="mt-1 text-[#9A9AA4]">{p.phone} · {p.vehicleNumber} · {p.zone}</p>
+                    <p className="mt-1.5 rounded-lg bg-[#0F0F13] px-2.5 py-1 font-mono text-[11px] text-[#D5D5DC]">
                       Partner UPI: {p.upiId || "Not Provided"}
                     </p>
                     <div className="mt-2 flex items-center justify-between">
-                      <span className="font-mono font-bold text-amber-700">COD Held: ₹{p.codCashHeld}</span>
-                      <span className="font-mono text-stone-500">Earnings: ₹{p.totalEarnings}</span>
+                      <span className="font-mono font-bold text-[#D4AF37]">COD Held: ₹{p.codCashHeld}</span>
+                      <span className="font-mono text-[#9A9AA4]">Earnings: ₹{p.totalEarnings}</span>
                     </div>
 
                     <button
@@ -1944,7 +1671,7 @@ function AdminDashboardPanel() {
       await loadOverview();
       notify("Broadcasted notice to rider fleet");
     }}
-    className="space-y-3 rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900"
+    className="space-y-3 rounded-2xl border border-white/[0.08] bg-[#121216] p-5"
   >
                 <h2 className="font-display text-lg font-bold">Broadcast Rider Notice</h2>
                 <div className="grid gap-2 sm:grid-cols-3">
@@ -1954,12 +1681,12 @@ function AdminDashboardPanel() {
     value={noticeTitle}
     onChange={(e) => setNoticeTitle(e.target.value)}
     placeholder="Notice Headline"
-    className="rounded-xl border border-stone-300 px-3 py-2 text-xs sm:col-span-2 dark:border-stone-700 dark:bg-stone-950"
+    className="rounded-xl border border-white/[0.12] px-3 py-2 text-xs sm:col-span-2"
   />
                   <select
     value={noticePriority}
     onChange={(e) => setNoticePriority(e.target.value)}
-    className="rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="rounded-xl border border-white/[0.12] px-3 py-2 text-xs"
   >
                     <option value="normal">Normal Priority</option>
                     <option value="urgent">Urgent Alert</option>
@@ -1971,9 +1698,9 @@ function AdminDashboardPanel() {
     value={noticeMsg}
     onChange={(e) => setNoticeMsg(e.target.value)}
     placeholder="Instruction or surge bonus details..."
-    className="w-full rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="w-full rounded-xl border border-white/[0.12] px-3 py-2 text-xs"
   />
-                <button type="submit" className="rounded-xl bg-stone-900 px-4 py-2 text-xs font-semibold text-white">
+                <button type="submit" className="rounded-xl bg-[#D4AF37] text-[#09090B] px-4 py-2 text-xs font-semibold">
                   Send Notice to Riders
                 </button>
               </form>
@@ -1995,7 +1722,7 @@ function AdminDashboardPanel() {
       setSelectedCouponSkus([]);
       setNewCouponOneTime(true);
     }}
-    className="rounded-xl border border-stone-300 px-3 py-1.5 text-xs font-semibold hover:bg-stone-100 dark:border-stone-700"
+    className="rounded-xl border border-white/[0.12] px-3 py-1.5 text-xs font-semibold hover:bg-white/[0.08]"
   >
                     Cancel Editing
                   </button>}
@@ -2035,7 +1762,7 @@ function AdminDashboardPanel() {
       setNewCouponOneTime(true);
       await Promise.all([loadOverview(), reloadBootstrap(true)]);
     }}
-    className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900"
+    className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#121216] p-5"
   >
                 <div className="grid gap-3 sm:grid-cols-5">
                   <input
@@ -2044,19 +1771,19 @@ function AdminDashboardPanel() {
     value={newCouponCode}
     onChange={(e) => setNewCouponCode(e.target.value.toUpperCase())}
     placeholder="CODE (e.g. XMAS50)"
-    className="rounded-xl border border-stone-300 px-3 py-2 font-mono text-xs uppercase dark:border-stone-700 dark:bg-stone-950"
+    className="rounded-xl border border-white/[0.12] px-3 py-2 font-mono text-xs uppercase"
   />
                   <input
     type="text"
     value={newCouponTitle}
     onChange={(e) => setNewCouponTitle(e.target.value)}
     placeholder="Short Title"
-    className="rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="rounded-xl border border-white/[0.12] px-3 py-2 text-xs"
   />
                   <select
     value={newCouponType}
     onChange={(e) => setNewCouponType(e.target.value)}
-    className="rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="rounded-xl border border-white/[0.12] px-3 py-2 text-xs"
   >
                     <option value="FLAT">Flat ₹ Off</option>
                     <option value="PERCENTAGE">Percentage % Off</option>
@@ -2068,23 +1795,23 @@ function AdminDashboardPanel() {
     value={newCouponValue}
     onChange={(e) => setNewCouponValue(e.target.value)}
     placeholder={newCouponType === "CASHBACK" ? "Cashback Coins" : "Discount Value"}
-    className="rounded-xl border border-stone-300 px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="rounded-xl border border-white/[0.12] px-3 py-2 font-mono text-xs"
   />
                   <input
     type="number"
     value={newCouponMinSubtotal}
     onChange={(e) => setNewCouponMinSubtotal(e.target.value)}
     placeholder="Min Subtotal ₹"
-    className="rounded-xl border border-stone-300 px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="rounded-xl border border-white/[0.12] px-3 py-2 font-mono text-xs"
   />
                 </div>
 
                 {
     /* Item-Wise Dish Autocomplete Picker */
   }
-                {newCouponType === "ITEM_WISE" && <div className="rounded-xl border border-amber-300 bg-amber-50/60 p-3.5 dark:border-amber-800 dark:bg-amber-950/20">
+                {newCouponType === "ITEM_WISE" && <div className="rounded-xl border border-[#D4AF37]/30 bg-[#D4AF37]/10 p-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-amber-900 dark:text-amber-300">
+                      <span className="text-xs font-bold text-[#F0CA65]">
                         Select Dish / SKU Suggestions (Click to Toggle)
                       </span>
                       <input
@@ -2092,7 +1819,7 @@ function AdminDashboardPanel() {
     value={skuFilter}
     onChange={(e) => setSkuFilter(e.target.value)}
     placeholder="Search dishes..."
-    className="rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="rounded-lg border border-white/[0.12] bg-[#121216] px-2.5 py-1 text-xs"
   />
                     </div>
                     <div className="mt-2.5 flex flex-wrap gap-1.5">
@@ -2106,7 +1833,7 @@ function AdminDashboardPanel() {
       onClick={() => setSelectedCouponSkus(
         (prev) => active ? prev.filter((s) => s !== item.sku) : [...prev, item.sku]
       )}
-      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${active ? "bg-emerald-700 text-white" : "border border-stone-300 bg-white text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"}`}
+      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${active ? "bg-emerald-700 text-white" : "border border-white/[0.12] bg-[#121216] text-[#D5D5DC] hover:bg-white/[0.08]"}`}
     >
                               {item.name} <span className="font-mono opacity-75">({item.sku})</span>
                             </button>;
@@ -2115,7 +1842,7 @@ function AdminDashboardPanel() {
                   </div>}
 
                 <div>
-                  <label className="block text-xs font-semibold text-stone-600 dark:text-stone-400">
+                  <label className="block text-xs font-semibold text-[#A8A8B3]">
                     Terms &amp; Conditions
                   </label>
                   <textarea
@@ -2124,22 +1851,22 @@ function AdminDashboardPanel() {
     value={newCouponTerms}
     onChange={(e) => setNewCouponTerms(e.target.value)}
     placeholder="e.g. Valid once per account & mobile number on orders above ₹149."
-    className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="mt-1 w-full rounded-xl border border-white/[0.12] px-3 py-2 text-xs"
   />
                 </div>
 
-                <label className="inline-flex items-center gap-2 text-xs font-semibold text-stone-700 dark:text-stone-300">
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#D5D5DC]">
                   <input
     type="checkbox"
     checked={newCouponOneTime}
     onChange={(e) => setNewCouponOneTime(e.target.checked)}
-    className="h-4 w-4 rounded border-stone-300 accent-amber-700"
+    className="h-4 w-4 rounded border-white/[0.12] accent-amber-700"
   />
                   Restrict to 1 redemption per user account &amp; 10-digit mobile number
                 </label>
 
                 <div className="flex items-center gap-3">
-                  <button type="submit" className="rounded-xl bg-amber-700 px-5 py-2.5 text-xs font-bold text-white hover:bg-amber-800">
+                  <button type="submit" className="rounded-xl bg-[#D4AF37] px-5 py-2.5 text-xs font-bold text-[#09090B] hover:bg-[#E2BF52]">
                     {editingCouponId ? "Update Coupon" : "Publish Coupon"}
                   </button>
                 </div>
@@ -2155,34 +1882,34 @@ function AdminDashboardPanel() {
     );
     return <div
       key={c.id}
-      className={`flex flex-col justify-between rounded-2xl border p-4 text-xs ${c.active ? "border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900" : "border-stone-200 bg-stone-100/80 opacity-75 dark:border-stone-800 dark:bg-stone-900/50"}`}
+      className={`flex flex-col justify-between rounded-2xl border p-4 text-xs ${c.active ? "border-white/[0.08] bg-[#121216]" : "border-white/[0.08] bg-[#18181D]/60 opacity-75"}`}
     >
                       <div>
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-sm font-bold text-amber-800 dark:text-amber-400">{c.code}</span>
+                          <span className="font-mono text-sm font-bold text-[#F0CA65]">{c.code}</span>
                           <span
-      className={`rounded px-2 py-0.5 text-[10px] font-bold ${c.type === "CASHBACK" ? "bg-emerald-100 text-emerald-800" : "bg-stone-100 text-stone-700"}`}
+      className={`rounded px-2 py-0.5 text-[10px] font-bold ${c.type === "CASHBACK" ? "bg-emerald-500/15 text-emerald-300" : "bg-[#18181D] text-[#D5D5DC]"}`}
     >
                             {c.type} ({c.type === "PERCENTAGE" ? `${c.value}%` : c.type === "CASHBACK" ? `+${c.value} Coins` : `\u20B9${c.value}`})
                           </span>
                         </div>
                         <p className="mt-1 font-semibold">{c.title}</p>
-                        <p className="mt-1 text-[11px] text-stone-500">T&amp;C: {c.termsAndConditions}</p>
-                        {c.applicableSkus.length > 0 && <p className="mt-1 font-mono text-[10px] text-amber-700">SKUs: {c.applicableSkus.join(", ")}</p>}
-                        <div className="mt-2 flex flex-wrap items-center gap-2 font-mono text-[10px] text-stone-500">
+                        <p className="mt-1 text-[11px] text-[#9A9AA4]">T&amp;C: {c.termsAndConditions}</p>
+                        {c.applicableSkus.length > 0 && <p className="mt-1 font-mono text-[10px] text-[#D4AF37]">SKUs: {c.applicableSkus.join(", ")}</p>}
+                        <div className="mt-2 flex flex-wrap items-center gap-2 font-mono text-[10px] text-[#9A9AA4]">
                           <span>Min ₹{c.minSubtotal}</span>
                           <span>·</span>
                           <span>{c.oneTimePerUser ? "1-Time/User & Phone" : "Multi-Use"}</span>
                           <span>·</span>
-                          <span className="font-bold tabular-nums text-stone-800 dark:text-stone-200">{usedCount} redemptions</span>
+                          <span className="font-bold tabular-nums text-[#EAE4D7]">{usedCount} redemptions</span>
                           <span>·</span>
-                          <span className={c.active ? "font-bold text-emerald-700" : "font-bold text-red-600"}>
+                          <span className={c.active ? "font-bold text-emerald-400" : "font-bold text-rose-400"}>
                             {c.active ? "Active" : "Paused"}
                           </span>
                         </div>
                       </div>
 
-                      <div className="mt-3 flex flex-wrap gap-1.5 border-t border-stone-100 pt-3 dark:border-stone-800">
+                      <div className="mt-3 flex flex-wrap gap-1.5 border-t border-white/[0.06] pt-3">
                         <button
       type="button"
       onClick={() => {
@@ -2197,7 +1924,7 @@ function AdminDashboardPanel() {
         setNewCouponOneTime(Boolean(c.oneTimePerUser));
         window.scrollTo({ top: 0, behavior: "smooth" });
       }}
-      className="inline-flex items-center gap-1 rounded-lg border border-stone-300 px-2.5 py-1 text-[11px] font-semibold hover:bg-stone-100 dark:border-stone-700"
+      className="inline-flex items-center gap-1 rounded-lg border border-white/[0.12] px-2.5 py-1 text-[11px] font-semibold hover:bg-white/[0.08]"
     >
                           <Edit3 className="h-3 w-3" />
                           Edit
@@ -2212,7 +1939,7 @@ function AdminDashboardPanel() {
         await Promise.all([loadOverview(), reloadBootstrap(true)]);
         notify(`${c.code} ${c.active ? "paused" : "activated"}`);
       }}
-      className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-900"
+      className="inline-flex items-center gap-1 rounded-lg border border-[#D4AF37]/30 bg-[#D4AF37]/10 px-2.5 py-1 text-[11px] font-semibold text-[#F0CA65]"
     >
                           <Pause className="h-3 w-3" />
                           {c.active ? "Pause" : "Activate"}
@@ -2224,7 +1951,7 @@ function AdminDashboardPanel() {
         await Promise.all([loadOverview(), reloadBootstrap(true)]);
         notify(`Deleted coupon ${c.code}`);
       }}
-      className="ml-auto inline-flex items-center gap-1 rounded-lg bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-red-700"
+      className="ml-auto inline-flex items-center gap-1 rounded-lg bg-rose-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-rose-500"
     >
                           <Trash2 className="h-3 w-3" />
                           Delete
@@ -2235,18 +1962,18 @@ function AdminDashboardPanel() {
               </div>
 
               {/* Coupon Redemptions Audit Log */}
-              <div className="space-y-3 rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900">
+              <div className="space-y-3 rounded-2xl border border-white/[0.08] bg-[#121216] p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="font-display text-lg font-bold">Coupon Redemptions History (User, Time &amp; Date)</h2>
-                    <p className="text-xs text-stone-500">
+                    <p className="text-xs text-[#9A9AA4]">
                       Tracks exact customer, order number, benefit, and timestamp for every coupon redemption.
                     </p>
                   </div>
                   <select
                     value={couponLogFilter}
                     onChange={(e) => setCouponLogFilter(e.target.value)}
-                    className="rounded-xl border border-stone-300 px-3 py-1.5 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+                    className="rounded-xl border border-white/[0.12] px-3 py-1.5 font-mono text-xs"
                   >
                     <option value="ALL">All Coupons</option>
                     {data.coupons.map((c) => (
@@ -2264,7 +1991,7 @@ function AdminDashboardPanel() {
                     .sort((a, b) => new Date(b.redeemedAt).getTime() - new Date(a.redeemedAt).getTime());
                   if (allRedemptions.length === 0) {
                     return (
-                      <p className="py-4 text-xs text-stone-500">
+                      <p className="py-4 text-xs text-[#9A9AA4]">
                         No coupon redemptions recorded yet for this filter.
                       </p>
                     );
@@ -2272,7 +1999,7 @@ function AdminDashboardPanel() {
                   return (
                     <div className="overflow-x-auto">
                       <table className="w-full text-left text-xs">
-                        <thead className="border-b border-stone-200 bg-stone-50 text-stone-500 dark:border-stone-800 dark:bg-stone-950">
+                        <thead className="border-b border-white/[0.08] bg-[#0F0F13] text-[#9A9AA4]">
                           <tr>
                             <th className="px-3 py-2.5">Date &amp; Time</th>
                             <th className="px-3 py-2.5">Coupon</th>
@@ -2281,23 +2008,23 @@ function AdminDashboardPanel() {
                             <th className="px-3 py-2.5 text-right">Discount / Cashback</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
+                        <tbody className="divide-y divide-white/[0.05]">
                           {allRedemptions.map((r) => (
                             <tr key={r.id}>
-                              <td className="px-3 py-2.5 font-mono text-[11px] text-stone-600 dark:text-stone-400">
+                              <td className="px-3 py-2.5 font-mono text-[11px] text-[#A8A8B3]">
                                 {new Date(r.redeemedAt).toLocaleString()}
                               </td>
-                              <td className="px-3 py-2.5 font-mono font-bold text-amber-800 dark:text-amber-400">
+                              <td className="px-3 py-2.5 font-mono font-bold text-[#F0CA65]">
                                 {r.couponCode}
                               </td>
                               <td className="px-3 py-2.5">
                                 <p className="font-semibold">{r.userName}</p>
-                                <p className="font-mono text-[10px] text-stone-500">
+                                <p className="font-mono text-[10px] text-[#9A9AA4]">
                                   {r.userEmail} · {r.userPhone}
                                 </p>
                               </td>
                               <td className="px-3 py-2.5 font-mono font-semibold">{r.orderNumber}</td>
-                              <td className="px-3 py-2.5 text-right font-mono font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
+                              <td className="px-3 py-2.5 text-right font-mono font-bold tabular-nums text-emerald-400">
                                 {r.discountAmount > 0 ? `-₹${r.discountAmount}` : ""}
                                 {r.cashbackCoins > 0 ? ` +${r.cashbackCoins} Coins` : ""}
                               </td>
@@ -2321,7 +2048,7 @@ function AdminDashboardPanel() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h1 className="font-display text-2xl font-bold">Storefront Hero Slider Manager</h1>
-                  <p className="text-xs text-stone-500">
+                  <p className="text-xs text-[#9A9AA4]">
                     Add, edit, reorder, hide, or delete image slides. Storefront renders clean full-bleed images with one compact left CTA button.
                   </p>
                 </div>
@@ -2339,7 +2066,7 @@ function AdminDashboardPanel() {
                       setSlideSortOrder("1");
                       setSlideImageUrl("");
                     }}
-                    className="rounded-xl border border-stone-300 px-3 py-1.5 text-xs font-semibold hover:bg-stone-50 dark:border-stone-700"
+                    className="rounded-xl border border-white/[0.12] px-3 py-1.5 text-xs font-semibold hover:bg-white/[0.05]"
                   >
                     Cancel Editing
                   </button>
@@ -2386,11 +2113,11 @@ function AdminDashboardPanel() {
         notify(err instanceof Error ? err.message : "Failed to save slide");
       }
     }}
-    className="space-y-3 rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900"
+    className="space-y-3 rounded-2xl border border-white/[0.08] bg-[#121216] p-5"
   >
-                <div className="flex items-center justify-between text-xs font-bold text-stone-700 dark:text-stone-200">
+                <div className="flex items-center justify-between text-xs font-bold text-[#D5D5DC]">
                   <span>{editingSlideId ? "Editing Hero Slide" : "Add New Hero Slide"}</span>
-                  <span className="font-mono text-[10px] font-normal text-stone-400">Recommended ratio: 24:9 wide banner</span>
+                  <span className="font-mono text-[10px] font-normal text-[#7A7A86]">Recommended ratio: 24:9 wide banner</span>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-3">
                   <input
@@ -2399,14 +2126,14 @@ function AdminDashboardPanel() {
     value={slideTitle}
     onChange={(e) => setSlideTitle(e.target.value)}
     placeholder="Slide Title (for SEO alt text)"
-    className="rounded-xl border border-stone-300 px-3 py-2 text-xs sm:col-span-2 dark:border-stone-700 dark:bg-stone-950"
+    className="rounded-xl border border-white/[0.12] px-3 py-2 text-xs sm:col-span-2"
   />
                   <input
     type="text"
     value={slideBadge}
     onChange={(e) => setSlideBadge(e.target.value)}
     placeholder="Badge (e.g. NEW YEAR 2027)"
-    className="rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="rounded-xl border border-white/[0.12] px-3 py-2 text-xs"
   />
                 </div>
                 <input
@@ -2415,7 +2142,7 @@ function AdminDashboardPanel() {
     value={slideSubtitle}
     onChange={(e) => setSlideSubtitle(e.target.value)}
     placeholder="Short internal description..."
-    className="w-full rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="w-full rounded-xl border border-white/[0.12] px-3 py-2 text-xs"
   />
                 <div className="grid gap-3 sm:grid-cols-4">
                   <input
@@ -2423,19 +2150,19 @@ function AdminDashboardPanel() {
     value={slideCtaLabel}
     onChange={(e) => setSlideCtaLabel(e.target.value)}
     placeholder="Button Label (e.g. Order Now)"
-    className="rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="rounded-xl border border-white/[0.12] px-3 py-2 text-xs"
   />
                   <input
     type="text"
     value={slideCtaRoute}
     onChange={(e) => setSlideCtaRoute(e.target.value)}
     placeholder="Target (#menu-catalog or /orders)"
-    className="rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="rounded-xl border border-white/[0.12] px-3 py-2 text-xs"
   />
                   <select
     value={slideVisualTheme}
     onChange={(e) => setSlideVisualTheme(e.target.value)}
-    className="rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="rounded-xl border border-white/[0.12] px-3 py-2 text-xs"
   >
                     <option value="kulhad-chai">Kulhad Visual</option>
                     <option value="charcha-combo">Charcha Combo Visual</option>
@@ -2450,7 +2177,7 @@ function AdminDashboardPanel() {
     value={slideSortOrder}
     onChange={(e) => setSlideSortOrder(e.target.value)}
     placeholder="Order (1, 2...)"
-    className="rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="rounded-xl border border-white/[0.12] px-3 py-2 text-xs"
   />
                 </div>
 
@@ -2465,13 +2192,13 @@ function AdminDashboardPanel() {
                   <button
     type="button"
     onClick={() => slideFileRef.current?.click()}
-    className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 px-3 py-2 text-xs font-semibold dark:border-stone-700"
+    className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.12] px-3 py-2 text-xs font-semibold"
   >
                     <Upload className="h-3.5 w-3.5" />
                     {slideImageUrl ? "Change Slide Image" : "Upload Slide Image"}
                   </button>
                   {slideImageUrl && (
-                    <img src={slideImageUrl} alt="Slide preview" className="h-10 w-20 rounded-lg border border-stone-300 object-cover" />
+                    <img src={slideImageUrl} alt="Slide preview" className="h-10 w-20 rounded-lg border border-white/[0.12] object-cover" />
                   )}
                   <button type="submit" className="ml-auto rounded-xl bg-emerald-700 px-5 py-2 text-xs font-bold text-white hover:bg-emerald-800">
                     {editingSlideId ? "Save Slide Changes" : "Add Hero Slide"}
@@ -2480,17 +2207,17 @@ function AdminDashboardPanel() {
               </form>
 
               <div className="grid gap-4 sm:grid-cols-2">
-                {data.heroSlides.map((s) => <div key={s.id} className="rounded-2xl border border-stone-200 bg-white p-4 text-xs dark:border-stone-800 dark:bg-stone-900">
+                {data.heroSlides.map((s) => <div key={s.id} className="rounded-2xl border border-white/[0.08] bg-[#121216] p-4 text-xs">
                     {s.imageUrl && <img src={s.imageUrl} alt={s.title} className="mb-3 h-32 w-full rounded-xl object-cover" />}
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[10px] font-bold text-amber-700">#{s.sortOrder || 1} · {s.badgeText}</span>
-                      <span className={s.active ? "font-bold text-emerald-700" : "text-stone-400"}>
+                      <span className="font-mono text-[10px] font-bold text-[#D4AF37]">#{s.sortOrder || 1} · {s.badgeText}</span>
+                      <span className={s.active ? "font-bold text-emerald-400" : "text-[#7A7A86]"}>
                         {s.active ? "Active" : "Hidden"}
                       </span>
                     </div>
                     <h3 className="mt-1 font-display text-base font-bold">{s.title}</h3>
-                    <p className="mt-1 text-stone-500">{s.subtitle}</p>
-                    <p className="mt-1 font-mono text-[10px] text-stone-400">
+                    <p className="mt-1 text-[#9A9AA4]">{s.subtitle}</p>
+                    <p className="mt-1 font-mono text-[10px] text-[#7A7A86]">
                       CTA: {s.ctaLabel || "Order Now"} → {s.ctaRoute || "#menu-catalog"} · Theme: {s.visualTheme || "kulhad-chai"}
                     </p>
                     <div className="mt-3 flex flex-wrap gap-2">
@@ -2508,7 +2235,7 @@ function AdminDashboardPanel() {
       setSlideImageUrl(s.imageUrl || "");
       window.scrollTo({ top: 0, behavior: "smooth" });
     }}
-    className="inline-flex items-center gap-1 rounded-lg border border-emerald-400 bg-emerald-50 px-3 py-1.5 font-semibold text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
+    className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 font-semibold text-emerald-300"
   >
                         <Edit3 className="h-3.5 w-3.5" />
                         Edit
@@ -2528,7 +2255,7 @@ function AdminDashboardPanel() {
         notify(err instanceof Error ? err.message : "Slide could not be updated");
       }
     }}
-    className="rounded-lg border border-stone-300 px-3 py-1.5 font-semibold"
+    className="rounded-lg border border-white/[0.12] px-3 py-1.5 font-semibold"
   >
                         {s.active ? "Hide" : "Activate"}
                       </button>
@@ -2544,7 +2271,7 @@ function AdminDashboardPanel() {
         notify(err instanceof Error ? err.message : "Slide could not be deleted");
       }
     }}
-    className="inline-flex items-center gap-1 rounded-lg bg-red-600 px-3 py-1.5 font-semibold text-white"
+    className="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-3 py-1.5 font-semibold text-white"
   >
                         <Trash2 className="h-3.5 w-3.5" />
                         Delete
@@ -2560,7 +2287,7 @@ function AdminDashboardPanel() {
           {tab === "theme" && <div className="space-y-6">
               <div>
                 <h1 className="font-display text-2xl font-bold">3D Festival UI Theme Engine</h1>
-                <p className="text-xs text-stone-500">
+                <p className="text-xs text-[#9A9AA4]">
                   Switching festivals updates full 3D button styles, bevels, seasonal colors, and dish cards live (Christmas, Happy New Year 2027, Diwali, Holi, Monsoon, Winter).
                 </p>
               </div>
@@ -2572,32 +2299,32 @@ function AdminDashboardPanel() {
       key={preset.presetKey}
       type="button"
       onClick={() => applyThemePreset(preset.presetKey)}
-      className={`rounded-2xl border-2 p-4 text-left transition ${active ? "border-amber-600 bg-amber-50 shadow-md dark:bg-amber-950/30" : "border-stone-200 bg-white hover:border-stone-400 dark:border-stone-800 dark:bg-stone-900"}`}
+      className={`rounded-2xl border-2 p-4 text-left transition ${active ? "border-[#D4AF37]/60 bg-[#D4AF37]/10" : "border-white/[0.08] bg-[#121216] hover:border-white/[0.2]"}`}
     >
                       <div className="flex items-center justify-between font-mono text-[10px] uppercase">
                         <span>{preset.buttonVariant} · {preset.motifLabel}</span>
-                        {active && <CheckCircle2 className="h-4 w-4 text-amber-700" />}
+                        {active && <CheckCircle2 className="h-4 w-4 text-[#D4AF37]" />}
                       </div>
                       <h3 className="mt-1 font-display text-lg font-bold">{preset.name}</h3>
-                      <p className="mt-1 text-xs text-stone-500">{preset.taglineBanner}</p>
+                      <p className="mt-1 text-xs text-[#9A9AA4]">{preset.taglineBanner}</p>
                     </button>;
   })}
               </div>
 
               <div className="grid gap-4 lg:grid-cols-2">
-                <div className="space-y-3 rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900">
-                  <h3 className="text-xs font-bold uppercase text-stone-500">Customize Active Festival Copy</h3>
+                <div className="space-y-3 rounded-2xl border border-white/[0.08] bg-[#121216] p-5">
+                  <h3 className="text-xs font-bold uppercase text-[#9A9AA4]">Customize Active Festival Copy</h3>
                   <input
     type="text"
     value={themeBannerEdit}
     onChange={(e) => setThemeBannerEdit(e.target.value)}
-    className="w-full rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="w-full rounded-xl border border-white/[0.12] px-3 py-2 text-xs"
   />
                   <input
     type="text"
     value={themeGreetingEdit}
     onChange={(e) => setThemeGreetingEdit(e.target.value)}
-    className="w-full rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="w-full rounded-xl border border-white/[0.12] px-3 py-2 text-xs"
   />
                   <button
     type="button"
@@ -2624,9 +2351,9 @@ function AdminDashboardPanel() {
                       3D Secondary CTA
                     </button>
                   </div>
-                  <div className={`mt-4 p-3 text-stone-900 dark:text-stone-100 ${festivalStyles.dishSurface}`}>
+                  <div className={`mt-4 p-3 text-[#F5F0E6] ${festivalStyles.dishSurface}`}>
                     <p className="text-xs font-bold">3D Elevated Dish Card Surface</p>
-                    <p className="text-[11px] text-stone-500">Hover to preview 3D tilt, rim depth, and pressed button physics.</p>
+                    <p className="text-[11px] text-[#9A9AA4]">Hover to preview 3D tilt, rim depth, and pressed button physics.</p>
                   </div>
                 </div>
               </div>
@@ -2681,9 +2408,9 @@ function AdminDashboardPanel() {
         setMusicUploading(false);
       }
     }}
-    className="space-y-3 rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900"
+    className="space-y-3 rounded-2xl border border-white/[0.08] bg-[#121216] p-5"
   >
-                <p className="text-xs font-bold uppercase text-stone-600 dark:text-stone-300">Upload Song from Computer / Downloads Folder (.mp3 / .wav, max 10 MB)</p>
+                <p className="text-xs font-bold uppercase text-[#A8A8B3]">Upload Song from Computer / Downloads Folder (.mp3 / .wav, max 10 MB)</p>
                 <div className="grid gap-3 sm:grid-cols-3">
                   <input
     type="text"
@@ -2691,19 +2418,19 @@ function AdminDashboardPanel() {
     value={musicTitle}
     onChange={(e) => setMusicTitle(e.target.value)}
     placeholder="Song Title (e.g. Kesariya)"
-    className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 placeholder:text-stone-400 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100 dark:placeholder:text-stone-400"
+    className="rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 text-xs text-[#F5F0E6] placeholder:text-stone-400 dark:placeholder:text-stone-400"
   />
                   <input
     type="text"
     value={musicArtist}
     onChange={(e) => setMusicArtist(e.target.value)}
     placeholder="Artist Name"
-    className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 placeholder:text-stone-400 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100 dark:placeholder:text-stone-400"
+    className="rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 text-xs text-[#F5F0E6] placeholder:text-stone-400 dark:placeholder:text-stone-400"
   />
                   <select
     value={musicCategory}
     onChange={(e) => setMusicCategory(e.target.value)}
-    className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100"
+    className="rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 text-xs text-[#F5F0E6]"
   >
                     <option value="Bollywood">Bollywood</option>
                     <option value="Hollywood">Hollywood</option>
@@ -2723,7 +2450,7 @@ function AdminDashboardPanel() {
     type="button"
     disabled={musicReading || musicUploading}
     onClick={() => audioFileRef.current?.click()}
-    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold disabled:opacity-50 ${musicDataUrl ? "border-emerald-400 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300" : "border-stone-300 dark:border-stone-700"}`}
+    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold disabled:opacity-50 ${musicDataUrl ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300" : "border-white/[0.12]"}`}
   >
                     <Upload className="h-3.5 w-3.5" />
                     {musicReading
@@ -2738,14 +2465,14 @@ function AdminDashboardPanel() {
       setMusicDataUrl("");
       setMusicFileName("");
     }}
-    className="rounded-xl border border-stone-200 px-2.5 py-2 text-[11px] font-semibold text-stone-600 hover:bg-stone-100 dark:border-stone-700 dark:text-stone-300"
+    className="rounded-xl border border-white/[0.08] px-2.5 py-2 text-[11px] font-semibold text-[#A8A8B3] hover:bg-white/[0.08]"
   >
                       Clear File
                     </button>}
                   <button
     type="submit"
     disabled={musicReading || musicUploading}
-    className="ml-auto rounded-xl bg-amber-700 px-5 py-2 text-xs font-bold text-white hover:bg-amber-800 disabled:opacity-50"
+    className="ml-auto rounded-xl bg-[#D4AF37] px-5 py-2 text-xs font-bold text-[#09090B] hover:bg-[#E2BF52] disabled:opacity-50"
   >
                     {musicUploading ? "Uploading..." : "Save Song to Library"}
                   </button>
@@ -2754,31 +2481,31 @@ function AdminDashboardPanel() {
 
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs font-bold text-stone-700 dark:text-stone-200">
+                  <p className="text-xs font-bold text-[#D5D5DC]">
                     Uploaded Songs Shown in Story Creator ({data.musicLibrary.length})
                   </p>
-                  <span className="text-[11px] text-stone-500 dark:text-stone-400">
+                  <span className="text-[11px] text-[#9A9AA4]">
                     All tracks sync live to users' Add Story Music picker
                   </span>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {data.musicLibrary.map((track) => {
     const playing = playingTrackId === track.id;
-    return <div key={track.id} className="flex items-center justify-between rounded-2xl border border-stone-200 bg-white p-4 text-xs text-stone-900 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-100">
+    return <div key={track.id} className="flex items-center justify-between rounded-2xl border border-white/[0.08] bg-[#121216] p-4 text-xs text-[#F5F0E6]">
                         <div className="min-w-0 pr-2">
                           <div className="flex flex-wrap items-center gap-1">
-                            <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-900 dark:bg-amber-950 dark:text-amber-300">
+                            <span className="rounded bg-[#D4AF37]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#F0CA65]">
                               {track.category}
                             </span>
-                            {track.uploadedBy && <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                            {track.uploadedBy && <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300">
                                 Admin
                               </span>}
-                            {track.isTrending && <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[9px] font-bold text-rose-700 dark:bg-rose-950 dark:text-rose-300">
+                            {track.isTrending && <span className="rounded bg-rose-500/15 px-1.5 py-0.5 text-[9px] font-bold text-rose-400">
                                 Trending
                               </span>}
                           </div>
                           <p className="mt-1 truncate font-bold">{track.title}</p>
-                          <p className="truncate text-stone-500 dark:text-stone-400">{track.artist}</p>
+                          <p className="truncate text-[#9A9AA4]">{track.artist}</p>
                         </div>
                         <div className="flex shrink-0 gap-1.5">
                           <button
@@ -2796,7 +2523,7 @@ function AdminDashboardPanel() {
             notify(err instanceof Error ? err.message : "Unable to update track");
           }
         }}
-        className={`rounded-lg border px-2 py-1 text-[10px] font-bold ${track.isTrending ? "border-rose-400 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300" : "border-stone-200 text-stone-500 hover:bg-stone-100 dark:border-stone-700 dark:text-stone-300 dark:hover:bg-stone-800"}`}
+        className={`rounded-lg border px-2 py-1 text-[10px] font-bold ${track.isTrending ? "border-rose-500/40 bg-rose-500/15 text-rose-300" : "border-white/[0.08] text-[#9A9AA4] hover:bg-white/[0.08]"}`}
       >
                             {track.isTrending ? "Hot" : "Pin"}
                           </button>
@@ -2815,7 +2542,7 @@ function AdminDashboardPanel() {
             });
           }
         }}
-        className="rounded-lg bg-stone-900 p-2 text-amber-400"
+        className="rounded-lg bg-[#D4AF37] text-[#09090B] p-2 text-amber-400"
       >
                             {playing ? <Square className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                           </button>
@@ -2830,7 +2557,7 @@ function AdminDashboardPanel() {
             notify(err instanceof Error ? err.message : "Unable to delete track");
           }
         }}
-        className="rounded-lg border border-red-200 p-2 text-red-600 hover:bg-red-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/40"
+        className="rounded-lg border border-rose-500/25 p-2 text-rose-400 hover:bg-rose-500/15"
       >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -2863,9 +2590,9 @@ function AdminDashboardPanel() {
       await Promise.all([loadOverview(), reloadBootstrap(true)]);
       notify("Published Tapri Story!");
     }}
-    className="space-y-3 rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900"
+    className="space-y-3 rounded-2xl border border-white/[0.08] bg-[#121216] p-5"
   >
-                <p className="text-xs font-bold uppercase text-stone-600 dark:text-stone-300">Quick Publish Story</p>
+                <p className="text-xs font-bold uppercase text-[#A8A8B3]">Quick Publish Story</p>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <input
     type="text"
@@ -2873,12 +2600,12 @@ function AdminDashboardPanel() {
     value={storyTitle}
     onChange={(e) => setStoryTitle(e.target.value)}
     placeholder="Story Title"
-    className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 placeholder:text-stone-400 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100 dark:placeholder:text-stone-400"
+    className="rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 text-xs text-[#F5F0E6] placeholder:text-stone-400 dark:placeholder:text-stone-400"
   />
                   <select
     value={storyTheme}
     onChange={(e) => setStoryTheme(e.target.value)}
-    className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100"
+    className="rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 text-xs text-[#F5F0E6]"
   >
                     <option value="kulhad">Kulhad Visual</option>
                     <option value="bunmaska">Bun Maska Visual</option>
@@ -2892,20 +2619,20 @@ function AdminDashboardPanel() {
     value={storyCaption}
     onChange={(e) => setStoryCaption(e.target.value)}
     placeholder="Story Caption"
-    className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 placeholder:text-stone-400 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100 dark:placeholder:text-stone-400"
+    className="w-full rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 text-xs text-[#F5F0E6] placeholder:text-stone-400 dark:placeholder:text-stone-400"
   />
-                <button type="submit" className="rounded-xl bg-stone-900 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700 dark:bg-amber-500 dark:text-stone-950">
+                <button type="submit" className="rounded-xl bg-[#D4AF37] text-[#09090B] px-4 py-2 text-xs font-semibold hover:bg-[#E2BF52]">
                   Publish Story
                 </button>
               </form>
 
               {/* Admin Stories Manager (Creators, 24h Expiry Archive, Edit & Delete) */}
-              <div className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900">
+              <div className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#121216] p-5">
                 <div>
                   <h2 className="font-display text-lg font-bold">
                     All Tapri Stories &amp; Creators ({(data.stories || []).length} in Database)
                   </h2>
-                  <p className="text-xs text-stone-500">
+                  <p className="text-xs text-[#9A9AA4]">
                     Stories older than 24 hours hide automatically from the public page while remaining preserved here in the database.
                   </p>
                 </div>
@@ -2927,9 +2654,9 @@ function AdminDashboardPanel() {
                       await Promise.all([loadOverview(), reloadBootstrap(true)]);
                       notify("Story updated");
                     }}
-                    className="space-y-2.5 rounded-xl border border-amber-300 bg-amber-50/70 p-4 dark:border-amber-800 dark:bg-amber-950/30"
+                    className="space-y-2.5 rounded-xl border border-[#D4AF37]/30 bg-[#D4AF37]/10 p-4"
                   >
-                    <p className="text-xs font-bold text-amber-900 dark:text-amber-300">
+                    <p className="text-xs font-bold text-[#F0CA65]">
                       Editing Story by {editingStoryAdmin.authorName} ({editingStoryAdmin.authorHandle})
                     </p>
                     <div className="grid gap-2 sm:grid-cols-2">
@@ -2939,14 +2666,14 @@ function AdminDashboardPanel() {
                         value={editingStoryAdmin.title}
                         onChange={(e) => setEditingStoryAdmin({ ...editingStoryAdmin, title: e.target.value })}
                         placeholder="Story Title"
-                        className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
+                        className="rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 text-xs"
                       />
                       <input
                         type="text"
                         value={editingStoryAdmin.overlayText || ""}
                         onChange={(e) => setEditingStoryAdmin({ ...editingStoryAdmin, overlayText: e.target.value })}
                         placeholder="Overlay Text"
-                        className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
+                        className="rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 text-xs"
                       />
                     </div>
                     <input
@@ -2954,16 +2681,16 @@ function AdminDashboardPanel() {
                       value={editingStoryAdmin.caption || ""}
                       onChange={(e) => setEditingStoryAdmin({ ...editingStoryAdmin, caption: e.target.value })}
                       placeholder="Caption"
-                      className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
+                      className="w-full rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 text-xs"
                     />
                     <div className="flex gap-2">
-                      <button type="submit" className="rounded-xl bg-amber-700 px-4 py-1.5 text-xs font-semibold text-white">
+                      <button type="submit" className="rounded-xl bg-[#D4AF37] px-4 py-1.5 text-xs font-semibold text-[#09090B]">
                         Save Changes
                       </button>
                       <button
                         type="button"
                         onClick={() => setEditingStoryAdmin(null)}
-                        className="rounded-xl border border-stone-300 bg-white px-4 py-1.5 text-xs font-semibold dark:border-stone-700 dark:bg-stone-900"
+                        className="rounded-xl border border-white/[0.12] bg-[#121216] px-4 py-1.5 text-xs font-semibold"
                       >
                         Cancel
                       </button>
@@ -2979,20 +2706,20 @@ function AdminDashboardPanel() {
                     return (
                       <div
                         key={st.id}
-                        className="flex flex-col justify-between rounded-xl border border-stone-200 p-4 text-xs dark:border-stone-800"
+                        className="flex flex-col justify-between rounded-xl border border-white/[0.08] p-4 text-xs"
                       >
                         <div>
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-mono text-[10px] font-bold text-amber-800 dark:text-amber-400">
+                            <span className="font-mono text-[10px] font-bold text-[#F0CA65]">
                               {st.authorName} · {st.authorHandle}
                             </span>
                             <span
                               className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
                                 isHidden
-                                  ? "bg-red-100 text-red-700"
+                                  ? "bg-rose-500/15 text-rose-400"
                                   : isExpired24h
-                                  ? "bg-stone-200 text-stone-700 dark:bg-stone-800 dark:text-stone-300"
-                                  : "bg-emerald-100 text-emerald-800"
+                                  ? "bg-white/[0.08] text-[#D5D5DC]"
+                                  : "bg-emerald-500/15 text-emerald-300"
                               }`}
                             >
                               {isHidden ? "Hidden" : isExpired24h ? ">24h Expired (DB)" : "Live (<24h)"}
@@ -3006,17 +2733,17 @@ function AdminDashboardPanel() {
                             />
                           )}
                           <h3 className="mt-2 font-bold">{st.title}</h3>
-                          <p className="mt-0.5 text-stone-600 dark:text-stone-400">{st.caption}</p>
-                          <p className="mt-1 font-mono text-[10px] text-stone-400">
+                          <p className="mt-0.5 text-[#A8A8B3]">{st.caption}</p>
+                          <p className="mt-1 font-mono text-[10px] text-[#7A7A86]">
                             {new Date(st.createdAt).toLocaleString()} · {st.likes?.length || 0} Likes
                           </p>
                         </div>
 
-                        <div className="mt-3 flex flex-wrap gap-1.5 border-t border-stone-100 pt-2.5 dark:border-stone-800">
+                        <div className="mt-3 flex flex-wrap gap-1.5 border-t border-white/[0.06] pt-2.5">
                           <button
                             type="button"
                             onClick={() => setEditingStoryAdmin(st)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-stone-300 px-2.5 py-1 text-[11px] font-semibold hover:bg-stone-100 dark:border-stone-700"
+                            className="inline-flex items-center gap-1 rounded-lg border border-white/[0.12] px-2.5 py-1 text-[11px] font-semibold hover:bg-white/[0.08]"
                           >
                             <Edit3 className="h-3 w-3" />
                             Edit
@@ -3031,7 +2758,7 @@ function AdminDashboardPanel() {
                               await Promise.all([loadOverview(), reloadBootstrap(true)]);
                               notify(st.deletedFromFeed ? "Restored to feed" : "Hidden from public feed");
                             }}
-                            className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-900"
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#D4AF37]/30 bg-[#D4AF37]/10 px-2.5 py-1 text-[11px] font-semibold text-[#F0CA65]"
                           >
                             <EyeOff className="h-3 w-3" />
                             {st.deletedFromFeed ? "Restore" : "Hide"}
@@ -3043,7 +2770,7 @@ function AdminDashboardPanel() {
                               await Promise.all([loadOverview(), reloadBootstrap(true)]);
                               notify("Story permanently deleted");
                             }}
-                            className="ml-auto inline-flex items-center gap-1 rounded-lg bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-red-700"
+                            className="ml-auto inline-flex items-center gap-1 rounded-lg bg-rose-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-rose-500"
                           >
                             <Trash2 className="h-3 w-3" />
                             Delete
@@ -3062,14 +2789,14 @@ function AdminDashboardPanel() {
           {tab === "inventory" && <div className="space-y-6">
               <h1 className="font-display text-2xl font-bold">Raw Ingredients &amp; Suppliers</h1>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {data.ingredients.map((ing) => <div key={ing.id} className="rounded-2xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-stone-900">
+                {data.ingredients.map((ing) => <div key={ing.id} className="rounded-2xl border border-white/[0.08] bg-[#121216] p-4">
                     <div className="flex justify-between text-xs">
                       <span className="font-bold">{ing.name}</span>
-                      <span className={ing.stockQty <= ing.reorderLevel ? "font-bold text-red-600" : "text-emerald-700"}>
+                      <span className={ing.stockQty <= ing.reorderLevel ? "font-bold text-rose-400" : "text-emerald-400"}>
                         {ing.stockQty} {ing.unit}
                       </span>
                     </div>
-                    <p className="mt-1 text-[11px] text-stone-500">
+                    <p className="mt-1 text-[11px] text-[#9A9AA4]">
                       Reorder threshold: {ing.reorderLevel} {ing.unit} · ₹{ing.costPerUnit}/{ing.unit}
                     </p>
                     <button
@@ -3082,19 +2809,19 @@ function AdminDashboardPanel() {
       await loadOverview();
       notify(`Restocked +10 ${ing.unit} of ${ing.name}`);
     }}
-    className="mt-3 rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-semibold text-white"
+    className="mt-3 rounded-lg bg-[#D4AF37] text-[#09090B] px-3 py-1.5 text-xs font-semibold"
   >
                       +10 {ing.unit} Restock
                     </button>
                   </div>)}
               </div>
 
-              <div className="rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900">
+              <div className="rounded-2xl border border-white/[0.08] bg-[#121216] p-5">
                 <h2 className="font-display text-lg font-bold">Approved Suppliers</h2>
                 <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                  {data.suppliers.map((s) => <div key={s.id} className="rounded-xl border border-stone-200 p-3 text-xs dark:border-stone-800">
+                  {data.suppliers.map((s) => <div key={s.id} className="rounded-xl border border-white/[0.08] p-3 text-xs">
                       <p className="font-bold">{s.name}</p>
-                      <p className="text-stone-500">{s.category} · {s.phone}</p>
+                      <p className="text-[#9A9AA4]">{s.category} · {s.phone}</p>
                     </div>)}
                 </div>
                 <form
@@ -3116,7 +2843,7 @@ function AdminDashboardPanel() {
     value={newSupplierName}
     onChange={(e) => setNewSupplierName(e.target.value)}
     placeholder="Supplier Name"
-    className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="rounded-lg border border-white/[0.12] px-3 py-1.5 text-xs"
   />
                   <input
     type="tel"
@@ -3124,16 +2851,16 @@ function AdminDashboardPanel() {
     value={newSupplierPhone}
     onChange={(e) => setNewSupplierPhone(e.target.value)}
     placeholder="Phone"
-    className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="rounded-lg border border-white/[0.12] px-3 py-1.5 text-xs"
   />
                   <input
     type="text"
     value={newSupplierCat}
     onChange={(e) => setNewSupplierCat(e.target.value)}
     placeholder="Category"
-    className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="rounded-lg border border-white/[0.12] px-3 py-1.5 text-xs"
   />
-                  <button type="submit" className="rounded-lg bg-amber-700 px-3 py-1.5 text-xs font-semibold text-white">
+                  <button type="submit" className="rounded-lg bg-[#D4AF37] px-3 py-1.5 text-xs font-semibold text-[#09090B]">
                     Add Supplier
                   </button>
                 </form>
@@ -3153,7 +2880,7 @@ function AdminDashboardPanel() {
       ["Date", "Title", "Category", "Amount", "Recorded By"],
       data.expenses.map((ex) => [ex.date, ex.title, ex.category, ex.amount, ex.recordedBy])
     )}
-    className="inline-flex items-center gap-1.5 rounded-xl bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white"
+    className="inline-flex items-center gap-1.5 rounded-xl bg-[#D4AF37] text-[#09090B] px-3.5 py-2 text-xs font-semibold"
   >
                   <Download className="h-3.5 w-3.5" />
                   Export Expenses CSV
@@ -3172,7 +2899,7 @@ function AdminDashboardPanel() {
       await loadOverview();
       notify("Expense recorded");
     }}
-    className="grid gap-3 rounded-2xl border border-stone-200 bg-white p-5 sm:grid-cols-4 dark:border-stone-800 dark:bg-stone-900"
+    className="grid gap-3 rounded-2xl border border-white/[0.08] bg-[#121216] p-5 sm:grid-cols-4"
   >
                 <input
     type="text"
@@ -3180,7 +2907,7 @@ function AdminDashboardPanel() {
     value={newExpTitle}
     onChange={(e) => setNewExpTitle(e.target.value)}
     placeholder="Expense Title"
-    className="rounded-lg border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="rounded-lg border border-white/[0.12] px-3 py-2 text-xs"
   />
                 <input
     type="number"
@@ -3188,22 +2915,22 @@ function AdminDashboardPanel() {
     value={newExpAmount}
     onChange={(e) => setNewExpAmount(e.target.value)}
     placeholder="Amount ₹"
-    className="rounded-lg border border-stone-300 px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="rounded-lg border border-white/[0.12] px-3 py-2 font-mono text-xs"
   />
                 <input
     type="text"
     value={newExpCat}
     onChange={(e) => setNewExpCat(e.target.value)}
-    className="rounded-lg border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="rounded-lg border border-white/[0.12] px-3 py-2 text-xs"
   />
-                <button type="submit" className="rounded-lg bg-amber-700 px-4 py-2 text-xs font-semibold text-white">
+                <button type="submit" className="rounded-lg bg-[#D4AF37] px-4 py-2 text-xs font-semibold text-[#09090B]">
                   Record Expense
                 </button>
               </form>
 
-              <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900">
+              <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#121216]">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-stone-200 bg-stone-50 text-stone-500 dark:border-stone-800 dark:bg-stone-950">
+                  <thead className="border-b border-white/[0.08] bg-[#0F0F13] text-[#9A9AA4]">
                     <tr>
                       <th className="px-4 py-3">Date</th>
                       <th className="px-4 py-3">Title</th>
@@ -3211,7 +2938,7 @@ function AdminDashboardPanel() {
                       <th className="px-4 py-3 text-right">Amount</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
+                  <tbody className="divide-y divide-white/[0.05]">
                     {data.expenses.map((ex) => <tr key={ex.id}>
                         <td className="px-4 py-3 font-mono">{ex.date}</td>
                         <td className="px-4 py-3 font-semibold">{ex.title}</td>
@@ -3229,7 +2956,7 @@ function AdminDashboardPanel() {
           {tab === "crm-staff" && <div className="space-y-6">
               <div>
                 <h1 className="font-display text-2xl font-bold">Users, Wallet (+/-), COD Guard &amp; Account Moderation</h1>
-                <p className="text-xs text-stone-500">
+                <p className="text-xs text-[#9A9AA4]">
                   Add or subtract wallet coins (negative balances settle on next checkout), unblock COD locks, or block/restrict accounts live.
                 </p>
               </div>
@@ -3284,9 +3011,9 @@ function AdminDashboardPanel() {
                   )}
                 </div>
               )}
-              <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900">
+              <div className="overflow-x-auto rounded-2xl border border-white/[0.08] bg-[#121216]">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-stone-200 bg-stone-50 text-stone-500 dark:border-stone-800 dark:bg-stone-950">
+                  <thead className="border-b border-white/[0.08] bg-[#0F0F13] text-[#9A9AA4]">
                     <tr>
                       <th className="px-4 py-3">User &amp; Trust Signals</th>
                       <th className="px-4 py-3">Wallet Coins</th>
@@ -3295,16 +3022,16 @@ function AdminDashboardPanel() {
                       <th className="px-4 py-3">DB Role</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
+                  <tbody className="divide-y divide-white/[0.05]">
                     {data.users.map((u) => {
     const draft = walletDraft[u.id] || { amount: "25", reason: "Admin Tapri Adjustment" };
     const parsedAmt = Math.max(1, Math.abs(Number(draft.amount) || 0));
-    return <tr key={u.id} className={u.isBlocked ? "bg-red-50/40 dark:bg-red-950/15" : ""}>
+    return <tr key={u.id} className={u.isBlocked ? "bg-rose-500/10" : ""}>
                           <td className="px-4 py-3">
                             <p className="font-bold">{u.fullName}</p>
-                            <p className="font-mono text-[10px] text-stone-500">{u.email} · {u.phone}</p>
+                            <p className="font-mono text-[10px] text-[#9A9AA4]">{u.email} · {u.phone}</p>
                             <div className="mt-1 flex flex-wrap gap-1 font-mono text-[10px]">
-                              <span className={u.emailVerified !== false ? "text-emerald-700 font-semibold" : "text-amber-700"}>
+                              <span className={u.emailVerified !== false ? "text-emerald-400 font-semibold" : "text-[#D4AF37]"}>
                                 {u.emailVerified !== false ? "Email Verified" : "Email Pending"}
                               </span>
                               {u.isFirst20Member && (
@@ -3312,13 +3039,13 @@ function AdminDashboardPanel() {
                                   · {u.assignedCouponCode || "FIRST20"} #{u.registrationSlotNumber || "?"} ({u.first20CouponUsed ? "Used" : "Active"})
                                 </span>
                               )}
-                              {u.codBlocked && <span className="font-bold text-red-600">· COD Blocked ({u.codCancelCount || 0} cancels)</span>}
-                              {(u.penaltyPoints || 0) > 0 && <span className="text-red-700">· Penalty Pts: {u.penaltyPoints}</span>}
+                              {u.codBlocked && <span className="font-bold text-rose-400">· COD Blocked ({u.codCancelCount || 0} cancels)</span>}
+                              {(u.penaltyPoints || 0) > 0 && <span className="text-rose-400">· Penalty Pts: {u.penaltyPoints}</span>}
                             </div>
                           </td>
                           <td className="px-4 py-3">
                             <span
-      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-mono font-bold tabular-nums ${u.walletCoins < 0 ? "bg-red-100 text-red-800" : "bg-emerald-100 text-emerald-800"}`}
+      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-mono font-bold tabular-nums ${u.walletCoins < 0 ? "bg-rose-500/15 text-rose-300" : "bg-emerald-500/15 text-emerald-300"}`}
     >
                               <Coins className="h-3.5 w-3.5" />
                               {u.walletCoins}
@@ -3334,7 +3061,7 @@ function AdminDashboardPanel() {
         ...p,
         [u.id]: { ...draft, amount: e.target.value }
       }))}
-      className="w-16 rounded-lg border border-stone-300 px-2 py-1 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+      className="w-16 rounded-lg border border-white/[0.12] px-2 py-1 font-mono text-xs"
     />
                               <input
       type="text"
@@ -3344,7 +3071,7 @@ function AdminDashboardPanel() {
         [u.id]: { ...draft, reason: e.target.value }
       }))}
       placeholder="Reason"
-      className="w-32 rounded-lg border border-stone-300 px-2 py-1 text-[11px] dark:border-stone-700 dark:bg-stone-950"
+      className="w-32 rounded-lg border border-white/[0.12] px-2 py-1 text-[11px]"
     />
                               <button
       type="button"
@@ -3377,7 +3104,7 @@ function AdminDashboardPanel() {
         await loadOverview();
         notify(`Deducted -${parsedAmt} coins from ${u.email}`);
       }}
-      className="inline-flex items-center gap-0.5 rounded-lg bg-red-600 px-2 py-1 font-semibold text-white hover:bg-red-700"
+      className="inline-flex items-center gap-0.5 rounded-lg bg-rose-600 px-2 py-1 font-semibold text-white hover:bg-rose-500"
     >
                                 <Minus className="h-3 w-3" />
                                 Subtract
@@ -3396,7 +3123,7 @@ function AdminDashboardPanel() {
         await loadOverview();
         notify(`${u.email} ${u.isBlocked ? "unblocked" : "blocked"}`);
       }}
-      className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold ${u.isBlocked ? "bg-red-600 text-white" : "border border-stone-300 text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:text-stone-300"}`}
+      className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold ${u.isBlocked ? "bg-rose-600 text-white" : "border border-white/[0.12] text-[#D5D5DC] hover:bg-white/[0.08]"}`}
     >
                                 <Ban className="h-3 w-3" />
                                 {u.isBlocked ? "Unblock" : "Block"}
@@ -3411,7 +3138,7 @@ function AdminDashboardPanel() {
         await loadOverview();
         notify(`${u.email} posting ${u.isRestricted ? "restored" : "restricted"}`);
       }}
-      className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold ${u.isRestricted ? "bg-amber-600 text-white" : "border border-stone-300 text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:text-stone-300"}`}
+      className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold ${u.isRestricted ? "bg-[#D4AF37] text-[#09090B]" : "border border-white/[0.12] text-[#D5D5DC] hover:bg-white/[0.08]"}`}
     >
                                 <EyeOff className="h-3 w-3" />
                                 {u.isRestricted ? "Unrestrict" : "Restrict"}
@@ -3444,7 +3171,7 @@ function AdminDashboardPanel() {
         await loadOverview();
         notify(`Updated ${u.email} role`);
       }}
-      className="rounded-lg border border-stone-300 px-2 py-1 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+      className="rounded-lg border border-white/[0.12] px-2 py-1 font-mono text-xs"
     >
                               {["customer", "support_agent", "chef", "delivery_staff", "kitchen_manager", "manager", "accountant", "admin"].map(
       (r) => <option key={r} value={r}>{r}</option>
@@ -3485,10 +3212,10 @@ function AdminDashboardPanel() {
       await loadOverview();
       notify(`Hired Support Agent (${agentUsername}@chuskify.live)`);
     }}
-    className="grid gap-3 rounded-2xl border border-stone-200 bg-white p-5 sm:grid-cols-5 dark:border-stone-800 dark:bg-stone-900"
+    className="grid gap-3 rounded-2xl border border-white/[0.08] bg-[#121216] p-5 sm:grid-cols-5"
   >
-                <div className="sm:col-span-5 flex items-center gap-2 text-xs font-bold uppercase text-stone-500">
-                  <UserPlus className="h-4 w-4 text-amber-700" />
+                <div className="sm:col-span-5 flex items-center gap-2 text-xs font-bold uppercase text-[#9A9AA4]">
+                  <UserPlus className="h-4 w-4 text-[#D4AF37]" />
                   Hire / Create Support Agent ID (@chuskify.live)
                 </div>
                 <input
@@ -3497,7 +3224,7 @@ function AdminDashboardPanel() {
     value={agentName}
     onChange={(e) => setAgentName(e.target.value)}
     placeholder="Agent Full Name"
-    className="rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="rounded-xl border border-white/[0.12] px-3 py-2 text-xs"
   />
                 <input
     type="text"
@@ -3505,7 +3232,7 @@ function AdminDashboardPanel() {
     value={agentUsername}
     onChange={(e) => setAgentUsername(e.target.value)}
     placeholder="Username (e.g. aarti.agent)"
-    className="rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="rounded-xl border border-white/[0.12] px-3 py-2 text-xs"
   />
                 <input
     type="tel"
@@ -3513,7 +3240,7 @@ function AdminDashboardPanel() {
     value={agentPhone}
     onChange={(e) => setAgentPhone(e.target.value)}
     placeholder="10-Digit Phone"
-    className="rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="rounded-xl border border-white/[0.12] px-3 py-2 text-xs"
   />
                 <input
     type="text"
@@ -3521,41 +3248,41 @@ function AdminDashboardPanel() {
     value={agentPassword}
     onChange={(e) => setAgentPassword(e.target.value)}
     placeholder="Login Password"
-    className="rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="rounded-xl border border-white/[0.12] px-3 py-2 text-xs"
   />
-                <button type="submit" className="rounded-xl bg-stone-900 px-4 py-2 text-xs font-bold text-white hover:bg-amber-800">
+                <button type="submit" className="rounded-xl bg-[#D4AF37] text-[#09090B] px-4 py-2 text-xs font-bold hover:bg-[#E2BF52]">
                   Create Agent ID
                 </button>
               </form>
 
-              <div className="grid gap-4 rounded-2xl border border-stone-200 bg-white p-5 md:grid-cols-12 dark:border-stone-800 dark:bg-stone-900">
+              <div className="grid gap-4 rounded-2xl border border-white/[0.08] bg-[#121216] p-5 md:grid-cols-12">
                 <div className="space-y-2 md:col-span-4">
-                  <h2 className="text-xs font-bold uppercase text-stone-500">Tickets ({data.supportTickets.length})</h2>
+                  <h2 className="text-xs font-bold uppercase text-[#9A9AA4]">Tickets ({data.supportTickets.length})</h2>
                   {data.supportTickets.map((t) => <button
     key={t.id}
     type="button"
     onClick={() => setSelectedTicketId(t.id)}
-    className={`w-full rounded-xl border p-3 text-left text-xs ${selectedTicket?.id === t.id ? "border-amber-700 bg-amber-50 dark:bg-amber-950/30" : "border-stone-200 dark:border-stone-800"}`}
+    className={`w-full rounded-xl border p-3 text-left text-xs ${selectedTicket?.id === t.id ? "border-[#D4AF37]/60 bg-[#D4AF37]/10" : "border-white/[0.08]"}`}
   >
                       <div className="flex justify-between font-mono font-bold">
                         <span>{t.ticketNumber}</span>
-                        <span className={t.status === "Resolved" ? "text-stone-500" : "text-emerald-700"}>
+                        <span className={t.status === "Resolved" ? "text-[#9A9AA4]" : "text-emerald-400"}>
                           {t.status}
                         </span>
                       </div>
                       <p className="mt-0.5 font-semibold">{t.subject}</p>
-                      <p className="text-[11px] text-stone-500">
+                      <p className="text-[11px] text-[#9A9AA4]">
                         {t.customerName} · {t.assignedAgentName ? `Agent: ${t.assignedAgentName}` : "Unassigned"}
                       </p>
                     </button>)}
                 </div>
 
-                {selectedTicket && <div className="flex flex-col justify-between border-t pt-4 md:col-span-8 md:border-t-0 md:border-l md:pt-0 md:pl-4 dark:border-stone-800">
+                {selectedTicket && <div className="flex flex-col justify-between border-t pt-4 md:col-span-8 md:border-t-0 md:border-l md:pt-0 md:pl-4">
                     <div>
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 pb-3 dark:border-stone-800">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
                         <div>
                           <span className="font-mono text-sm font-bold">{selectedTicket.ticketNumber}</span>
-                          <span className="ml-2 text-xs text-stone-500">
+                          <span className="ml-2 text-xs text-[#9A9AA4]">
                             {selectedTicket.customerName} ({selectedTicket.customerPhone})
                           </span>
                         </div>
@@ -3572,7 +3299,7 @@ function AdminDashboardPanel() {
       await loadOverview();
       notify("Ticket transferred to agent");
     }}
-    className="rounded-lg border border-stone-300 px-2.5 py-1.5 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="rounded-lg border border-white/[0.12] px-2.5 py-1.5 text-xs"
   >
                             <option value="">Transfer to Agent...</option>
                             {supportAgents.map((ag) => <option key={ag.id} value={ag.id}>
@@ -3590,7 +3317,7 @@ function AdminDashboardPanel() {
       await loadOverview();
       notify("Ticket closed (no auto-coupon issued)");
     }}
-    className="rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
+    className="rounded-lg bg-[#D4AF37] text-[#09090B] px-3 py-1.5 text-xs font-semibold hover:bg-rose-500"
   >
                               Close Ticket
                             </button>}
@@ -3600,11 +3327,11 @@ function AdminDashboardPanel() {
                       <div className="mt-3 max-h-64 space-y-2 overflow-y-auto pr-1 text-xs">
                         {selectedTicket.messages.map((m) => <div
     key={m.id}
-    className={`rounded-xl p-3 ${m.sender === "customer" ? "bg-stone-100 dark:bg-stone-800" : "bg-amber-50 dark:bg-amber-950/30"}`}
+    className={`rounded-xl p-3 ${m.sender === "customer" ? "bg-[#18181D]" : "bg-[#D4AF37]/10"}`}
   >
-                            <p className="font-mono text-[10px] text-stone-500">{m.senderName}</p>
+                            <p className="font-mono text-[10px] text-[#9A9AA4]">{m.senderName}</p>
                             <p className="mt-0.5">{m.text}</p>
-                            {m.couponCode && <span className="mt-1 inline-flex items-center gap-1 rounded bg-emerald-100 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-900">
+                            {m.couponCode && <span className="mt-1 inline-flex items-center gap-1 rounded bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-200">
                                 <Tag className="h-3 w-3" />
                                 Shared Coupon: {m.couponCode}
                               </span>}
@@ -3612,12 +3339,12 @@ function AdminDashboardPanel() {
                       </div>
                     </div>
 
-                    {ticketIsClosed ? <div className="mt-4 flex items-center justify-center gap-2 rounded-xl border border-stone-300 bg-stone-100 py-2.5 text-xs font-semibold text-stone-600 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300">
+                    {ticketIsClosed ? <div className="mt-4 flex items-center justify-center gap-2 rounded-xl border border-white/[0.12] bg-[#18181D] py-2.5 text-xs font-semibold text-[#A8A8B3]">
                         <Lock className="h-3.5 w-3.5" />
                         Ticket is closed — further messages disabled.
                       </div> : <div className="mt-4 space-y-2.5">
                         <div>
-                          <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-stone-500">
+                          <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-[#9A9AA4]">
                             Pre-Defined Support Reply Templates (1-Click Fill)
                           </p>
                           <div className="flex flex-wrap gap-1.5">
@@ -3651,7 +3378,7 @@ function AdminDashboardPanel() {
                                 key={tpl.label}
                                 type="button"
                                 onClick={() => setAdminReply(tpl.text)}
-                                className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-900 transition hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+                                className="rounded-lg border border-[#D4AF37]/30 bg-[#D4AF37]/10 px-2.5 py-1 text-[11px] font-semibold text-[#F0CA65] transition hover:bg-amber-100"
                               >
                                 {tpl.label}
                               </button>
@@ -3663,7 +3390,7 @@ function AdminDashboardPanel() {
                           <select
     value={replyCouponCode}
     onChange={(e) => setReplyCouponCode(e.target.value)}
-    className="rounded-xl border border-stone-300 px-3 py-1.5 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="rounded-xl border border-white/[0.12] px-3 py-1.5 text-xs"
   >
                             <option value="">Attach Coupon in Chat (Optional)...</option>
                             {data.coupons.map((c) => <option key={c.id} value={c.code}>
@@ -3678,7 +3405,7 @@ function AdminDashboardPanel() {
     value={adminReply}
     onChange={(e) => setAdminReply(e.target.value)}
     placeholder="Write agent resolution message..."
-    className="flex-1 rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="flex-1 rounded-xl border border-white/[0.12] px-3 py-2 text-xs"
   />
                           <button
     type="button"
@@ -3696,7 +3423,7 @@ function AdminDashboardPanel() {
       setReplyCouponCode("");
       await loadOverview();
     }}
-    className="inline-flex items-center gap-1 rounded-xl bg-amber-700 px-4 py-2 text-xs font-semibold text-white"
+    className="inline-flex items-center gap-1 rounded-xl bg-[#D4AF37] px-4 py-2 text-xs font-semibold text-[#09090B]"
   >
                             <Send className="h-3.5 w-3.5" />
                             Send
@@ -3713,7 +3440,7 @@ function AdminDashboardPanel() {
           {tab === "charcha-mod" && <div className="space-y-6">
               <div>
                 <h1 className="font-display text-2xl font-bold">Charcha Hub Moderation &amp; Live Activity Tracker</h1>
-                <p className="text-xs text-stone-500">
+                <p className="text-xs text-[#9A9AA4]">
                   Track every user action across Store, Wallet, Auth, and Charcha Hub; create or moderate posts, projects, and challenges.
                 </p>
               </div>
@@ -3721,17 +3448,17 @@ function AdminDashboardPanel() {
               {
     /* A. Live User & Charcha Activity Tracker */
   }
-              <div className="rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900">
+              <div className="rounded-2xl border border-white/[0.08] bg-[#121216] p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="font-display text-lg font-bold">User &amp; Charcha Activity Tracker</h2>
-                    <p className="text-xs text-stone-500">Real-time chronological audit trail across all user accounts</p>
+                    <p className="text-xs text-[#9A9AA4]">Real-time chronological audit trail across all user accounts</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <select
     value={activityAreaFilter}
     onChange={(e) => setActivityAreaFilter(e.target.value)}
-    className="rounded-xl border border-stone-300 px-3 py-1.5 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="rounded-xl border border-white/[0.12] px-3 py-1.5 text-xs"
   >
                       <option value="all">All Areas</option>
                       <option value="charcha">Charcha Hub</option>
@@ -3745,14 +3472,14 @@ function AdminDashboardPanel() {
     value={activitySearch}
     onChange={(e) => setActivitySearch(e.target.value)}
     placeholder="Filter by @handle or action..."
-    className="rounded-xl border border-stone-300 px-3 py-1.5 text-xs dark:border-stone-700 dark:bg-stone-950"
+    className="rounded-xl border border-white/[0.12] px-3 py-1.5 text-xs"
   />
                   </div>
                 </div>
 
-                <div className="mt-4 max-h-80 overflow-y-auto rounded-xl border border-stone-200 dark:border-stone-800">
+                <div className="mt-4 max-h-80 overflow-y-auto rounded-xl border border-white/[0.08]">
                   <table className="w-full text-left text-xs">
-                    <thead className="sticky top-0 border-b border-stone-200 bg-stone-50 text-stone-500 dark:border-stone-800 dark:bg-stone-950">
+                    <thead className="sticky top-0 border-b border-white/[0.08] bg-[#0F0F13] text-[#9A9AA4]">
                       <tr>
                         <th className="px-3 py-2">Time</th>
                         <th className="px-3 py-2">User</th>
@@ -3761,17 +3488,17 @@ function AdminDashboardPanel() {
                         <th className="px-3 py-2">Summary</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
+                    <tbody className="divide-y divide-white/[0.05]">
                       {(data.activities || []).filter((a) => activityAreaFilter === "all" || a.area === activityAreaFilter).filter(
     (a) => !activitySearch.trim() || a.actorHandle.toLowerCase().includes(activitySearch.toLowerCase()) || a.action.toLowerCase().includes(activitySearch.toLowerCase()) || a.summary.toLowerCase().includes(activitySearch.toLowerCase())
   ).slice(0, 80).map((act) => <tr key={act.id}>
-                            <td className="whitespace-nowrap px-3 py-2 font-mono text-[11px] tabular-nums text-stone-500">
+                            <td className="whitespace-nowrap px-3 py-2 font-mono text-[11px] tabular-nums text-[#9A9AA4]">
                               {new Date(act.at).toLocaleString()}
                             </td>
                             <td className="px-3 py-2 font-mono text-[11px] font-semibold">{act.actorHandle}</td>
-                            <td className="px-3 py-2 font-mono text-[10px] uppercase text-amber-700">{act.area}</td>
+                            <td className="px-3 py-2 font-mono text-[10px] uppercase text-[#D4AF37]">{act.area}</td>
                             <td className="px-3 py-2 font-mono text-[11px] font-bold">{act.action}</td>
-                            <td className="px-3 py-2 text-stone-600 dark:text-stone-300">{act.summary}</td>
+                            <td className="px-3 py-2 text-[#A8A8B3]">{act.summary}</td>
                           </tr>)}
                     </tbody>
                   </table>
@@ -3781,22 +3508,22 @@ function AdminDashboardPanel() {
               {
     /* B. Open Community Posts Moderation */
   }
-              <div className="rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900">
+              <div className="rounded-2xl border border-white/[0.08] bg-[#121216] p-5">
                 <h2 className="font-display text-lg font-bold">Open Community Posts ({data.posts?.length || 0})</h2>
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">
                   {(data.posts || []).map((post) => <div
     key={post.id}
-    className={`flex flex-col justify-between rounded-xl border p-3.5 text-xs ${post.isPaused ? "border-amber-300 bg-amber-50/50 dark:border-amber-800 dark:bg-amber-950/20" : "border-stone-200 dark:border-stone-800"}`}
+    className={`flex flex-col justify-between rounded-xl border p-3.5 text-xs ${post.isPaused ? "border-[#D4AF37]/30 bg-[#D4AF37]/10" : "border-white/[0.08]"}`}
   >
                       <div>
-                        <div className="flex items-center justify-between font-mono text-[10px] text-stone-500">
+                        <div className="flex items-center justify-between font-mono text-[10px] text-[#9A9AA4]">
                           <span>{post.authorHandle} · {post.category}</span>
-                          <span className={post.isPaused ? "font-bold text-amber-700" : "font-bold text-emerald-700"}>
+                          <span className={post.isPaused ? "font-bold text-[#D4AF37]" : "font-bold text-emerald-400"}>
                             {post.isPaused ? "PAUSED" : "LIVE"}
                           </span>
                         </div>
                         <p className="mt-1 font-bold">{post.title}</p>
-                        <p className="mt-1 line-clamp-2 text-stone-600 dark:text-stone-400">{post.body}</p>
+                        <p className="mt-1 line-clamp-2 text-[#A8A8B3]">{post.body}</p>
                       </div>
                       <div className="mt-3 flex gap-2">
                         <button
@@ -3809,7 +3536,7 @@ function AdminDashboardPanel() {
       await loadOverview();
       notify(post.isPaused ? "Post resumed" : "Post paused");
     }}
-    className="inline-flex items-center gap-1 rounded-lg border border-stone-300 px-2.5 py-1 text-[11px] font-semibold dark:border-stone-700"
+    className="inline-flex items-center gap-1 rounded-lg border border-white/[0.12] px-2.5 py-1 text-[11px] font-semibold"
   >
                           <Pause className="h-3 w-3" />
                           {post.isPaused ? "Resume" : "Pause"}
@@ -3821,7 +3548,7 @@ function AdminDashboardPanel() {
       await loadOverview();
       notify("Post deleted");
     }}
-    className="ml-auto inline-flex items-center gap-1 rounded-lg bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white"
+    className="ml-auto inline-flex items-center gap-1 rounded-lg bg-rose-600 px-2.5 py-1 text-[11px] font-semibold text-white"
   >
                           <Trash2 className="h-3 w-3" />
                           Delete
@@ -3834,7 +3561,7 @@ function AdminDashboardPanel() {
               {
     /* C. Projects & Open Loops CRUD */
   }
-              <div className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900">
+              <div className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#121216] p-5">
                 <h2 className="font-display text-lg font-bold">Projects &amp; Open Loops CRUD ({data.projects?.length || 0})</h2>
                 <form
     onSubmit={async (e) => {
@@ -3854,7 +3581,7 @@ function AdminDashboardPanel() {
       await loadOverview();
       notify("Admin Open Loop Project published");
     }}
-    className="grid gap-3 rounded-xl border border-stone-200 bg-stone-50 p-4 sm:grid-cols-2 dark:border-stone-800 dark:bg-stone-950"
+    className="grid gap-3 rounded-xl border border-white/[0.08] bg-[#0F0F13] p-4 sm:grid-cols-2"
   >
                   <input
     type="text"
@@ -3862,14 +3589,14 @@ function AdminDashboardPanel() {
     value={newProjTitle}
     onChange={(e) => setNewProjTitle(e.target.value)}
     placeholder="New Project / Open Loop Title"
-    className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
+    className="rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 text-xs"
   />
                   <input
     type="text"
     value={newProjCategory}
     onChange={(e) => setNewProjCategory(e.target.value)}
     placeholder="Category"
-    className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
+    className="rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 text-xs"
   />
                   <input
     type="text"
@@ -3877,22 +3604,22 @@ function AdminDashboardPanel() {
     value={newProjSummary}
     onChange={(e) => setNewProjSummary(e.target.value)}
     placeholder="Project summary & goal..."
-    className="sm:col-span-2 rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
+    className="sm:col-span-2 rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 text-xs"
   />
                   <input
     type="text"
     value={newProjSkills}
     onChange={(e) => setNewProjSkills(e.target.value)}
     placeholder="Needed skills (comma-separated)"
-    className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
+    className="rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 text-xs"
   />
-                  <button type="submit" className="rounded-xl bg-amber-700 px-4 py-2 text-xs font-bold text-white hover:bg-amber-800">
+                  <button type="submit" className="rounded-xl bg-[#D4AF37] px-4 py-2 text-xs font-bold text-[#09090B] hover:bg-[#E2BF52]">
                     + Launch Project / Open Loop
                   </button>
                 </form>
 
                 <div className="grid gap-3 sm:grid-cols-2">
-                  {(data.projects || []).map((proj) => <div key={proj.id} className="rounded-xl border border-stone-200 p-4 text-xs dark:border-stone-800">
+                  {(data.projects || []).map((proj) => <div key={proj.id} className="rounded-xl border border-white/[0.08] p-4 text-xs">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-bold">{proj.title}</span>
                         <select
@@ -3905,15 +3632,15 @@ function AdminDashboardPanel() {
       await loadOverview();
       notify(`Project moved to ${e.target.value}`);
     }}
-    className="rounded-lg border border-stone-300 px-2 py-1 text-[11px] dark:border-stone-700 dark:bg-stone-950"
+    className="rounded-lg border border-white/[0.12] px-2 py-1 text-[11px]"
   >
                           <option value="Open Loop">Open Loop</option>
                           <option value="Active">Active</option>
                           <option value="Completed">Completed</option>
                         </select>
                       </div>
-                      <p className="mt-1 text-stone-500">{proj.summary}</p>
-                      <p className="mt-1 font-mono text-[10px] text-stone-400">
+                      <p className="mt-1 text-[#9A9AA4]">{proj.summary}</p>
+                      <p className="mt-1 font-mono text-[10px] text-[#7A7A86]">
                         Owner: {proj.ownerHandle} · {proj.steps?.length || 0} steps · {proj.members.length} members
                       </p>
                       <div className="mt-3 flex flex-wrap gap-1.5">
@@ -3927,7 +3654,7 @@ function AdminDashboardPanel() {
       await loadOverview();
       notify(proj.isFeatured ? "Unfeatured project" : "Featured project");
     }}
-    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold ${proj.isFeatured ? "bg-amber-600 text-white" : "border border-stone-300 dark:border-stone-700"}`}
+    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold ${proj.isFeatured ? "bg-[#D4AF37] text-[#09090B]" : "border border-white/[0.12]"}`}
   >
                           <Sparkles className="h-3 w-3" />
                           {proj.isFeatured ? "Featured" : "Feature"}
@@ -3942,7 +3669,7 @@ function AdminDashboardPanel() {
       await loadOverview();
       notify(proj.isPaused ? "Project resumed" : "Project paused");
     }}
-    className="inline-flex items-center gap-1 rounded-lg border border-stone-300 px-2.5 py-1 text-[11px] font-semibold dark:border-stone-700"
+    className="inline-flex items-center gap-1 rounded-lg border border-white/[0.12] px-2.5 py-1 text-[11px] font-semibold"
   >
                           <Pause className="h-3 w-3" />
                           {proj.isPaused ? "Resume" : "Pause"}
@@ -3954,7 +3681,7 @@ function AdminDashboardPanel() {
       await loadOverview();
       notify("Project deleted");
     }}
-    className="ml-auto inline-flex items-center gap-1 rounded-lg bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white"
+    className="ml-auto inline-flex items-center gap-1 rounded-lg bg-rose-600 px-2.5 py-1 text-[11px] font-semibold text-white"
   >
                           <Trash2 className="h-3 w-3" />
                           Delete
@@ -3967,7 +3694,7 @@ function AdminDashboardPanel() {
               {
     /* D. Innovation Challenges CRUD & Terminate */
   }
-              <div className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900">
+              <div className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#121216] p-5">
                 <h2 className="font-display text-lg font-bold">Innovation Challenges CRUD &amp; Terminate ({data.challenges?.length || 0})</h2>
                 <form
     onSubmit={async (e) => {
@@ -3987,7 +3714,7 @@ function AdminDashboardPanel() {
       await loadOverview();
       notify("Challenge published");
     }}
-    className="grid gap-3 rounded-xl border border-stone-200 bg-stone-50 p-4 sm:grid-cols-2 dark:border-stone-800 dark:bg-stone-950"
+    className="grid gap-3 rounded-xl border border-white/[0.08] bg-[#0F0F13] p-4 sm:grid-cols-2"
   >
                   <input
     type="text"
@@ -3995,27 +3722,27 @@ function AdminDashboardPanel() {
     value={newChgTitle}
     onChange={(e) => setNewChgTitle(e.target.value)}
     placeholder="Challenge Title"
-    className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
+    className="rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 text-xs"
   />
                   <input
     type="text"
     value={newChgSponsor}
     onChange={(e) => setNewChgSponsor(e.target.value)}
     placeholder="Sponsor"
-    className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
+    className="rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 text-xs"
   />
                   <input
     type="text"
     value={newChgReward}
     onChange={(e) => setNewChgReward(e.target.value)}
     placeholder="Reward"
-    className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
+    className="rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 text-xs"
   />
                   <input
     type="date"
     value={newChgDeadline}
     onChange={(e) => setNewChgDeadline(e.target.value)}
-    className="rounded-xl border border-stone-300 bg-white px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-900"
+    className="rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 font-mono text-xs"
   />
                   <input
     type="text"
@@ -4023,25 +3750,25 @@ function AdminDashboardPanel() {
     value={newChgDesc}
     onChange={(e) => setNewChgDesc(e.target.value)}
     placeholder="Challenge rules & problem statement..."
-    className="sm:col-span-2 rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
+    className="sm:col-span-2 rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 text-xs"
   />
-                  <button type="submit" className="sm:col-span-2 rounded-xl bg-stone-900 px-4 py-2 text-xs font-bold text-white hover:bg-amber-800">
+                  <button type="submit" className="sm:col-span-2 rounded-xl bg-[#D4AF37] text-[#09090B] px-4 py-2 text-xs font-bold hover:bg-[#E2BF52]">
                     + Publish Innovation Challenge
                   </button>
                 </form>
 
                 <div className="grid gap-3 sm:grid-cols-2">
-                  {(data.challenges || []).map((ch) => <div key={ch.id} className="rounded-xl border border-stone-200 p-4 text-xs dark:border-stone-800">
+                  {(data.challenges || []).map((ch) => <div key={ch.id} className="rounded-xl border border-white/[0.08] p-4 text-xs">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-bold">{ch.title}</span>
                         <span
-    className={`rounded px-2 py-0.5 font-mono text-[10px] font-bold ${ch.status === "Terminated" ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-700"}`}
+    className={`rounded px-2 py-0.5 font-mono text-[10px] font-bold ${ch.status === "Terminated" ? "bg-rose-500/15 text-rose-400" : "bg-emerald-500/15 text-emerald-400"}`}
   >
                           {ch.status || "Active"}
                         </span>
                       </div>
-                      <p className="mt-1 text-stone-500">{ch.description}</p>
-                      <p className="mt-1 font-mono text-[10px] text-amber-800 dark:text-amber-300">
+                      <p className="mt-1 text-[#9A9AA4]">{ch.description}</p>
+                      <p className="mt-1 font-mono text-[10px] text-[#F0CA65]">
                         Reward: {ch.reward} · Deadline: {ch.deadline}
                       </p>
                       <div className="mt-3 flex gap-2">
@@ -4056,7 +3783,7 @@ function AdminDashboardPanel() {
       await loadOverview();
       notify(`Challenge ${nextStatus === "Terminated" ? "terminated" : "reactivated"}`);
     }}
-    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold ${ch.status === "Terminated" ? "bg-emerald-700 text-white" : "border border-amber-400 bg-amber-50 text-amber-900"}`}
+    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold ${ch.status === "Terminated" ? "bg-emerald-700 text-white" : "border border-[#D4AF37]/40 bg-[#D4AF37]/10 text-[#F0CA65]"}`}
   >
                           <Ban className="h-3 w-3" />
                           {ch.status === "Terminated" ? "Reactivate" : "Terminate"}
@@ -4068,7 +3795,7 @@ function AdminDashboardPanel() {
       await loadOverview();
       notify("Challenge deleted");
     }}
-    className="ml-auto inline-flex items-center gap-1 rounded-lg bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white"
+    className="ml-auto inline-flex items-center gap-1 rounded-lg bg-rose-600 px-2.5 py-1 text-[11px] font-semibold text-white"
   >
                           <Trash2 className="h-3 w-3" />
                           Delete
@@ -4101,33 +3828,33 @@ function AdminDashboardPanel() {
                 <button
     type="button"
     onClick={() => patchStoreSettings({ isKitchenOpen: true, isPaused: false, pauseReason: "" })}
-    className={`rounded-2xl border p-5 text-left ${data.storeSettings.isKitchenOpen && !data.storeSettings.isPaused ? "border-emerald-600 bg-emerald-50 text-emerald-950 dark:bg-emerald-950/60 dark:text-emerald-100" : "border-stone-200 bg-white text-stone-900 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-100"}`}
+    className={`rounded-2xl border p-5 text-left ${data.storeSettings.isKitchenOpen && !data.storeSettings.isPaused ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-100" : "border-white/[0.08] bg-[#121216] text-[#F5F0E6]"}`}
   >
-                  <Store className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+                  <Store className="h-5 w-5 text-emerald-400" />
                   <p className="mt-2 font-bold">Open Live Kitchen</p>
                   <p className="text-xs opacity-75">Immediate delivery active</p>
                 </button>
                 <button
     type="button"
     onClick={() => patchStoreSettings({ isKitchenOpen: true, isPaused: true, pauseReason: "Rain / Peak Rush" })}
-    className={`rounded-2xl border p-5 text-left ${data.storeSettings.isPaused ? "border-amber-600 bg-amber-50 text-amber-950 dark:bg-amber-950/60 dark:text-amber-100" : "border-stone-200 bg-white text-stone-900 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-100"}`}
+    className={`rounded-2xl border p-5 text-left ${data.storeSettings.isPaused ? "border-[#D4AF37]/60 bg-[#D4AF37]/10 text-[#F5F0E6]" : "border-white/[0.08] bg-[#121216] text-[#F5F0E6]"}`}
   >
-                  <Settings className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+                  <Settings className="h-5 w-5 text-[#D4AF37]" />
                   <p className="mt-2 font-bold">Pause Rush (Slots Only)</p>
                   <p className="text-xs opacity-75">Require advance slot selection</p>
                 </button>
                 <button
     type="button"
     onClick={() => patchStoreSettings({ isKitchenOpen: false, isPaused: false })}
-    className={`rounded-2xl border p-5 text-left ${!data.storeSettings.isKitchenOpen ? "border-red-600 bg-red-50 text-red-950 dark:bg-red-950/60 dark:text-red-100" : "border-stone-200 bg-white text-stone-900 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-100"}`}
+    className={`rounded-2xl border p-5 text-left ${!data.storeSettings.isKitchenOpen ? "border-rose-500/60 bg-rose-500/10 text-rose-100" : "border-white/[0.08] bg-[#121216] text-[#F5F0E6]"}`}
   >
-                  <Moon className="h-5 w-5 text-red-600 dark:text-red-400" />
+                  <Moon className="h-5 w-5 text-rose-400" />
                   <p className="mt-2 font-bold">Close Shift</p>
                   <p className="text-xs opacity-75">Advance booking only</p>
                 </button>
               </div>
 
-              <div className="grid gap-6 rounded-2xl border border-stone-200 bg-white p-5 lg:grid-cols-12 dark:border-stone-800 dark:bg-stone-900">
+              <div className="grid gap-6 rounded-2xl border border-white/[0.08] bg-[#121216] p-5 lg:grid-cols-12">
                 <form
     onSubmit={async (e) => {
       e.preventDefault();
@@ -4139,39 +3866,39 @@ function AdminDashboardPanel() {
     }}
     className="space-y-4 lg:col-span-8"
   >
-                  <h2 className="font-display text-lg font-bold text-stone-900 dark:text-stone-100">Customer Checkout UPI QR &amp; Minimum Order</h2>
+                  <h2 className="font-display text-lg font-bold text-[#F5F0E6]">Customer Checkout UPI QR &amp; Minimum Order</h2>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>
-                      <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300">Minimum Order Subtotal (₹)</label>
+                      <label className="block text-xs font-semibold text-[#D5D5DC]">Minimum Order Subtotal (₹)</label>
                       <input
     type="number"
     min={0}
     value={outletMinSubtotal}
     onChange={(e) => setOutletMinSubtotal(e.target.value)}
-    className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 font-mono text-xs text-stone-900 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100"
+    className="mt-1 w-full rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 font-mono text-xs text-[#F5F0E6]"
   />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300">Merchant Payee Name (Shown on QR)</label>
+                      <label className="block text-xs font-semibold text-[#D5D5DC]">Merchant Payee Name (Shown on QR)</label>
                       <input
     type="text"
     required
     value={outletUpiPayee}
     onChange={(e) => setOutletUpiPayee(e.target.value)}
     placeholder="chuskify"
-    className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs text-stone-900 placeholder:text-stone-400 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100 dark:placeholder:text-stone-400"
+    className="mt-1 w-full rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 text-xs text-[#F5F0E6] placeholder:text-stone-400 dark:placeholder:text-stone-400"
   />
                     </div>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300">Customer Payment QR UPI VPA</label>
+                    <label className="block text-xs font-semibold text-[#D5D5DC]">Customer Payment QR UPI VPA</label>
                     <input
     type="text"
     required
     value={outletUpiVpa}
     onChange={(e) => setOutletUpiVpa(e.target.value)}
     placeholder="yourbusiness@upi"
-    className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 font-mono text-xs text-stone-900 placeholder:text-stone-400 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100 dark:placeholder:text-stone-400"
+    className="mt-1 w-full rounded-xl border border-white/[0.12] bg-[#121216] px-3 py-2 font-mono text-xs text-[#F5F0E6] placeholder:text-stone-400 dark:placeholder:text-stone-400"
   />
                   </div>
                   <button
@@ -4183,23 +3910,23 @@ function AdminDashboardPanel() {
                   </button>
                 </form>
 
-                <div className="flex flex-col items-center justify-center rounded-2xl border border-stone-200 bg-stone-50 p-4 text-center lg:col-span-4 dark:border-stone-800 dark:bg-stone-950">
-                  <p className="font-mono text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-400">Live Customer UPI QR Preview</p>
-                  {outletQrPreview ? <img src={outletQrPreview} alt="Customer Checkout UPI QR Preview" className="mt-2 h-36 w-36 rounded-xl border bg-white p-1" /> : <span className="mt-4 text-xs text-stone-400">Enter UPI VPA to preview QR</span>}
-                  <p className="mt-2 font-mono text-[11px] font-bold text-stone-900 dark:text-stone-100">{outletUpiPayee || "chuskify"}</p>
-                  <p className="font-mono text-[10px] text-stone-500 dark:text-stone-400">{outletUpiVpa}</p>
+                <div className="flex flex-col items-center justify-center rounded-2xl border border-white/[0.08] bg-[#0F0F13] p-4 text-center lg:col-span-4">
+                  <p className="font-mono text-[10px] font-bold uppercase text-emerald-400">Live Customer UPI QR Preview</p>
+                  {outletQrPreview ? <img src={outletQrPreview} alt="Customer Checkout UPI QR Preview" className="mt-2 h-36 w-36 rounded-xl border bg-[#121216] p-1" /> : <span className="mt-4 text-xs text-[#7A7A86]">Enter UPI VPA to preview QR</span>}
+                  <p className="mt-2 font-mono text-[11px] font-bold text-[#F5F0E6]">{outletUpiPayee || "chuskify"}</p>
+                  <p className="font-mono text-[10px] text-[#9A9AA4]">{outletUpiVpa}</p>
                 </div>
               </div>
 
               {/* Footer & User Page Social Media Links Management */}
-              <div className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900">
+              <div className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#121216] p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="flex items-center gap-2 font-display text-lg font-bold">
-                      <Share2 className="h-5 w-5 text-amber-700" />
+                      <Share2 className="h-5 w-5 text-[#D4AF37]" />
                       Social Media Links (User Page &amp; Footer)
                     </h2>
-                    <p className="text-xs text-stone-500">
+                    <p className="text-xs text-[#9A9AA4]">
                       Add full URLs, domain links, @handles, or WhatsApp numbers. Icons appear live on the customer page and website footer.
                     </p>
                   </div>
@@ -4214,7 +3941,7 @@ function AdminDashboardPanel() {
         setSocialBusy(false);
       }
     }}
-    className="inline-flex items-center gap-1.5 rounded-xl bg-amber-700 px-4 py-2 text-xs font-bold text-white hover:bg-amber-800 disabled:opacity-50"
+    className="inline-flex items-center gap-1.5 rounded-xl bg-[#D4AF37] px-4 py-2 text-xs font-bold text-[#09090B] hover:bg-[#E2BF52] disabled:opacity-50"
   >
                     <Check className="h-4 w-4" />
                     Save All Social Links
@@ -4255,14 +3982,14 @@ function AdminDashboardPanel() {
         setSocialBusy(false);
       }
     }}
-    className="grid gap-3 rounded-xl border border-stone-200 bg-stone-50 p-3.5 sm:grid-cols-12 dark:border-stone-800 dark:bg-stone-950"
+    className="grid gap-3 rounded-xl border border-white/[0.08] bg-[#0F0F13] p-3.5 sm:grid-cols-12"
   >
                   <div className="sm:col-span-3">
                     <label className="block text-[11px] font-semibold">Platform</label>
                     <select
     value={newSocialPlatform}
     onChange={(e) => setNewSocialPlatform(e.target.value)}
-    className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
+    className="mt-1 w-full rounded-lg border border-white/[0.12] bg-[#121216] px-2.5 py-2 text-xs"
   >
                       {SOCIAL_PLATFORM_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -4276,7 +4003,7 @@ function AdminDashboardPanel() {
     value={newSocialLabel}
     onChange={(e) => setNewSocialLabel(e.target.value)}
     placeholder="e.g. Instagram"
-    className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
+    className="mt-1 w-full rounded-lg border border-white/[0.12] bg-[#121216] px-3 py-2 text-xs"
   />
                   </div>
                   <div className="sm:col-span-4">
@@ -4287,14 +4014,14 @@ function AdminDashboardPanel() {
     value={newSocialUrl}
     onChange={(e) => setNewSocialUrl(e.target.value)}
     placeholder={newSocialPlatform === "whatsapp" ? "9826000001 or https://wa.me/..." : "https://instagram.com/chaipecharcha or @handle"}
-    className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-900"
+    className="mt-1 w-full rounded-lg border border-white/[0.12] bg-[#121216] px-3 py-2 text-xs"
   />
                   </div>
                   <div className="flex items-end sm:col-span-2">
                     <button
     type="submit"
     disabled={socialBusy}
-    className="inline-flex w-full items-center justify-center gap-1 rounded-lg bg-stone-900 px-3 py-2 text-xs font-bold text-white hover:bg-amber-700 disabled:opacity-50 dark:bg-amber-500 dark:text-stone-950"
+    className="inline-flex w-full items-center justify-center gap-1 rounded-lg bg-[#D4AF37] text-[#09090B] px-3 py-2 text-xs font-bold hover:bg-[#E2BF52] disabled:opacity-50"
   >
                       <Plus className="h-3.5 w-3.5" />
                       {socialBusy ? "Adding..." : "Add Link"}
@@ -4302,31 +4029,31 @@ function AdminDashboardPanel() {
                   </div>
                 </form>
 
-                {socialLinksDraft.length > 0 && <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 dark:border-amber-900/50 dark:bg-amber-950/20">
-                    <span className="text-[11px] font-bold text-amber-900 dark:text-amber-200">Live Icon Preview:</span>
+                {socialLinksDraft.length > 0 && <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#D4AF37]/25 bg-[#D4AF37]/10 px-3.5 py-2.5">
+                    <span className="text-[11px] font-bold text-[#F0CA65]">Live Icon Preview:</span>
                     {socialLinksDraft.map((soc, idx) => {
                       const safeUrl = safeExternalUrl(soc.url);
                       return <span
     key={soc.id || `prev-${idx}`}
-    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-stone-800 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100"
+    className="inline-flex items-center gap-1.5 rounded-lg border border-[#D4AF37]/30 bg-[#121216] px-2.5 py-1 text-[11px] font-semibold text-[#EAE4D7]"
     title={safeUrl || soc.url}
   >
-                          <SocialPlatformIcon platform={soc.platform} className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" />
+                          <SocialPlatformIcon platform={soc.platform} className="h-3.5 w-3.5 text-[#D4AF37]" />
                           <span>{soc.label || soc.platform}</span>
                         </span>;
                     })}
                   </div>}
 
-                {socialLinksDraft.length === 0 ? <p className="rounded-xl border border-dashed border-stone-300 p-4 text-center text-xs text-stone-500 dark:border-stone-700">
+                {socialLinksDraft.length === 0 ? <p className="rounded-xl border border-dashed border-white/[0.12] p-4 text-center text-xs text-[#9A9AA4]">
                     No social media links configured yet. Add one above to display its icon on the user page and footer.
                   </p> : <div className="space-y-2">
                     {socialLinksDraft.map((soc, idx) => {
                       const safeHref = safeExternalUrl(soc.url);
                       return <div
     key={soc.id || `${soc.platform}-${idx}`}
-    className="flex flex-wrap items-center gap-2 rounded-xl border border-stone-200 bg-stone-50/70 p-3 dark:border-stone-800 dark:bg-stone-950"
+    className="flex flex-wrap items-center gap-2 rounded-xl border border-white/[0.08] bg-[#0F0F13]/70 p-3"
   >
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#D4AF37]/15 text-[#F0CA65]">
                           <SocialPlatformIcon platform={soc.platform} className="h-4 w-4" />
                         </span>
                         <select
@@ -4336,7 +4063,7 @@ function AdminDashboardPanel() {
       const next = socialLinksDraft.map((item, i) => i === idx ? { ...item, platform: e.target.value } : item);
       setSocialLinksDraft(next);
     }}
-    className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-semibold dark:border-stone-700 dark:bg-stone-900"
+    className="rounded-lg border border-white/[0.12] bg-[#121216] px-2.5 py-1.5 text-xs font-semibold"
   >
                           {SOCIAL_PLATFORM_OPTIONS.map((opt) => (
                             <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -4351,7 +4078,7 @@ function AdminDashboardPanel() {
       setSocialLinksDraft(next);
     }}
     placeholder="Label"
-    className="w-32 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs dark:border-stone-700 dark:bg-stone-900"
+    className="w-32 rounded-lg border border-white/[0.12] bg-[#121216] px-2.5 py-1.5 text-xs"
   />
                         <input
     type="text"
@@ -4362,7 +4089,7 @@ function AdminDashboardPanel() {
       setSocialLinksDraft(next);
     }}
     placeholder="https://... or @handle"
-    className="min-w-[180px] flex-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 font-mono text-xs dark:border-stone-700 dark:bg-stone-900"
+    className="min-w-[180px] flex-1 rounded-lg border border-white/[0.12] bg-[#121216] px-2.5 py-1.5 font-mono text-xs"
   />
                         <button
     type="button"
@@ -4393,7 +4120,7 @@ function AdminDashboardPanel() {
         setSocialBusy(false);
       }
     }}
-    className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300"
+    className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-bold text-emerald-300 hover:bg-emerald-100 disabled:opacity-50"
   >
                           <Check className="h-3 w-3" />
                           Save
@@ -4402,7 +4129,7 @@ function AdminDashboardPanel() {
     href={safeHref}
     target="_blank"
     rel="noopener noreferrer"
-    className="inline-flex items-center gap-1 rounded-lg border border-stone-300 px-2.5 py-1.5 text-[11px] font-semibold text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:text-stone-300"
+    className="inline-flex items-center gap-1 rounded-lg border border-white/[0.12] px-2.5 py-1.5 text-[11px] font-semibold text-[#D5D5DC] hover:bg-white/[0.08]"
   >
                           <ExternalLink className="h-3 w-3" />
                           Test
@@ -4433,7 +4160,7 @@ function AdminDashboardPanel() {
         setSocialBusy(false);
       }
     }}
-    className="inline-flex items-center gap-1 rounded-lg border border-red-300 bg-red-50 px-2.5 py-1.5 text-[11px] font-bold text-red-700 hover:bg-red-100 disabled:opacity-50 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+    className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-[11px] font-bold text-rose-400 hover:bg-rose-500/20 disabled:opacity-50"
   >
                           <Trash2 className="h-3 w-3" />
                           Delete
@@ -4443,35 +4170,34 @@ function AdminDashboardPanel() {
                   </div>}
               </div>
             </div>}
-        </div>
-      </div>
+      </AdminLayout>
 
       {
     /* Delivery Partner UPI QR COD Settlement Modal */
   }
-      {codSettlePartner && <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/70 p-4 backdrop-blur-xs">
-          <div className="relative w-full max-w-sm rounded-3xl border border-stone-200 bg-white p-6 text-stone-900 shadow-2xl">
+      {codSettlePartner && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+          <div className="relative w-full max-w-sm rounded-3xl border border-white/[0.08] bg-[#121216] p-6 text-[#F5F0E6] shadow-2xl">
             <button
     type="button"
     onClick={() => setCodSettlePartner(null)}
-    className="absolute top-4 right-4 rounded-lg p-1 text-stone-500 hover:bg-stone-100"
+    className="absolute top-4 right-4 rounded-lg p-1 text-[#9A9AA4] hover:bg-white/[0.08]"
   >
               <X className="h-5 w-5" />
             </button>
-            <div className="flex items-center gap-2 text-emerald-700">
+            <div className="flex items-center gap-2 text-emerald-400">
               <QrCode className="h-5 w-5" />
               <span className="font-mono text-xs font-bold uppercase">Partner UPI QR Payment</span>
             </div>
             <h3 className="mt-1 font-display text-xl font-bold">{codSettlePartner.name}</h3>
-            <p className="font-mono text-xs text-stone-500">
+            <p className="font-mono text-xs text-[#9A9AA4]">
               UPI: {codSettlePartner.upiId || "Not set"} · Amount: ₹{codSettlePartner.codCashHeld}
             </p>
 
-            <div className="mt-4 flex justify-center rounded-2xl border border-stone-200 bg-stone-50 p-4">
-              {codSettleQr ? <img src={codSettleQr} alt="Delivery Partner UPI QR" className="h-44 w-44" /> : <span className="text-xs text-stone-400">Generating QR...</span>}
+            <div className="mt-4 flex justify-center rounded-2xl border border-white/[0.08] bg-[#0F0F13] p-4">
+              {codSettleQr ? <img src={codSettleQr} alt="Delivery Partner UPI QR" className="h-44 w-44" /> : <span className="text-xs text-[#7A7A86]">Generating QR...</span>}
             </div>
 
-            <p className="mt-3 text-center text-[11px] text-stone-500">
+            <p className="mt-3 text-center text-[11px] text-[#9A9AA4]">
               Scan this QR with GPay, PhonePe, or Paytm to settle directly to {codSettlePartner.name}&apos;s UPI, then confirm cleared.
             </p>
 
@@ -4497,7 +4223,7 @@ function AdminDashboardPanel() {
       {
     /* KOT Print Modal */
   }
-      {kotOrder && <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/70 p-4">
+      {kotOrder && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
           <div className="w-full max-w-sm rounded-2xl bg-white p-6 text-stone-900 shadow-2xl">
             <div className="flex items-center justify-between border-b pb-2">
               <h3 className="font-mono text-sm font-bold">KOT · {kotOrder.orderNumber}</h3>
@@ -4531,24 +4257,24 @@ function AdminDashboardPanel() {
 
       {/* Add / Edit Food Item Modal */}
       {productModal.open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/70 p-4 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
           <form
             onSubmit={handleSaveProduct}
-            className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-stone-200 bg-white text-stone-900 shadow-2xl dark:border-stone-800 dark:bg-stone-900 dark:text-stone-100"
+            className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-white/[0.08] bg-[#121216] text-[#F5F0E6] shadow-2xl"
           >
-            <div className="flex items-center justify-between border-b border-stone-200 px-6 py-4 dark:border-stone-800">
+            <div className="flex items-center justify-between border-b border-white/[0.08] px-6 py-4">
               <div>
                 <h3 className="font-display text-lg font-bold">
                   {productModal.editingId ? "Edit Food Item" : "Add New Food Item"}
                 </h3>
-                <p className="text-[11px] text-stone-500">
+                <p className="text-[11px] text-[#9A9AA4]">
                   Full dish configuration synced instantly to customer menu &amp; checkout
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setProductModal((p) => ({ ...p, open: false }))}
-                className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800"
+                className="rounded-lg p-1.5 text-[#9A9AA4] hover:bg-white/[0.08]"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -4556,7 +4282,7 @@ function AdminDashboardPanel() {
 
             <div className="grid gap-3 overflow-y-auto p-6 sm:grid-cols-2">
               <div>
-                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-400">
+                <label className="block text-[11px] font-semibold text-[#A8A8B3]">
                   Food Name *
                 </label>
                 <input
@@ -4565,18 +4291,18 @@ function AdminDashboardPanel() {
                   value={productModal.name}
                   onChange={(e) => setProductModal((p) => ({ ...p, name: e.target.value }))}
                   placeholder="e.g. Double Adrak Kulhad Chai"
-                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+                  className="mt-1 w-full rounded-xl border border-white/[0.12] px-3 py-2 text-xs"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-400">
+                <label className="block text-[11px] font-semibold text-[#A8A8B3]">
                   Category *
                 </label>
                 <select
                   value={productModal.category}
                   onChange={(e) => setProductModal((p) => ({ ...p, category: e.target.value }))}
-                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+                  className="mt-1 w-full rounded-xl border border-white/[0.12] px-3 py-2 text-xs"
                 >
                   {menuCategories.map((c) => (
                     <option key={c} value={c}>
@@ -4592,13 +4318,13 @@ function AdminDashboardPanel() {
                     value={productModal.customCategory}
                     onChange={(e) => setProductModal((p) => ({ ...p, customCategory: e.target.value }))}
                     placeholder="Enter new category name"
-                    className="mt-1.5 w-full rounded-xl border border-amber-400 px-3 py-1.5 text-xs dark:bg-stone-950"
+                    className="mt-1.5 w-full rounded-xl border border-amber-400 px-3 py-1.5 text-xs"
                   />
                 )}
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-400">
+                <label className="block text-[11px] font-semibold text-[#A8A8B3]">
                   Selling Price (₹) *
                 </label>
                 <input
@@ -4607,12 +4333,12 @@ function AdminDashboardPanel() {
                   min={1}
                   value={productModal.price}
                   onChange={(e) => setProductModal((p) => ({ ...p, price: e.target.value }))}
-                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+                  className="mt-1 w-full rounded-xl border border-white/[0.12] px-3 py-2 font-mono text-xs"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-400">
+                <label className="block text-[11px] font-semibold text-[#A8A8B3]">
                   Original Price / MRP (₹)
                 </label>
                 <input
@@ -4621,12 +4347,12 @@ function AdminDashboardPanel() {
                   value={productModal.originalPrice}
                   onChange={(e) => setProductModal((p) => ({ ...p, originalPrice: e.target.value }))}
                   placeholder="Optional crossed-out MRP"
-                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+                  className="mt-1 w-full rounded-xl border border-white/[0.12] px-3 py-2 font-mono text-xs"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-400">
+                <label className="block text-[11px] font-semibold text-[#A8A8B3]">
                   Food Cost (₹)
                 </label>
                 <input
@@ -4634,12 +4360,12 @@ function AdminDashboardPanel() {
                   min={0}
                   value={productModal.foodCost}
                   onChange={(e) => setProductModal((p) => ({ ...p, foodCost: e.target.value }))}
-                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+                  className="mt-1 w-full rounded-xl border border-white/[0.12] px-3 py-2 font-mono text-xs"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-400">
+                <label className="block text-[11px] font-semibold text-[#A8A8B3]">
                   Prep Time (mins)
                 </label>
                 <input
@@ -4647,12 +4373,12 @@ function AdminDashboardPanel() {
                   min={1}
                   value={productModal.prepTimeMins}
                   onChange={(e) => setProductModal((p) => ({ ...p, prepTimeMins: e.target.value }))}
-                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+                  className="mt-1 w-full rounded-xl border border-white/[0.12] px-3 py-2 font-mono text-xs"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-400">
+                <label className="block text-[11px] font-semibold text-[#A8A8B3]">
                   Portion Size
                 </label>
                 <input
@@ -4660,12 +4386,12 @@ function AdminDashboardPanel() {
                   value={productModal.portionSize}
                   onChange={(e) => setProductModal((p) => ({ ...p, portionSize: e.target.value }))}
                   placeholder="e.g. 150ml Kulhad / 2 Pcs"
-                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+                  className="mt-1 w-full rounded-xl border border-white/[0.12] px-3 py-2 text-xs"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-400">
+                <label className="block text-[11px] font-semibold text-[#A8A8B3]">
                   SKU (for Coupons &amp; Reports)
                 </label>
                 <input
@@ -4673,12 +4399,12 @@ function AdminDashboardPanel() {
                   value={productModal.sku}
                   onChange={(e) => setProductModal((p) => ({ ...p, sku: e.target.value }))}
                   placeholder="Auto-generated if empty"
-                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 font-mono text-xs uppercase dark:border-stone-700 dark:bg-stone-950"
+                  className="mt-1 w-full rounded-xl border border-white/[0.12] px-3 py-2 font-mono text-xs uppercase"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-400">
+                <label className="block text-[11px] font-semibold text-[#A8A8B3]">
                   Stock Qty
                 </label>
                 <input
@@ -4686,12 +4412,12 @@ function AdminDashboardPanel() {
                   min={0}
                   value={productModal.stockQty}
                   onChange={(e) => setProductModal((p) => ({ ...p, stockQty: e.target.value }))}
-                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+                  className="mt-1 w-full rounded-xl border border-white/[0.12] px-3 py-2 font-mono text-xs"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-400">
+                <label className="block text-[11px] font-semibold text-[#A8A8B3]">
                   Image URL (HTTPS / Cloudinary) or Upload
                 </label>
                 <div className="mt-1 flex gap-1.5">
@@ -4700,7 +4426,7 @@ function AdminDashboardPanel() {
                     value={productModal.image}
                     onChange={(e) => setProductModal((p) => ({ ...p, image: e.target.value }))}
                     placeholder="https://... or upload"
-                    className="min-w-0 flex-1 rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+                    className="min-w-0 flex-1 rounded-xl border border-white/[0.12] px-3 py-2 text-xs"
                   />
                   <input
                     ref={modalMenuFileRef}
@@ -4712,7 +4438,7 @@ function AdminDashboardPanel() {
                   <button
                     type="button"
                     onClick={() => modalMenuFileRef.current?.click()}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-stone-300 px-2.5 py-2 text-[11px] font-semibold hover:bg-stone-100 dark:border-stone-700"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-white/[0.12] px-2.5 py-2 text-[11px] font-semibold hover:bg-white/[0.08]"
                     title="Upload Image File"
                   >
                     <ImagePlus className="h-3.5 w-3.5" />
@@ -4722,7 +4448,7 @@ function AdminDashboardPanel() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-400">
+                <label className="block text-[11px] font-semibold text-[#A8A8B3]">
                   Variants (Name:Delta, ...)
                 </label>
                 <input
@@ -4730,12 +4456,12 @@ function AdminDashboardPanel() {
                   value={productModal.variantsText}
                   onChange={(e) => setProductModal((p) => ({ ...p, variantsText: e.target.value }))}
                   placeholder="Half:0, Full:30, Kulhad Special:15"
-                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+                  className="mt-1 w-full rounded-xl border border-white/[0.12] px-3 py-2 text-xs"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-400">
+                <label className="block text-[11px] font-semibold text-[#A8A8B3]">
                   Add-Ons (Name:Price, ...)
                 </label>
                 <input
@@ -4743,12 +4469,12 @@ function AdminDashboardPanel() {
                   value={productModal.addOnsText}
                   onChange={(e) => setProductModal((p) => ({ ...p, addOnsText: e.target.value }))}
                   placeholder="Extra Ginger:10, Amul Butter:15"
-                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+                  className="mt-1 w-full rounded-xl border border-white/[0.12] px-3 py-2 text-xs"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-400">
+                <label className="block text-[11px] font-semibold text-[#A8A8B3]">
                   Available From (HH:MM)
                 </label>
                 <input
@@ -4756,12 +4482,12 @@ function AdminDashboardPanel() {
                   value={productModal.startTime}
                   onChange={(e) => setProductModal((p) => ({ ...p, startTime: e.target.value }))}
                   placeholder="22:00"
-                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+                  className="mt-1 w-full rounded-xl border border-white/[0.12] px-3 py-2 font-mono text-xs"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-400">
+                <label className="block text-[11px] font-semibold text-[#A8A8B3]">
                   Available Till (HH:MM)
                 </label>
                 <input
@@ -4769,12 +4495,12 @@ function AdminDashboardPanel() {
                   value={productModal.endTime}
                   onChange={(e) => setProductModal((p) => ({ ...p, endTime: e.target.value }))}
                   placeholder="04:00"
-                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 font-mono text-xs dark:border-stone-700 dark:bg-stone-950"
+                  className="mt-1 w-full rounded-xl border border-white/[0.12] px-3 py-2 font-mono text-xs"
                 />
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block text-[11px] font-semibold text-stone-600 dark:text-stone-400">
+                <label className="block text-[11px] font-semibold text-[#A8A8B3]">
                   Description
                 </label>
                 <textarea
@@ -4782,11 +4508,11 @@ function AdminDashboardPanel() {
                   value={productModal.description}
                   onChange={(e) => setProductModal((p) => ({ ...p, description: e.target.value }))}
                   placeholder="Rich masala aroma, hand-crushed ginger & cardamom brewed slow in clay kulhad..."
-                  className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-xs dark:border-stone-700 dark:bg-stone-950"
+                  className="mt-1 w-full rounded-xl border border-white/[0.12] px-3 py-2 text-xs"
                 />
               </div>
 
-              <div className="sm:col-span-2 flex flex-wrap gap-4 rounded-xl border border-stone-200 bg-stone-50 p-3 dark:border-stone-800 dark:bg-stone-950">
+              <div className="sm:col-span-2 flex flex-wrap gap-4 rounded-xl border border-white/[0.08] bg-[#0F0F13] p-3">
                 <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold">
                   <input
                     type="checkbox"
@@ -4827,7 +4553,7 @@ function AdminDashboardPanel() {
 
               {Array.isArray(data.storeSettings?.slots) && data.storeSettings.slots.length > 0 && (
                 <div className="sm:col-span-2">
-                  <p className="mb-1 text-[11px] font-semibold text-stone-600 dark:text-stone-400">
+                  <p className="mb-1 text-[11px] font-semibold text-[#A8A8B3]">
                     Active Night Slots
                   </p>
                   <div className="flex flex-wrap gap-1.5">
@@ -4845,7 +4571,7 @@ function AdminDashboardPanel() {
                                 : [...p.slotTags, slot]
                             }))
                           }
-                          className={`rounded-lg border px-2.5 py-1 font-mono text-[10px] font-semibold ${active ? "border-amber-600 bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-300" : "border-stone-200 text-stone-500 dark:border-stone-700"}`}
+                          className={`rounded-lg border px-2.5 py-1 font-mono text-[10px] font-semibold ${active ? "border-[#D4AF37]/60 bg-[#D4AF37]/10 text-[#F0CA65]" : "border-white/[0.08] text-[#9A9AA4]"}`}
                         >
                           {slot}
                         </button>
@@ -4856,18 +4582,18 @@ function AdminDashboardPanel() {
               )}
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-stone-200 bg-stone-50 px-6 py-3.5 dark:border-stone-800 dark:bg-stone-950">
+            <div className="flex items-center justify-end gap-2 border-t border-white/[0.08] bg-[#0F0F13] px-6 py-3.5">
               <button
                 type="button"
                 onClick={() => setProductModal((p) => ({ ...p, open: false }))}
-                className="rounded-xl border border-stone-300 px-4 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:text-stone-300"
+                className="rounded-xl border border-white/[0.12] px-4 py-2 text-xs font-semibold text-[#D5D5DC] hover:bg-white/[0.08]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={savingProduct}
-                className="rounded-xl bg-amber-700 px-5 py-2 text-xs font-bold text-white hover:bg-amber-800 disabled:opacity-50"
+                className="rounded-xl bg-[#D4AF37] px-5 py-2 text-xs font-bold text-[#09090B] hover:bg-[#E2BF52] disabled:opacity-50"
               >
                 {savingProduct
                   ? "Saving..."
@@ -4882,26 +4608,26 @@ function AdminDashboardPanel() {
 
       {/* Confirm Delete Menu Item Modal */}
       {confirmDeleteDish && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/70 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-sm rounded-2xl border border-stone-200 bg-white p-5 text-stone-900 shadow-2xl dark:border-stone-800 dark:bg-stone-900 dark:text-stone-100">
-            <h3 className="font-display text-base font-bold text-red-700 dark:text-red-400">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-sm rounded-2xl border border-white/[0.08] bg-[#121216] p-5 text-[#F5F0E6] shadow-2xl">
+            <h3 className="font-display text-base font-bold text-rose-400">
               Delete Menu Item?
             </h3>
-            <p className="mt-1.5 text-xs text-stone-600 dark:text-stone-400">
+            <p className="mt-1.5 text-xs text-[#A8A8B3]">
               Are you sure you want to remove <strong>{confirmDeleteDish.name}</strong> ({confirmDeleteDish.sku}) from the menu? This updates the storefront immediately.
             </p>
             <div className="mt-4 flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setConfirmDeleteDish(null)}
-                className="rounded-xl border border-stone-300 px-3.5 py-2 text-xs font-semibold dark:border-stone-700"
+                className="rounded-xl border border-white/[0.12] px-3.5 py-2 text-xs font-semibold"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={() => handleDeleteDish(confirmDeleteDish)}
-                className="rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-700"
+                className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-500"
               >
                 Yes, Delete
               </button>
@@ -4909,7 +4635,8 @@ function AdminDashboardPanel() {
           </div>
         </div>
       )}
-    </div>;
+    </>
+  );
 }
 export {
   AdminDashboardPanel

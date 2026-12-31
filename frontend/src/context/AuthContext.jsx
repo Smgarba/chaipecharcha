@@ -2,14 +2,19 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import { apiRequest, getSocket, setAuthToken } from "../services/api.js";
 import { getStoredTrafficAttribution } from "../components/VisitorTracker.jsx";
 const ADMIN_ROLES = [
+  "super_admin",
   "admin",
   "owner",
   "manager",
+  "order_manager",
   "kitchen_manager",
   "chef",
-  "delivery_staff",
+  "finance_manager",
   "accountant",
-  "support_agent"
+  "support_staff",
+  "support_agent",
+  "delivery_manager",
+  "delivery_staff"
 ];
 const AuthContext = createContext(null);
 const AUTH_USER_STORAGE_KEY = "cpc_auth_user_v1";

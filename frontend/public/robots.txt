@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
+Allow: /menu
 Allow: /community
 Allow: /indore/
 Allow: /terms
@@ -8,6 +9,7 @@ Allow: /registrations
 Allow: /influencer-partnership
 Allow: /ipptermsandcondition
 Allow: /ipp/apply
+Disallow: /orders
 Disallow: /admin
 Disallow: /admin/login
 Disallow: /delivery-partner
